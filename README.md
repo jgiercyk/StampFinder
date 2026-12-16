@@ -7,6 +7,8 @@ listings that were not there last time.
 ## Requirements
 
 - Windows with the .NET 6 Desktop Runtime (the .NET 6 SDK to build).
+- Microsoft Edge WebView2 Runtime for the built-in browser (part of Windows 11).
+- For eBay only: your own eBay developer keys (free; see "eBay" below).
 
 ## Build and run
 
@@ -21,13 +23,44 @@ dotnet test
 1. **Wanted Stamps tab** - type a country (default `US`) and a Scott number (`65`, `C3a`, `RW1`),
    optionally a note, and click **Add**.
 2. **Websites tab** - click **Add...**, type the website's name or address, and click **Research**.
-   StampFinder visits the site, reads its robots.txt, finds how its search is addressed, runs one
-   test search, and writes what it found and what you should do next. When the sample listings
-   look right, tick **Enabled** and click **OK**. **Test Search** re-runs the test with whatever is
-   in the boxes.
+   StampFinder works out how the site can be searched, runs one test search, and writes what it
+   found and what you should do next. When the sample listings look right, tick **Enabled** and
+   click **OK**. **Test Search** re-runs the test with whatever is in the boxes.
 3. Click **Search Now** (F5). Every ticked website is searched for every wanted stamp.
 4. Results appear on the right. Rows marked **NEW** and highlighted first appeared in the most
-   recent search. Double-click a row to open the listing in your browser.
+   recent search. Every row has a **Listing page** link to the listing's own page on the website:
+   click the link (or double-click the row) to open it in your browser, or right-click to copy it.
+   A listing without such a link is never stored.
+
+### How a website is read
+
+Research picks one of three methods; you can change it under **How to read the site**.
+
+| Method | When | Notes |
+|---|---|---|
+| Plain web request | Sites that answer an ordinary program | Fastest. Tried first. |
+| Built-in browser | Sites that refuse a plain request or build their pages with scripts | Pages load in a browser inside StampFinder (hidden while searching). If a site shows a check or wants a sign-in, open **View > Browser Window**, deal with it once, and it is remembered. |
+| eBay API (official) | Any eBay address | eBay's own search service. Needs your developer keys. |
+
+Research still reads the site's robots.txt in either web mode and will not test a search the site
+disallows; it tells you and leaves the site disabled.
+
+### eBay
+
+eBay does not allow programs to read its web pages, so StampFinder uses eBay's Browse API.
+
+1. Create a free developer account at https://developer.ebay.com.
+2. On https://developer.ebay.com/my/keys create a **Production** keyset.
+3. eBay activates the keyset only after you subscribe to, or opt out of, "Marketplace Account
+   Deletion" notifications (the Notifications link next to the App ID). StampFinder stores no eBay
+   user data, so the opt-out applies.
+4. In StampFinder: **File > eBay API Keys...**, paste the App ID (Client ID) and Cert ID (Client
+   Secret). The secret is encrypted with Windows for your account, kept in `credentials.json`,
+   and never shown or logged.
+5. Add `ebay` (or `ebay.co.uk`, `ebay.de`, ...) on the Websites tab, **Test Search**, tick Enabled.
+
+Each eBay search reads up to 200 listings per stamp per page (raise Max pages for more). An
+optional eBay category number narrows the search.
 
 ### What a search does to the saved results
 
@@ -42,6 +75,8 @@ dotnet test
 
 | Field | Meaning |
 |---|---|
+| How to read the site | Plain web request, Built-in browser, or eBay API (see above). |
+| eBay marketplace / category | eBay API only: marketplace code such as `EBAY_US`; optional category number. |
 | Search URL template | The address of a results page with `{query}` where the search words go. Add `{page}` where the page number goes if you want more than the first page. |
 | Search words (format) | What is typed into the site's search. `{country}` and `{number}` are replaced, e.g. `{country} Scott {number}`. |
 | Item link pattern | A regular expression matched against a link's path and query (the part after the site name). Links that match are listings, e.g. `^/item/\d+`. |
@@ -55,6 +90,8 @@ Everything is stored as JSON in `%APPDATA%\StampFinder` (**File > Open Data Fold
 - `config.json` - settings, wanted stamps, websites
 - `results.json` - current listings and each website's last search status
 - `stampfinder.log` - activity log
+- `credentials.json` - eBay keys (secret encrypted for your Windows account)
+- `browser/` - the built-in browser's profile (cookies, sign-ins)
 
 Each save keeps the previous version as `.bak`. Set the `STAMPFINDER_HOME` environment variable to
 use a different folder.
@@ -74,20 +111,26 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `MaxLogLines` | `500` | Lines kept in the on-screen log |
 | `MaxLogFileBytes` | `1000000` | Log file size before it is rotated |
 | `NewResultColor` | `#FFF2A8` | Highlight colour for new listings |
+| `BrowserSettleMs` | `2500` | How long the built-in browser lets a page's scripts run before reading it |
+| `BrowserChallengeWaitSeconds` | `15` | How long it waits for a bot-check page to clear by itself |
+| `EbayTokenUrl`, `EbaySearchUrl`, `EbayScope` | eBay production values | eBay API addresses |
+| `EbayDefaultMarketplaceId` | `EBAY_US` | Marketplace used when an eBay address is not recognised |
+| `EbayPageSize` | `200` | Listings requested per eBay page (eBay's maximum is 200) |
 
 ## Known limitations
 
-- **Sites that refuse automated visitors cannot be searched.** StampFinder fetches pages as a plain
-  program, not a browser. In testing (December 2026) eBay, HipStamp, Kenmore, Henry Gitner
-  and StampWorld answered `403`; Research reports this and
-  leaves the site disabled. Such sites usually offer saved-search e-mail alerts or a developer API.
-- **Sites that build their results with JavaScript** return an almost empty page to StampFinder;
-  Research says so when it sees it.
+- **The eBay connector has not been run against eBay itself.** It was built from eBay's published
+  API specification and tested against a stand-in; the first real test needs your keys.
+- The built-in browser was verified on HipStamp (December 2026). Other sites that refused a plain
+  request have not each been tried; a site can still block the browser or demand a check, in which
+  case Research says so and points you to View > Browser Window.
 - Sites whose robots.txt disallows their search are reported and left disabled.
-- Only the first results page is read unless the template contains `{page}`.
-- Listing recognition is by link shape. Unrelated links of the same shape (for example a
-  "recommended products" strip) are filtered out only by the title-must-contain-the-number rule.
-- Price is best-effort: the first price-looking text inside the listing's block; blank when none.
+- Only the first results page is read unless the template contains `{page}` (eBay: Max pages).
+- Listing recognition on web pages is by link shape. Unrelated links of the same shape (for
+  example a "recommended products" strip) are filtered out only by the
+  title-must-contain-the-number rule.
+- Title and price come from the elements the site marks as title/price when it does so, otherwise
+  from the link text and the first price-looking text near it; price is blank when none is found.
 - Matching is on the Scott number only; the country is part of the search words, not verified in
   the title.
 - Searches run when you click Search Now; there is no scheduler.

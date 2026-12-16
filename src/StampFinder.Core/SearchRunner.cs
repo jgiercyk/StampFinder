@@ -7,13 +7,17 @@ public sealed record SearchProgress(int Done, int Total, string Message);
 /// <summary>Searches every enabled site for every wanted stamp, one request at a time.</summary>
 public sealed class SearchRunner
 {
-    private readonly IPageFetcher _fetcher;
+    private readonly SiteAccess _access;
     private readonly AppSettings _settings;
 
-    public SearchRunner(IPageFetcher fetcher, AppSettings settings)
+    public SearchRunner(SiteAccess access, AppSettings settings)
     {
-        _fetcher = fetcher;
+        _access = access;
         _settings = settings;
+    }
+
+    public SearchRunner(IPageFetcher fetcher, AppSettings settings) : this(new SiteAccess(fetcher, fetcher), settings)
+    {
     }
 
     public async Task<List<PairOutcome>> RunAsync(
@@ -59,6 +63,11 @@ public sealed class SearchRunner
 
     public async Task<PairOutcome> SearchPairAsync(SiteConfig site, WantedStamp stamp, CancellationToken ct)
     {
+        if (site.Access == AccessMode.EbayApi) return await SearchEbayAsync(site, stamp, ct).ConfigureAwait(false);
+
+        var fetcher = _access.FetcherFor(site.Access);
+        if (fetcher is null) return Failed(site, stamp, "the built-in browser is not available");
+
         Regex pattern;
         try { pattern = ConfigValidator.CompileItemPattern(site.ItemLinkPattern); }
         catch (ArgumentException ex) { return Failed(site, stamp, "bad item link pattern: " + ex.Message); }
@@ -75,7 +84,7 @@ public sealed class SearchRunner
             try { url = SearchUrlBuilder.Build(site, stamp, page); }
             catch (UriFormatException ex) { return Failed(site, stamp, "bad search address: " + ex.Message); }
 
-            var fetched = await _fetcher.GetAsync(url, ct).ConfigureAwait(false);
+            var fetched = await fetcher.GetAsync(url, ct).ConfigureAwait(false);
             if (!fetched.Ok) return Failed(site, stamp, $"{fetched.Describe()} from {url}");
 
             IReadOnlyList<FoundItem> found;
@@ -92,6 +101,20 @@ public sealed class SearchRunner
             items.AddRange(fresh.Where(f => !site.RequireNumberInTitle || ScottNumber.IsMentionedIn(f.Title, stamp.Number)));
         }
 
+        return new PairOutcome { Site = site.Name, WantedKey = stamp.Key, Success = true, Items = items };
+    }
+
+    private async Task<PairOutcome> SearchEbayAsync(SiteConfig site, WantedStamp stamp, CancellationToken ct)
+    {
+        if (_access.Ebay is null) return Failed(site, stamp, "the eBay API is not available");
+        var result = await _access.Ebay.SearchAsync(
+            SearchUrlBuilder.BuildQuery(site.QueryFormat, stamp), site.EbayMarketplaceId, site.EbayCategoryId, site.MaxPages, ct)
+            .ConfigureAwait(false);
+        if (!result.Ok) return Failed(site, stamp, result.Error);
+
+        var items = result.Items
+            .Where(i => !site.RequireNumberInTitle || ScottNumber.IsMentionedIn(i.Title, stamp.Number))
+            .ToList();
         return new PairOutcome { Site = site.Name, WantedKey = stamp.Key, Success = true, Items = items };
     }
 

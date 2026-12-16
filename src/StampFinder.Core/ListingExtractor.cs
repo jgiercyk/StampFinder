@@ -12,6 +12,9 @@ public static class ListingExtractor
 {
     private const int MaxTitleLength = 300;
     private const int MaxContainerDepth = 8;
+    private const int MinMarkedTitleLength = 3;
+    private const string TitleClassHint = "title";
+    private const string PriceClassHint = "price";
 
     private static readonly Regex Whitespace = new(@"\s+", RegexOptions.CultureInvariant);
     private static readonly Regex PricePattern = new(
@@ -22,7 +25,7 @@ public static class ListingExtractor
     private static readonly string[] ChallengeMarkers =
     {
         "verify you are human", "verify you are a human", "are you a robot", "pardon our interruption",
-        "access denied", "unusual traffic", "px-captcha",
+        "access denied", "unusual traffic", "px-captcha", "<title>just a moment",
         "enable javascript and cookies to continue",
     };
 
@@ -56,13 +59,45 @@ public static class ListingExtractor
         return true;
     }
 
+    /// <summary>
+    /// The listing's title. When a link wraps a whole card (picture, title, price, shipping),
+    /// the element the site itself marks as the title is used instead of all the card's text.
+    /// </summary>
     public static string AnchorText(IElement anchor)
     {
+        var marked = MarkedText(anchor, TitleClassHint);
+        if (marked.Length >= MinMarkedTitleLength) return marked;
+
         var text = Clean(anchor.TextContent);
         if (text.Length > 0) return text;
         var alt = anchor.QuerySelector("img[alt]")?.GetAttribute("alt");
         if (!string.IsNullOrWhiteSpace(alt)) return Clean(alt);
         return Clean(anchor.GetAttribute("title") ?? "");
+    }
+
+    /// <summary>Text of the first descendant whose class name contains the hint, or "".</summary>
+    private static string MarkedText(IElement root, string classHint, Func<string, bool>? accept = null)
+    {
+        foreach (var element in root.QuerySelectorAll("[class]"))
+        {
+            if (element.ClassName?.Contains(classHint, StringComparison.OrdinalIgnoreCase) != true) continue;
+            var text = Clean(element.TextContent);
+            if (text.Length > 0 && (accept is null || accept(text))) return text;
+        }
+        return "";
+    }
+
+    /// <summary>
+    /// Price from the element the site marks as a price; otherwise the first price-looking text
+    /// in the listing's block that is not part of its title ("CV $125" in a title is not the price).
+    /// </summary>
+    private static string PriceIn(IElement container, string title)
+    {
+        var marked = MarkedText(container, PriceClassHint, PricePattern.IsMatch);
+        var text = marked.Length > 0 ? marked : Clean(container.TextContent);
+        if (marked.Length == 0 && title.Length > 0) text = text.Replace(title, " ");
+        var price = PricePattern.Match(text);
+        return price.Success ? Clean(price.Value) : "";
     }
 
     public static IReadOnlyList<FoundItem> Extract(string html, Uri pageUri, Regex itemLinkPattern) =>
@@ -100,8 +135,7 @@ public static class ListingExtractor
             var container = ContainerOf(anchor, key, anchorKeys);
             if (title.Length == 0)
                 title = Clean(container.QuerySelector("h1,h2,h3,h4,h5,h6")?.TextContent ?? "");
-            var price = PricePattern.Match(container.TextContent);
-            items.Add(new FoundItem(key, url.AbsoluteUri, title, price.Success ? Clean(price.Value) : ""));
+            items.Add(new FoundItem(key, url.AbsoluteUri, title, PriceIn(container, title)));
         }
         return items;
     }

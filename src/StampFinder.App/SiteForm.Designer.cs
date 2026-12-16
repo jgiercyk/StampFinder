@@ -25,6 +25,12 @@ partial class SiteForm
         this.fieldsPanel = new System.Windows.Forms.Panel();
         this.nameLabel = new System.Windows.Forms.Label();
         this.nameBox = new System.Windows.Forms.TextBox();
+        this.accessLabel = new System.Windows.Forms.Label();
+        this.accessBox = new System.Windows.Forms.ComboBox();
+        this.marketplaceLabel = new System.Windows.Forms.Label();
+        this.marketplaceBox = new System.Windows.Forms.TextBox();
+        this.categoryLabel = new System.Windows.Forms.Label();
+        this.categoryBox = new System.Windows.Forms.TextBox();
         this.templateLabel = new System.Windows.Forms.Label();
         this.templateBox = new System.Windows.Forms.TextBox();
         this.queryLabel = new System.Windows.Forms.Label();
@@ -94,13 +100,19 @@ partial class SiteForm
         this.reportBox.Name = "reportBox";
         this.reportBox.ReadOnly = true;
         this.reportBox.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
-        this.reportBox.Size = new System.Drawing.Size(768, 330);
+        this.reportBox.Size = new System.Drawing.Size(768, 300);
         this.reportBox.TabIndex = 1;
         //
         // fieldsPanel
         //
         this.fieldsPanel.Controls.Add(this.nameLabel);
         this.fieldsPanel.Controls.Add(this.nameBox);
+        this.fieldsPanel.Controls.Add(this.accessLabel);
+        this.fieldsPanel.Controls.Add(this.accessBox);
+        this.fieldsPanel.Controls.Add(this.marketplaceLabel);
+        this.fieldsPanel.Controls.Add(this.marketplaceBox);
+        this.fieldsPanel.Controls.Add(this.categoryLabel);
+        this.fieldsPanel.Controls.Add(this.categoryBox);
         this.fieldsPanel.Controls.Add(this.templateLabel);
         this.fieldsPanel.Controls.Add(this.templateBox);
         this.fieldsPanel.Controls.Add(this.queryLabel);
@@ -115,9 +127,9 @@ partial class SiteForm
         this.fieldsPanel.Controls.Add(this.okButton);
         this.fieldsPanel.Controls.Add(this.cancelButton);
         this.fieldsPanel.Dock = System.Windows.Forms.DockStyle.Bottom;
-        this.fieldsPanel.Location = new System.Drawing.Point(8, 378);
+        this.fieldsPanel.Location = new System.Drawing.Point(8, 348);
         this.fieldsPanel.Name = "fieldsPanel";
-        this.fieldsPanel.Size = new System.Drawing.Size(768, 215);
+        this.fieldsPanel.Size = new System.Drawing.Size(768, 245);
         this.fieldsPanel.TabIndex = 2;
         //
         // nameLabel
@@ -141,8 +153,44 @@ partial class SiteForm
         //
         // templateLabel
         //
+        this.accessLabel.AutoSize = true;
+        this.accessLabel.Location = new System.Drawing.Point(4, 45);
+        this.accessLabel.Name = "accessLabel";
+        this.accessLabel.Size = new System.Drawing.Size(125, 15);
+        this.accessLabel.TabIndex = 15;
+        this.accessLabel.Text = "How to read the site:";
+        this.accessBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+        this.accessBox.FormattingEnabled = true;
+        this.accessBox.Location = new System.Drawing.Point(160, 42);
+        this.accessBox.Name = "accessBox";
+        this.accessBox.Size = new System.Drawing.Size(170, 23);
+        this.accessBox.TabIndex = 16;
+        this.accessBox.SelectedIndexChanged += new System.EventHandler(this.accessBox_SelectedIndexChanged);
+        this.marketplaceLabel.AutoSize = true;
+        this.marketplaceLabel.Location = new System.Drawing.Point(346, 45);
+        this.marketplaceLabel.Name = "marketplaceLabel";
+        this.marketplaceLabel.Size = new System.Drawing.Size(110, 15);
+        this.marketplaceLabel.TabIndex = 17;
+        this.marketplaceLabel.Text = "eBay marketplace:";
+        this.marketplaceBox.CharacterCasing = System.Windows.Forms.CharacterCasing.Upper;
+        this.marketplaceBox.Location = new System.Drawing.Point(462, 42);
+        this.marketplaceBox.MaxLength = 15;
+        this.marketplaceBox.Name = "marketplaceBox";
+        this.marketplaceBox.Size = new System.Drawing.Size(90, 23);
+        this.marketplaceBox.TabIndex = 18;
+        this.categoryLabel.AutoSize = true;
+        this.categoryLabel.Location = new System.Drawing.Point(566, 45);
+        this.categoryLabel.Name = "categoryLabel";
+        this.categoryLabel.Size = new System.Drawing.Size(90, 15);
+        this.categoryLabel.TabIndex = 19;
+        this.categoryLabel.Text = "eBay category:";
+        this.categoryBox.Location = new System.Drawing.Point(664, 42);
+        this.categoryBox.MaxLength = 12;
+        this.categoryBox.Name = "categoryBox";
+        this.categoryBox.Size = new System.Drawing.Size(100, 23);
+        this.categoryBox.TabIndex = 20;
         this.templateLabel.AutoSize = true;
-        this.templateLabel.Location = new System.Drawing.Point(4, 45);
+        this.templateLabel.Location = new System.Drawing.Point(4, 75);
         this.templateLabel.Name = "templateLabel";
         this.templateLabel.Size = new System.Drawing.Size(123, 15);
         this.templateLabel.TabIndex = 2;
@@ -152,7 +200,7 @@ partial class SiteForm
         //
         this.templateBox.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
             | System.Windows.Forms.AnchorStyles.Right)));
-        this.templateBox.Location = new System.Drawing.Point(160, 42);
+        this.templateBox.Location = new System.Drawing.Point(160, 72);
         this.templateBox.MaxLength = 2000;
         this.templateBox.Name = "templateBox";
         this.templateBox.Size = new System.Drawing.Size(604, 23);
@@ -161,7 +209,7 @@ partial class SiteForm
         // queryLabel
         //
         this.queryLabel.AutoSize = true;
-        this.queryLabel.Location = new System.Drawing.Point(4, 75);
+        this.queryLabel.Location = new System.Drawing.Point(4, 105);
         this.queryLabel.Name = "queryLabel";
         this.queryLabel.Size = new System.Drawing.Size(140, 15);
         this.queryLabel.TabIndex = 4;
@@ -171,7 +219,7 @@ partial class SiteForm
         //
         this.queryBox.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
             | System.Windows.Forms.AnchorStyles.Right)));
-        this.queryBox.Location = new System.Drawing.Point(160, 72);
+        this.queryBox.Location = new System.Drawing.Point(160, 102);
         this.queryBox.MaxLength = 200;
         this.queryBox.Name = "queryBox";
         this.queryBox.Size = new System.Drawing.Size(604, 23);
@@ -180,7 +228,7 @@ partial class SiteForm
         // patternLabel
         //
         this.patternLabel.AutoSize = true;
-        this.patternLabel.Location = new System.Drawing.Point(4, 105);
+        this.patternLabel.Location = new System.Drawing.Point(4, 135);
         this.patternLabel.Name = "patternLabel";
         this.patternLabel.Size = new System.Drawing.Size(105, 15);
         this.patternLabel.TabIndex = 6;
@@ -190,7 +238,7 @@ partial class SiteForm
         //
         this.patternBox.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
             | System.Windows.Forms.AnchorStyles.Right)));
-        this.patternBox.Location = new System.Drawing.Point(160, 102);
+        this.patternBox.Location = new System.Drawing.Point(160, 132);
         this.patternBox.MaxLength = 500;
         this.patternBox.Name = "patternBox";
         this.patternBox.Size = new System.Drawing.Size(604, 23);
@@ -199,7 +247,7 @@ partial class SiteForm
         // pagesLabel
         //
         this.pagesLabel.AutoSize = true;
-        this.pagesLabel.Location = new System.Drawing.Point(4, 136);
+        this.pagesLabel.Location = new System.Drawing.Point(4, 166);
         this.pagesLabel.Name = "pagesLabel";
         this.pagesLabel.Size = new System.Drawing.Size(66, 15);
         this.pagesLabel.TabIndex = 8;
@@ -207,7 +255,7 @@ partial class SiteForm
         //
         // pagesBox
         //
-        this.pagesBox.Location = new System.Drawing.Point(160, 133);
+        this.pagesBox.Location = new System.Drawing.Point(160, 163);
         this.pagesBox.Minimum = new decimal(new int[] {
             1,
             0,
@@ -225,7 +273,7 @@ partial class SiteForm
         // requireNumberBox
         //
         this.requireNumberBox.AutoSize = true;
-        this.requireNumberBox.Location = new System.Drawing.Point(240, 135);
+        this.requireNumberBox.Location = new System.Drawing.Point(240, 165);
         this.requireNumberBox.Name = "requireNumberBox";
         this.requireNumberBox.Size = new System.Drawing.Size(275, 19);
         this.requireNumberBox.TabIndex = 10;
@@ -237,7 +285,7 @@ partial class SiteForm
         this.enabledBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
         this.enabledBox.AutoSize = true;
         this.enabledBox.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-        this.enabledBox.Location = new System.Drawing.Point(560, 135);
+        this.enabledBox.Location = new System.Drawing.Point(560, 165);
         this.enabledBox.Name = "enabledBox";
         this.enabledBox.Size = new System.Drawing.Size(204, 19);
         this.enabledBox.TabIndex = 11;
@@ -247,7 +295,7 @@ partial class SiteForm
         // testButton
         //
         this.testButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-        this.testButton.Location = new System.Drawing.Point(4, 178);
+        this.testButton.Location = new System.Drawing.Point(4, 208);
         this.testButton.Name = "testButton";
         this.testButton.Size = new System.Drawing.Size(110, 28);
         this.testButton.TabIndex = 12;
@@ -258,7 +306,7 @@ partial class SiteForm
         // okButton
         //
         this.okButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-        this.okButton.Location = new System.Drawing.Point(578, 178);
+        this.okButton.Location = new System.Drawing.Point(578, 208);
         this.okButton.Name = "okButton";
         this.okButton.Size = new System.Drawing.Size(90, 28);
         this.okButton.TabIndex = 13;
@@ -270,7 +318,7 @@ partial class SiteForm
         //
         this.cancelButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
         this.cancelButton.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-        this.cancelButton.Location = new System.Drawing.Point(674, 178);
+        this.cancelButton.Location = new System.Drawing.Point(674, 208);
         this.cancelButton.Name = "cancelButton";
         this.cancelButton.Size = new System.Drawing.Size(90, 28);
         this.cancelButton.TabIndex = 14;
@@ -287,7 +335,7 @@ partial class SiteForm
         this.Controls.Add(this.fieldsPanel);
         this.Controls.Add(this.topPanel);
         this.MinimizeBox = false;
-        this.MinimumSize = new System.Drawing.Size(640, 480);
+        this.MinimumSize = new System.Drawing.Size(800, 560);
         this.Name = "SiteForm";
         this.Padding = new System.Windows.Forms.Padding(8);
         this.ShowInTaskbar = false;
@@ -313,6 +361,12 @@ partial class SiteForm
     private System.Windows.Forms.Panel fieldsPanel;
     private System.Windows.Forms.Label nameLabel;
     private System.Windows.Forms.TextBox nameBox;
+    private System.Windows.Forms.Label accessLabel;
+    private System.Windows.Forms.ComboBox accessBox;
+    private System.Windows.Forms.Label marketplaceLabel;
+    private System.Windows.Forms.TextBox marketplaceBox;
+    private System.Windows.Forms.Label categoryLabel;
+    private System.Windows.Forms.TextBox categoryBox;
     private System.Windows.Forms.Label templateLabel;
     private System.Windows.Forms.TextBox templateBox;
     private System.Windows.Forms.Label queryLabel;

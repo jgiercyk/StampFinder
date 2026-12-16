@@ -14,6 +14,31 @@ public sealed class AppSettings
     public int MaxLogLines { get; set; } = 500;
     public int MaxLogFileBytes { get; set; } = 1_000_000;
     public string NewResultColor { get; set; } = "#FFF2A8";
+
+    /// <summary>How long the built-in browser lets a page's scripts run before the page is read.</summary>
+    public int BrowserSettleMs { get; set; } = 2500;
+
+    /// <summary>How long the built-in browser waits for a bot-check page to clear by itself.</summary>
+    public int BrowserChallengeWaitSeconds { get; set; } = 15;
+
+    public string EbayTokenUrl { get; set; } = "https://api.ebay.com/identity/v1/oauth2/token";
+    public string EbaySearchUrl { get; set; } = "https://api.ebay.com/buy/browse/v1/item_summary/search";
+    public string EbayScope { get; set; } = "https://api.ebay.com/oauth/api_scope";
+    public string EbayDefaultMarketplaceId { get; set; } = "EBAY_US";
+    public int EbayPageSize { get; set; } = 200;
+}
+
+/// <summary>How StampFinder reads a website.</summary>
+public enum AccessMode
+{
+    /// <summary>Plain web request; fastest, but many sites refuse it.</summary>
+    Http,
+
+    /// <summary>Pages are loaded in the built-in browser (WebView2), scripts included.</summary>
+    Browser,
+
+    /// <summary>eBay's official Browse API, using the owner's developer keys.</summary>
+    EbayApi,
 }
 
 public sealed class WantedStamp
@@ -29,6 +54,13 @@ public sealed class SiteConfig
 {
     public string Name { get; set; } = "";
     public string HomeUrl { get; set; } = "";
+    public AccessMode Access { get; set; } = AccessMode.Http;
+
+    /// <summary>eBay API only: which eBay marketplace to search, e.g. EBAY_US.</summary>
+    public string EbayMarketplaceId { get; set; } = "";
+
+    /// <summary>eBay API only: optional category ID that narrows the search.</summary>
+    public string EbayCategoryId { get; set; } = "";
 
     /// <summary>Absolute URL containing {query}, and optionally {page} for paged results.</summary>
     public string SearchUrlTemplate { get; set; } = "";
@@ -44,8 +76,9 @@ public sealed class SiteConfig
     public bool Enabled { get; set; }
     public string Notes { get; set; } = "";
 
-    public bool IsSearchable =>
-        !string.IsNullOrWhiteSpace(SearchUrlTemplate) && !string.IsNullOrWhiteSpace(ItemLinkPattern);
+    public bool IsSearchable => Access == AccessMode.EbayApi
+        ? !string.IsNullOrWhiteSpace(EbayMarketplaceId)
+        : !string.IsNullOrWhiteSpace(SearchUrlTemplate) && !string.IsNullOrWhiteSpace(ItemLinkPattern);
 
     public SiteConfig Clone() => (SiteConfig)MemberwiseClone();
 }
@@ -68,6 +101,8 @@ public sealed class Listing
     public string ItemKey { get; set; } = "";
     public string Title { get; set; } = "";
     public string Price { get; set; } = "";
+
+    /// <summary>Address of the listing's own page on the website. Every stored listing has one.</summary>
     public string Url { get; set; } = "";
     public DateTime FirstSeenUtc { get; set; }
     public DateTime LastSeenUtc { get; set; }

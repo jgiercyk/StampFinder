@@ -15,6 +15,10 @@ public partial class MainForm : Form
 
     private readonly DataStore _store;
     private readonly HttpPageFetcher _fetcher;
+    private readonly BrowserFetcher _browser;
+    private readonly CredentialStore _credentials;
+    private readonly EbayClient _ebay;
+    private readonly SiteAccess _access;
     private readonly FileLog _fileLog;
     private readonly Color _newColor;
     private readonly Font _newFont;
@@ -31,6 +35,10 @@ public partial class MainForm : Form
         _config = config;
         _results = results;
         _fetcher = new HttpPageFetcher(config.Settings);
+        _browser = new BrowserFetcher(config.Settings, store.BrowserDataPath);
+        _credentials = new CredentialStore(store);
+        _ebay = new EbayClient(config.Settings, _credentials);
+        _access = new SiteAccess(_fetcher, _browser, _ebay);
         _fileLog = new FileLog(store.LogPath, config.Settings.MaxLogFileBytes);
         _newColor = ColorTranslator.FromHtml(config.Settings.NewResultColor);
         _newFont = new Font(resultsGrid.Font, FontStyle.Bold);
@@ -41,6 +49,7 @@ public partial class MainForm : Form
         RefreshResults();
         SetSearching(false);
         Log($"Data folder: {store.Home}");
+        if (_credentials.LoadProblem is { } problem) Log(problem);
     }
 
     // ---- wanted stamps -------------------------------------------------------------
@@ -135,7 +144,7 @@ public partial class MainForm : Form
         if (enable && !site.IsSearchable)
         {
             e.NewValue = CheckState.Unchecked;
-            ShowProblem($"{site.Name} cannot be enabled yet: it has no search address or item link pattern. Use Edit... and Research.");
+            ShowProblem($"{site.Name} cannot be enabled yet: it is not fully set up. Use Edit... and Research.");
             return;
         }
 
@@ -159,7 +168,7 @@ public partial class MainForm : Form
     {
         var otherNames = _config.Sites.Select(s => s.Name)
             .Where(n => !string.Equals(n, originalName, StringComparison.OrdinalIgnoreCase));
-        return new SiteForm(site, _config.Settings, SampleStamp(), _fetcher, otherNames);
+        return new SiteForm(site, _config.Settings, SampleStamp(), _access, otherNames);
     }
 
     private WantedStamp SampleStamp() =>
@@ -176,6 +185,13 @@ public partial class MainForm : Form
         if (_results.SiteStatus.Remove(oldName, out var status)) _results.SiteStatus[newName] = status;
     }
 
+    private static string AccessName(AccessMode mode) => mode switch
+    {
+        AccessMode.Browser => "Browser",
+        AccessMode.EbayApi => "eBay API",
+        _ => "Plain",
+    };
+
     private void RefreshSites()
     {
         _refreshingSites = true;
@@ -187,7 +203,7 @@ public partial class MainForm : Form
                 : _results.SiteStatus.TryGetValue(site.Name, out var last)
                     ? $"{last.LastSearchUtc.ToLocalTime().ToString(TimeFormat)}  {last.Message}"
                     : "Not searched yet";
-            sitesList.Items.Add(new ListViewItem(new[] { site.Name, status }) { Tag = site, Checked = site.Enabled });
+            sitesList.Items.Add(new ListViewItem(new[] { site.Name, AccessName(site.Access), status }) { Tag = site, Checked = site.Enabled });
         }
         sitesList.EndUpdate();
         _refreshingSites = false;
@@ -259,7 +275,7 @@ public partial class MainForm : Form
 
         try
         {
-            var runner = new SearchRunner(_fetcher, _config.Settings);
+            var runner = new SearchRunner(_access, _config.Settings);
             var outcomes = await runner.RunAsync(sites, wanted, progress, _searchCancel.Token);
             var merge = ResultMerger.Merge(_results, outcomes, _config, DateTime.UtcNow);
             _store.SaveResults(merge.Results);
@@ -312,6 +328,7 @@ public partial class MainForm : Form
     {
         searchButton.Enabled = searchNowItem.Enabled = !searching;
         cancelButton.Enabled = cancelItem.Enabled = searching;
+        ebayKeysItem.Enabled = !searching;
         leftTabs.Enabled = !searching;
         progressBar.Visible = searching;
         if (!searching) progressBar.Value = 0;
@@ -371,9 +388,31 @@ public partial class MainForm : Form
 
     private void newOnlyButton_CheckedChanged(object sender, EventArgs e) => RefreshResults();
 
+    private void resultsGrid_CellContentClick(object sender, DataGridViewCellEventArgs e)
+    {
+        if (e.ColumnIndex == urlColumn.Index) OpenListing(e.RowIndex);
+    }
+
     private void resultsGrid_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
     {
-        if (e.RowIndex < 0 || resultsGrid.Rows[e.RowIndex].Tag is not Listing listing) return;
+        if (e.ColumnIndex != urlColumn.Index) OpenListing(e.RowIndex);
+    }
+
+    private void copyLinkItem_Click(object sender, EventArgs e)
+    {
+        if (resultsGrid.CurrentRow?.Tag is Listing listing) Clipboard.SetText(listing.Url);
+    }
+
+    private void resultsGrid_CellMouseDown(object sender, DataGridViewCellMouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Right && e.RowIndex >= 0)
+            resultsGrid.CurrentCell = resultsGrid.Rows[e.RowIndex].Cells[Math.Max(0, e.ColumnIndex)];
+    }
+
+    /// <summary>Opens the listing's own page on the website in the default browser.</summary>
+    private void OpenListing(int rowIndex)
+    {
+        if (rowIndex < 0 || resultsGrid.Rows[rowIndex].Tag is not Listing listing) return;
         if (!SearchUrlBuilder.IsHttpUrl(listing.Url, out var uri))
         {
             ShowProblem("This listing's address is not a web address, so it was not opened.");
@@ -385,6 +424,28 @@ public partial class MainForm : Form
     // ---- misc ----------------------------------------------------------------------
 
     private void openDataFolderItem_Click(object sender, EventArgs e) => OpenWithShell(_store.Home);
+
+    private void ebayKeysItem_Click(object sender, EventArgs e)
+    {
+        using var dialog = new EbayKeysForm(_credentials);
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        _ebay.ForgetToken();
+        Log(_credentials.Get() is null ? "eBay API keys removed." : "eBay API keys saved (secret stored encrypted).");
+    }
+
+    private async void browserWindowItem_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            await _browser.ShowWindowAsync(this);
+        }
+        catch (Exception ex)
+        {
+            // Boundary catch: WebView2 start-up can fail in several ways (runtime missing, profile locked).
+            ShowProblem("The built-in browser could not start: " + ex.Message +
+                        "\nIt needs the Microsoft Edge WebView2 Runtime, which is normally part of Windows 11.");
+        }
+    }
 
     private void exitItem_Click(object sender, EventArgs e) => Close();
 
@@ -442,6 +503,8 @@ public partial class MainForm : Form
     private void MainForm_FormClosed(object sender, FormClosedEventArgs e)
     {
         _fetcher.Dispose();
+        _browser.Dispose();
+        _ebay.Dispose();
         _newFont.Dispose();
     }
 

@@ -20,7 +20,13 @@ partial class MainForm
         this.menuStrip = new System.Windows.Forms.MenuStrip();
         this.fileMenu = new System.Windows.Forms.ToolStripMenuItem();
         this.openDataFolderItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.ebayKeysItem = new System.Windows.Forms.ToolStripMenuItem();
         this.exitItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.viewMenu = new System.Windows.Forms.ToolStripMenuItem();
+        this.browserWindowItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.resultsMenu = new System.Windows.Forms.ContextMenuStrip();
+        this.copyLinkItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.siteAccessColumn = new System.Windows.Forms.ColumnHeader();
         this.searchMenu = new System.Windows.Forms.ToolStripMenuItem();
         this.searchNowItem = new System.Windows.Forms.ToolStripMenuItem();
         this.cancelItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -65,7 +71,7 @@ partial class MainForm
         this.titleColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.priceColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.firstSeenColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
-        this.urlColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.urlColumn = new System.Windows.Forms.DataGridViewLinkColumn();
         this.emptyLabel = new System.Windows.Forms.Label();
         this.logBox = new System.Windows.Forms.TextBox();
         this.menuStrip.SuspendLayout();
@@ -91,7 +97,8 @@ partial class MainForm
         //
         this.menuStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.fileMenu,
-            this.searchMenu});
+            this.searchMenu,
+            this.viewMenu});
         this.menuStrip.Location = new System.Drawing.Point(0, 0);
         this.menuStrip.Name = "menuStrip";
         this.menuStrip.Size = new System.Drawing.Size(1184, 24);
@@ -101,6 +108,7 @@ partial class MainForm
         //
         this.fileMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.openDataFolderItem,
+            this.ebayKeysItem,
             this.exitItem});
         this.fileMenu.Name = "fileMenu";
         this.fileMenu.Size = new System.Drawing.Size(37, 20);
@@ -115,6 +123,29 @@ partial class MainForm
         //
         // exitItem
         //
+        this.ebayKeysItem.Name = "ebayKeysItem";
+        this.ebayKeysItem.Size = new System.Drawing.Size(180, 22);
+        this.ebayKeysItem.Text = "eBay API &Keys...";
+        this.ebayKeysItem.Click += new System.EventHandler(this.ebayKeysItem_Click);
+        this.viewMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.browserWindowItem});
+        this.viewMenu.Name = "viewMenu";
+        this.viewMenu.Size = new System.Drawing.Size(44, 20);
+        this.viewMenu.Text = "&View";
+        this.browserWindowItem.Name = "browserWindowItem";
+        this.browserWindowItem.Size = new System.Drawing.Size(180, 22);
+        this.browserWindowItem.Text = "&Browser Window";
+        this.browserWindowItem.Click += new System.EventHandler(this.browserWindowItem_Click);
+        this.resultsMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.copyLinkItem});
+        this.resultsMenu.Name = "resultsMenu";
+        this.resultsMenu.Size = new System.Drawing.Size(181, 26);
+        this.copyLinkItem.Name = "copyLinkItem";
+        this.copyLinkItem.Size = new System.Drawing.Size(180, 22);
+        this.copyLinkItem.Text = "&Copy link to listing";
+        this.copyLinkItem.Click += new System.EventHandler(this.copyLinkItem_Click);
+        this.siteAccessColumn.Text = "Reads via";
+        this.siteAccessColumn.Width = 70;
         this.exitItem.Name = "exitItem";
         this.exitItem.Size = new System.Drawing.Size(180, 22);
         this.exitItem.Text = "E&xit";
@@ -397,6 +428,7 @@ partial class MainForm
         this.sitesList.CheckBoxes = true;
         this.sitesList.Columns.AddRange(new System.Windows.Forms.ColumnHeader[] {
             this.siteNameColumn,
+            this.siteAccessColumn,
             this.siteStatusColumn});
         this.sitesList.Dock = System.Windows.Forms.DockStyle.Fill;
         this.sitesList.FullRowSelect = true;
@@ -521,6 +553,9 @@ partial class MainForm
         this.resultsGrid.ShowCellToolTips = true;
         this.resultsGrid.Size = new System.Drawing.Size(820, 490);
         this.resultsGrid.TabIndex = 0;
+        this.resultsGrid.ContextMenuStrip = this.resultsMenu;
+        this.resultsGrid.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.resultsGrid_CellContentClick);
+        this.resultsGrid.CellMouseDown += new System.Windows.Forms.DataGridViewCellMouseEventHandler(this.resultsGrid_CellMouseDown);
         this.resultsGrid.CellDoubleClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.resultsGrid_CellDoubleClick);
         //
         // newColumn
@@ -547,8 +582,8 @@ partial class MainForm
         // titleColumn
         //
         this.titleColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
-        this.titleColumn.FillWeight = 70F;
-        this.titleColumn.HeaderText = "Listing (double-click to open)";
+        this.titleColumn.FillWeight = 55F;
+        this.titleColumn.HeaderText = "Listing";
         this.titleColumn.Name = "titleColumn";
         this.titleColumn.ReadOnly = true;
         //
@@ -569,8 +604,9 @@ partial class MainForm
         // urlColumn
         //
         this.urlColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
-        this.urlColumn.FillWeight = 30F;
-        this.urlColumn.HeaderText = "Address";
+        this.urlColumn.FillWeight = 45F;
+        this.urlColumn.HeaderText = "Listing page (click to open)";
+        this.urlColumn.TrackVisitedState = false;
         this.urlColumn.Name = "urlColumn";
         this.urlColumn.ReadOnly = true;
         //
@@ -690,7 +726,13 @@ partial class MainForm
     private System.Windows.Forms.DataGridViewTextBoxColumn titleColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn priceColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn firstSeenColumn;
-    private System.Windows.Forms.DataGridViewTextBoxColumn urlColumn;
+    private System.Windows.Forms.DataGridViewLinkColumn urlColumn;
+    private System.Windows.Forms.ToolStripMenuItem ebayKeysItem;
+    private System.Windows.Forms.ToolStripMenuItem viewMenu;
+    private System.Windows.Forms.ToolStripMenuItem browserWindowItem;
+    private System.Windows.Forms.ContextMenuStrip resultsMenu;
+    private System.Windows.Forms.ToolStripMenuItem copyLinkItem;
+    private System.Windows.Forms.ColumnHeader siteAccessColumn;
     private System.Windows.Forms.Label emptyLabel;
     private System.Windows.Forms.TextBox logBox;
 }

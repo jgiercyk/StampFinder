@@ -8,7 +8,11 @@ public static class ConfigValidator
     public static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
     public const int MaxPagesLimit = 20;
 
+    public const int EbayMaxPageSize = 200;
+
     private static readonly Regex HtmlColor = new("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
+    private static readonly Regex EbayMarketplace = new("^EBAY_[A-Z]{2,10}$", RegexOptions.CultureInvariant);
+    private static readonly Regex EbayCategory = new(@"^\d{0,12}$", RegexOptions.CultureInvariant);
 
     public static Regex CompileItemPattern(string pattern) =>
         new(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
@@ -49,6 +53,13 @@ public static class ConfigValidator
         if (string.IsNullOrWhiteSpace(s.DefaultQueryFormat) ||
             !s.DefaultQueryFormat.Contains(SearchUrlBuilder.NumberToken, StringComparison.OrdinalIgnoreCase))
             errors.Add("Settings.DefaultQueryFormat must contain {number}.");
+        if (s.BrowserSettleMs is < 0 or > 60_000) errors.Add("Settings.BrowserSettleMs must be 0-60000.");
+        if (s.BrowserChallengeWaitSeconds is < 0 or > 120) errors.Add("Settings.BrowserChallengeWaitSeconds must be 0-120.");
+        if (!SearchUrlBuilder.IsHttpUrl(s.EbayTokenUrl, out _)) errors.Add("Settings.EbayTokenUrl must be a web address.");
+        if (!SearchUrlBuilder.IsHttpUrl(s.EbaySearchUrl, out _)) errors.Add("Settings.EbaySearchUrl must be a web address.");
+        if (string.IsNullOrWhiteSpace(s.EbayScope)) errors.Add("Settings.EbayScope must not be empty.");
+        if (!EbayMarketplace.IsMatch(s.EbayDefaultMarketplaceId ?? "")) errors.Add("Settings.EbayDefaultMarketplaceId must look like EBAY_US.");
+        if (s.EbayPageSize is < 1 or > EbayMaxPageSize) errors.Add($"Settings.EbayPageSize must be 1-{EbayMaxPageSize}.");
         return errors;
     }
 
@@ -92,6 +103,14 @@ public static class ConfigValidator
             if (string.IsNullOrWhiteSpace(site.QueryFormat) ||
                 !site.QueryFormat.Contains(SearchUrlBuilder.NumberToken, StringComparison.OrdinalIgnoreCase))
                 errors.Add($"{label}: Query format must contain {{number}}.");
+        }
+
+        if (site.Access == AccessMode.EbayApi)
+        {
+            if (!EbayMarketplace.IsMatch(site.EbayMarketplaceId ?? ""))
+                errors.Add($"{label}: eBay marketplace must look like EBAY_US.");
+            if (!EbayCategory.IsMatch(site.EbayCategoryId ?? ""))
+                errors.Add($"{label}: eBay category must be a number or empty.");
         }
 
         if (site.Enabled && !site.IsSearchable)

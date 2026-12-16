@@ -10,11 +10,14 @@ public sealed class DataStore
     private const string ConfigFileName = "config.json";
     private const string ResultsFileName = "results.json";
     private const string LogFileName = "stampfinder.log";
+    private const string CredentialsFileName = "credentials.json";
+    private const string BrowserFolderName = "browser";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
         PropertyNameCaseInsensitive = true,
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
     };
 
     public DataStore(string? home = null)
@@ -29,6 +32,8 @@ public sealed class DataStore
     public string ConfigPath => Path.Combine(Home, ConfigFileName);
     public string ResultsPath => Path.Combine(Home, ResultsFileName);
     public string LogPath => Path.Combine(Home, LogFileName);
+    public string CredentialsPath => Path.Combine(Home, CredentialsFileName);
+    public string BrowserDataPath => Path.Combine(Home, BrowserFolderName);
 
     /// <summary>Returns defaults when the file does not exist; throws when it exists but is unusable.</summary>
     public AppConfig LoadConfig()
@@ -62,6 +67,10 @@ public sealed class DataStore
     }
 
     public void SaveResults(ResultsFile results) => Save(ResultsPath, results);
+
+    public T? LoadFile<T>(string path) where T : class => Load<T>(path);
+
+    public void SaveFile<T>(string path, T value) where T : class => Save(path, value);
 
     private static T? Load<T>(string path) where T : class
     {

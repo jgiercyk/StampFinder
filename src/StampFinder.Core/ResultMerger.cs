@@ -70,6 +70,8 @@ public static class ResultMerger
             var seen = new HashSet<string>();
             foreach (var item in outcome.Items)
             {
+                // A listing the user cannot open is useless; every stored listing links to its own page.
+                if (!SearchUrlBuilder.IsHttpUrl(item.Url, out _)) continue;
                 if (!seen.Add(item.ItemKey)) continue;
                 var isNew = !old.TryGetValue(item.ItemKey, out var existing);
                 merged.Add(new Listing
@@ -112,7 +114,8 @@ public static class ResultMerger
         var wantedKeys = new HashSet<string>(config.Wanted.Select(w => w.Key));
         foreach (var name in results.SiteStatus.Keys.Where(k => !siteNames.Contains(k)).ToList())
             results.SiteStatus.Remove(name);
-        return results.Listings.RemoveAll(l => !siteNames.Contains(l.Site) || !wantedKeys.Contains(l.WantedKey));
+        return results.Listings.RemoveAll(l =>
+            !siteNames.Contains(l.Site) || !wantedKeys.Contains(l.WantedKey) || !SearchUrlBuilder.IsHttpUrl(l.Url, out _));
     }
 
     private static SiteStatus Summarize(List<PairOutcome> outcomes, DateTime nowUtc)

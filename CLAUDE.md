@@ -34,10 +34,20 @@ Core files, each the single owner of its concern:
 | `SearchUrlBuilder.cs` | `{query}` / `{page}` / `{country}` / `{number}` substitution. |
 | `PageFetcher.cs` | `IPageFetcher` and the HTTP implementation (timeout, size cap). |
 | `ListingExtractor.cs` | Results page -> listings (key, title, price); bot-check page detection. |
-| `SearchRunner.cs` | Runs sites x wanted stamps sequentially with a delay; produces `PairOutcome`s. |
+| `SiteAccess.cs` | The available ways to read a site: plain HTTP, built-in browser, eBay API (`AccessMode` on each site picks one). |
+| `EbayClient.cs` | eBay Browse API (`item_summary/search`) with client-credentials token; verified against eBay's OpenAPI spec, not yet against live eBay. |
+| `SearchRunner.cs` | Runs sites x wanted stamps sequentially with a delay; routes by `AccessMode`; produces `PairOutcome`s. |
 | `ResultMerger.cs` | Previous results + outcomes -> new results (removed / new / carried over). |
-| `SiteResearcher.cs` | "Research" for a website name: robots.txt, search address discovery, listing link pattern, instructions. |
+| `SiteResearcher.cs` | "Research" for a website name: eBay -> API instructions; otherwise plain pass, then browser pass if refused/empty; robots.txt, search address discovery, listing link pattern, instructions. |
 | `LinkShape.cs`, `RobotsRules.cs` | Helpers for research. |
+
+App files beyond the forms:
+
+| File | Owns |
+|---|---|
+| `BrowserFetcher.cs` / `BrowserForm.cs` | `IPageFetcher` over WebView2. All WebView2 calls on the UI thread; `GetAsync` posts to it; one page at a time. Profile in `<data>/browser`. |
+| `CredentialStore.cs` | eBay keys in `credentials.json`; secret DPAPI-encrypted (CurrentUser). **Never log, print or commit the secret.** |
+| `EbayKeysForm.cs` | Enter/replace/remove the keys. |
 
 ## Commands
 
@@ -57,6 +67,7 @@ use that for any manual testing so real data is untouched):
 - `config.json` - settings, wanted stamps, websites. Settings have no UI; edit the file.
 - `results.json` - current listings and each website's last search status.
 - `stampfinder.log` - activity log, one rotated backup.
+- `credentials.json` - eBay keys (secret encrypted). `browser/` - WebView2 profile.
 
 ## Behaviour that must not regress
 
@@ -67,6 +78,11 @@ use that for any manual testing so real data is untouched):
 - A cancelled search changes nothing on disk.
 - Research never enables a website; the user ticks Enabled after reading the instructions.
 - Research does not fetch a search address that the site's robots.txt disallows.
-- A website cannot be enabled without a search URL template and an item link pattern.
+- A website cannot be enabled without a search URL template and an item link pattern
+  (eBay API sites: without a marketplace).
+- Every stored listing has an http(s) link to its own page on the website (`Listing.Url`);
+  `ResultMerger` drops anything without one and the grid shows it as a clickable link.
+- eBay addresses are never fetched as web pages; they go to the API.
+- The eBay secret never appears in logs, errors, or the UI after entry.
 - All network work is awaited off the UI thread; all control updates happen on the UI thread.
   Config editing is disabled while a search runs.

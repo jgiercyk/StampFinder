@@ -433,3 +433,282 @@ public class ConfigAndStoreTests : IDisposable
         Assert.Empty(ConfigValidator.ValidateSite(unfinished));
     }
 }
+
+internal sealed class FakeEbay : HttpMessageHandler, IEbayCredentialSource
+{
+    public EbayCredentials? Credentials { get; set; } = new("app-id", "cert-secret");
+    public List<HttpRequestMessage> Requests { get; } = new();
+    public Queue<(System.Net.HttpStatusCode Status, string Body)> SearchAnswers { get; } = new();
+    public System.Net.HttpStatusCode TokenStatus { get; set; } = System.Net.HttpStatusCode.OK;
+    public int TokenRequests => Requests.Count(r => r.Method == HttpMethod.Post);
+
+    public EbayCredentials? Get() => Credentials;
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        Requests.Add(request);
+        if (request.Method == HttpMethod.Post)
+        {
+            var body = TokenStatus == System.Net.HttpStatusCode.OK
+                ? "{\"access_token\":\"tok" + TokenRequests + "\",\"expires_in\":7200,\"token_type\":\"Application Access Token\"}"
+                : "{\"error\":\"invalid_client\",\"error_description\":\"client authentication failed\"}";
+            return Task.FromResult(new HttpResponseMessage(TokenStatus) { Content = new StringContent(body) });
+        }
+        var (status, json) = SearchAnswers.Dequeue();
+        return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(json) });
+    }
+
+    public static string Page(bool hasNext, params (string Id, string Title)[] items) =>
+        "{\"total\":" + items.Length + (hasNext ? ",\"next\":\"https://api.ebay.com/next\"" : "") + ",\"itemSummaries\":[" +
+        string.Join(",", items.Select(i =>
+            "{\"itemId\":\"v1|" + i.Id + "|0\",\"legacyItemId\":\"" + i.Id + "\",\"title\":\"" + i.Title + "\"," +
+            "\"price\":{\"value\":\"12.50\",\"currency\":\"USD\"},\"itemWebUrl\":\"https://www.ebay.com/itm/" + i.Id + "\"}")) + "]}";
+}
+
+public class EbayClientTests
+{
+    private static readonly System.Net.HttpStatusCode Ok = System.Net.HttpStatusCode.OK;
+
+    private static SiteConfig EbaySite() => new()
+    {
+        Name = "ebay.com", Access = AccessMode.EbayApi, EbayMarketplaceId = "EBAY_US",
+        QueryFormat = "{country} Scott {number}", Enabled = true,
+    };
+
+    [Fact]
+    public async Task Search_sends_token_marketplace_and_query_and_maps_items_with_links()
+    {
+        var fake = new FakeEbay();
+        fake.SearchAnswers.Enqueue((Ok, FakeEbay.Page(false, ("111", "US Scott 65 used"), ("222", "US Scott 650"))));
+        using var client = new EbayClient(Make.FastSettings, fake, fake);
+
+        var outcome = await new SearchRunner(new SiteAccess(new FakeFetcher(), null, client), Make.FastSettings)
+            .SearchPairAsync(EbaySite(), Make.Stamp("65"), default);
+
+        Assert.True(outcome.Success, outcome.Error);
+        var item = Assert.Single(outcome.Items);
+        Assert.Equal("ebay/111", item.ItemKey);
+        Assert.Equal("https://www.ebay.com/itm/111", item.Url);
+        Assert.Equal("12.50 USD", item.Price);
+
+        var token = fake.Requests[0];
+        Assert.Equal(Make.FastSettings.EbayTokenUrl, token.RequestUri!.AbsoluteUri);
+        Assert.Equal("Basic", token.Headers.Authorization!.Scheme);
+        Assert.Equal("app-id:cert-secret", System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(token.Headers.Authorization.Parameter!)));
+
+        var search = fake.Requests[1];
+        Assert.StartsWith(Make.FastSettings.EbaySearchUrl + "?q=US%20Scott%2065&limit=200&offset=0", search.RequestUri!.AbsoluteUri);
+        Assert.Equal("tok1", search.Headers.Authorization!.Parameter);
+        Assert.Equal("EBAY_US", search.Headers.GetValues("X-EBAY-C-MARKETPLACE-ID").Single());
+    }
+
+    [Fact]
+    public async Task Token_is_reused_and_pages_follow_next_up_to_max_pages()
+    {
+        var fake = new FakeEbay();
+        fake.SearchAnswers.Enqueue((Ok, FakeEbay.Page(true, ("1", "Scott 65 a"))));
+        fake.SearchAnswers.Enqueue((Ok, FakeEbay.Page(true, ("2", "Scott 65 b"))));
+        using var client = new EbayClient(Make.FastSettings, fake, fake);
+
+        var result = await client.SearchAsync("Scott 65", "EBAY_US", "260", 2, default);
+
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal(2, result.Items.Count);
+        Assert.Equal(1, fake.TokenRequests);
+        Assert.Contains("offset=200", fake.Requests[2].RequestUri!.Query);
+        Assert.Contains("category_ids=260", fake.Requests[2].RequestUri!.Query);
+    }
+
+    [Fact]
+    public async Task No_matches_is_success_with_no_items()
+    {
+        var fake = new FakeEbay();
+        fake.SearchAnswers.Enqueue((Ok, "{\"total\":0}"));
+        using var client = new EbayClient(Make.FastSettings, fake, fake);
+        var result = await client.SearchAsync("Scott 65", "EBAY_US", "", 1, default);
+        Assert.True(result.Ok);
+        Assert.Empty(result.Items);
+    }
+
+    [Fact]
+    public async Task Expired_token_is_refreshed_once()
+    {
+        var fake = new FakeEbay();
+        fake.SearchAnswers.Enqueue((System.Net.HttpStatusCode.Unauthorized, "{\"errors\":[{\"errorId\":1001,\"message\":\"Invalid access token\"}]}"));
+        fake.SearchAnswers.Enqueue((Ok, FakeEbay.Page(false, ("1", "Scott 65"))));
+        using var client = new EbayClient(Make.FastSettings, fake, fake);
+
+        var result = await client.SearchAsync("Scott 65", "EBAY_US", "", 1, default);
+
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal(2, fake.TokenRequests);
+    }
+
+    [Fact]
+    public async Task Missing_or_rejected_keys_and_api_errors_are_failures_without_leaking_the_secret()
+    {
+        var none = new FakeEbay { Credentials = null };
+        using (var client = new EbayClient(Make.FastSettings, none, none))
+            Assert.Equal(EbayClient.NoKeysMessage, (await client.SearchAsync("x", "EBAY_US", "", 1, default)).Error);
+
+        var rejected = new FakeEbay { TokenStatus = System.Net.HttpStatusCode.Unauthorized };
+        using (var client = new EbayClient(Make.FastSettings, rejected, rejected))
+        {
+            var result = await client.SearchAsync("x", "EBAY_US", "", 1, default);
+            Assert.False(result.Ok);
+            Assert.Contains("client authentication failed", result.Error);
+            Assert.DoesNotContain("cert-secret", result.Error);
+        }
+
+        var broken = new FakeEbay();
+        broken.SearchAnswers.Enqueue((System.Net.HttpStatusCode.InternalServerError, "{\"errors\":[{\"errorId\":12000,\"message\":\"m\",\"longMessage\":\"There was a problem with an eBay internal system\"}]}"));
+        using (var client = new EbayClient(Make.FastSettings, broken, broken))
+            Assert.Contains("internal system", (await client.SearchAsync("x", "EBAY_US", "", 1, default)).Error);
+    }
+
+    [Fact]
+    public async Task Items_without_a_listing_link_are_dropped()
+    {
+        var fake = new FakeEbay();
+        fake.SearchAnswers.Enqueue((Ok, "{\"itemSummaries\":[{\"legacyItemId\":\"9\",\"title\":\"Scott 65\"}]}"));
+        using var client = new EbayClient(Make.FastSettings, fake, fake);
+        Assert.Empty((await client.SearchAsync("Scott 65", "EBAY_US", "", 1, default)).Items);
+    }
+}
+
+public class AccessModeTests
+{
+    private const string Home = "<html><body><form action='/search'><input type='search' name='q'></form></body></html>";
+    private const string SearchUrl = "https://shop.test/search?q=US%20Scott%2065";
+
+    [Fact]
+    public async Task Research_falls_back_to_the_browser_when_a_plain_request_is_refused()
+    {
+        var plain = new FakeFetcher().Add("https://shop.test/", "no", 403);
+        var browser = new FakeFetcher()
+            .Add("https://shop.test/", Home)
+            .Add("https://shop.test/robots.txt", "<html><body><pre>User-agent: *\nDisallow: /cart\n</pre></body></html>")
+            .Add(SearchUrl, Make.ResultsPage((101, "US Scott 65 used"), (102, "US Scott 65 mint")));
+
+        var report = await new SiteResearcher(new SiteAccess(plain, browser), Make.FastSettings)
+            .ResearchAsync("shop.test", Make.Stamp("65"), default);
+
+        Assert.True(report.ReadyToUse, report.Text);
+        Assert.Equal(AccessMode.Browser, report.Proposal.Access);
+        Assert.Contains("built-in browser", report.Text);
+        Assert.Contains("Read robots.txt", report.Text);
+    }
+
+    [Fact]
+    public async Task Browser_pass_still_respects_robots_txt()
+    {
+        var plain = new FakeFetcher().Add("https://shop.test/", "no", 403);
+        var browser = new FakeFetcher()
+            .Add("https://shop.test/", Home)
+            .Add("https://shop.test/robots.txt", "<html><body><pre>User-agent: *\nDisallow: /search\n</pre></body></html>");
+
+        var report = await new SiteResearcher(new SiteAccess(plain, browser), Make.FastSettings)
+            .ResearchAsync("shop.test", Make.Stamp("65"), default);
+
+        Assert.False(report.ReadyToUse);
+        Assert.DoesNotContain(browser.Requested, url => url.Contains("/search"));
+    }
+
+    [Fact]
+    public async Task Ebay_is_sent_to_the_api_with_key_instructions_and_never_fetched_as_a_page()
+    {
+        var plain = new FakeFetcher();
+        var report = await new SiteResearcher(new SiteAccess(plain, plain), Make.FastSettings)
+            .ResearchAsync("ebay.co.uk", Make.Stamp("65"), default);
+
+        Assert.False(report.ReadyToUse);
+        Assert.Equal(AccessMode.EbayApi, report.Proposal.Access);
+        Assert.Equal("EBAY_GB", report.Proposal.EbayMarketplaceId);
+        Assert.Contains("eBay API Keys", report.Text);
+        Assert.Empty(plain.Requested);
+        Assert.Empty(ConfigValidator.ValidateSite(report.Proposal));
+    }
+
+    [Fact]
+    public async Task Ebay_research_runs_a_test_search_when_keys_are_stored()
+    {
+        var fake = new FakeEbay();
+        fake.SearchAnswers.Enqueue((System.Net.HttpStatusCode.OK, FakeEbay.Page(false, ("111", "US Scott 65 used"))));
+        using var client = new EbayClient(Make.FastSettings, fake, fake);
+
+        var report = await new SiteResearcher(new SiteAccess(new FakeFetcher(), null, client), Make.FastSettings)
+            .ResearchAsync("ebay", Make.Stamp("65"), default);
+
+        Assert.True(report.ReadyToUse, report.Text);
+        Assert.Equal("EBAY_US", report.Proposal.EbayMarketplaceId);
+        Assert.Contains("US Scott 65 used", report.Text);
+    }
+
+    [Fact]
+    public void Access_mode_round_trips_as_text_and_old_config_defaults_to_plain()
+    {
+        var home = Path.Combine(Path.GetTempPath(), "StampFinderTests_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new DataStore(home);
+            var config = Make.Config("65");
+            config.Sites.Add(new SiteConfig { Name = "ebay.com", Access = AccessMode.EbayApi, EbayMarketplaceId = "EBAY_US", QueryFormat = "{number}", Enabled = true });
+            store.SaveConfig(config);
+
+            Assert.Contains("\"Access\": \"EbayApi\"", File.ReadAllText(store.ConfigPath));
+            var loaded = store.LoadConfig();
+            Assert.Equal(AccessMode.EbayApi, loaded.Sites[1].Access);
+            Assert.True(loaded.Sites[1].IsSearchable);
+
+            File.WriteAllText(store.ConfigPath, "{\"Sites\":[{\"Name\":\"Old\",\"SearchUrlTemplate\":\"https://o.test/?q={query}\",\"QueryFormat\":\"{number}\",\"ItemLinkPattern\":\"^/i/\"}]}");
+            Assert.Equal(AccessMode.Http, store.LoadConfig().Sites.Single().Access);
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Listings_without_a_web_link_are_never_stored_and_are_pruned()
+    {
+        var config = Make.Config("65");
+        var outcome = new PairOutcome
+        {
+            Site = "Shop", WantedKey = "US 65", Success = true,
+            Items = new[] { new FoundItem("a", "https://shop.test/item/1", "Scott 65", ""), new FoundItem("b", "", "Scott 65", ""), new FoundItem("c", "javascript:void(0)", "Scott 65", "") },
+        };
+        var merged = ResultMerger.Merge(new ResultsFile(), new[] { outcome }, config, Make.T1).Results;
+        Assert.Equal("a", Assert.Single(merged.Listings).ItemKey);
+
+        merged.Listings.Add(new Listing { Site = "Shop", WantedKey = "US 65", ItemKey = "old", Url = "" });
+        Assert.Equal(1, ResultMerger.Prune(merged, config));
+    }
+}
+
+public class CardExtractionTests
+{
+    [Fact]
+    public void Link_wrapping_a_whole_card_yields_the_marked_title_and_marked_price()
+    {
+        var html = "<a href='/listing/us-stamps-65-mint/76742342' class='tile'><div class='tile__image'></div>" +
+                   "<div class='tile__title'> US Stamps # 65 Mint OG H CV. $125 LOT #13759 </div>" +
+                   "<div class='tile__price-row'><h4 class='tile__price'><span> $2.64 </span></h4></div>" +
+                   "<div class='tile__shipping'><span> +$1.99 shipping </span></div></a>";
+        var pattern = ConfigValidator.CompileItemPattern(@"^/listing/[^/?#]+/\d+");
+
+        var item = Assert.Single(ListingExtractor.Extract(html, new Uri("https://m.test/search?q=x"), pattern));
+
+        Assert.Equal("US Stamps # 65 Mint OG H CV. $125 LOT #13759", item.Title);
+        Assert.Equal("$2.64", item.Price);
+        Assert.Equal("https://m.test/listing/us-stamps-65-mint/76742342", item.Url);
+    }
+
+    [Fact]
+    public void Unmarked_price_skips_amounts_inside_the_title()
+    {
+        var html = "<div><a href='/item/5'>Scott 65 mint, catalogue $125</a><span>Buy now $9.00</span></div>";
+        var item = Assert.Single(ListingExtractor.Extract(html, new Uri("https://m.test/"), ConfigValidator.CompileItemPattern(@"^/item/\d+")));
+        Assert.Equal("$9.00", item.Price);
+    }
+}
