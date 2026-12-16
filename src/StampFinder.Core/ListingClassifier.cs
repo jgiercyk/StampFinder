@@ -22,6 +22,8 @@ public enum ListingType
     FirstDayCover,
     /// <summary>Another multiple of the one stamp: pair, strip, plain block, booklet.</summary>
     Other,
+    /// <summary>A whole year's issues sold together ("1960 Commemorative Year Set").</summary>
+    YearSet,
 }
 
 /// <param name="IsRange">The title names a run of catalogue numbers covering the wanted one ("#1230-1260").</param>
@@ -32,7 +34,7 @@ public readonly record struct ListingTraits(StampCondition Condition, ListingTyp
 /// what the website itself says about it (eBay's category, HipStamp's item details). The title
 /// comes first because sellers often file a single stamp under a catch-all category.
 ///
-/// Type, first match wins: first day cover; a run of catalogue numbers covering the wanted number
+/// Type, first match wins: first day cover; year set; a run of catalogue numbers covering the wanted number
 /// (a collection); plate block; sheet; another multiple (pair, strip, block); "single"; a group
 /// word (collection, lot, set). A plate block is never a collection. A group word from the
 /// "numbered label" list followed by a number or reference is a dealer's label, not a group:
@@ -55,7 +57,7 @@ public sealed class ListingClassifier
         RegexOptions.CultureInvariant, MatchTimeout);
 
     private readonly long _maxRangeSpan;
-    private readonly Regex? _excluded, _newWords, _usedWords, _firstDay, _plateBlock, _sheet, _multiple, _single, _group, _range;
+    private readonly Regex? _excluded, _newWords, _usedWords, _firstDay, _yearSet, _plateBlock, _sheet, _multiple, _single, _group, _range;
 
     public ListingClassifier(AppSettings settings)
     {
@@ -66,6 +68,7 @@ public sealed class ListingClassifier
         _newWords = WordPattern(settings.NewConditionWords, none);
         _usedWords = WordPattern(settings.UsedConditionWords, none);
         _firstDay = WordPattern(settings.FirstDayCoverWords, none);
+        _yearSet = WordPattern(settings.YearSetWords, none);
         _plateBlock = WordPattern(settings.PlateBlockWords, none);
         _sheet = WordPattern(settings.SheetWords, none);
         _multiple = WordPattern(settings.MultipleListingWords, none);
@@ -104,7 +107,7 @@ public sealed class ListingClassifier
         {
             var condition = ConditionIn(title) ?? ConditionIn(sourceCondition) ?? StampCondition.Unspecified;
             var isRange = CoversWanted(title, wantedNumber);
-            var type = isRange && !Has(_firstDay, title)
+            var type = isRange && !Has(_firstDay, title) && !Has(_yearSet, title)
                 ? ListingType.Collection
                 // The site's condition can also say what the item is ("First Day Cover").
                 // The site's word is not taken for "collection": sellers file single stamps under
@@ -131,6 +134,7 @@ public sealed class ListingClassifier
     private ListingType? TypeIn(string? text, bool groupsToo)
     {
         if (Has(_firstDay, text)) return ListingType.FirstDayCover;
+        if (Has(_yearSet, text)) return ListingType.YearSet;
         if (Has(_plateBlock, text)) return ListingType.PlateBlock;
         if (Has(_sheet, text)) return ListingType.Sheet;
         if (Has(_multiple, text)) return ListingType.Other;

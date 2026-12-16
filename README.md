@@ -44,14 +44,14 @@ dotnet test
    - **Show stamp** drop-down: show only the listings for one Scott number, or "All stamps".
      It lists only the stamps ticked in the Search column.
    - **Seller, Condition and Type columns**: who is selling it, whether it is new (mint/unused),
-     used or unspecified, and what it is - individual stamp, plate block, sheet, collection, first
-     day cover or other (pairs, strips, plain blocks, booklets). StampFinder reads these from the
+     used or unspecified, and what it is - individual stamp, plate block, sheet, collection, year
+     set, first day cover or other (pairs, strips, plain blocks, booklets). StampFinder reads these from the
      listing's title first, then from what the website says: eBay's category, or the item details
      HipStamp carries in its page. A listing that says nothing is an individual stamp of
      unspecified condition.
    - **Condition and Type tick boxes** above the results: tick the kinds you want to see. Several
      can be ticked at once. They are remembered between searches and when StampFinder is restarted.
-     Sheet starts unticked. The status bar says how many listings the boxes are hiding.
+     Sheet and Year set start unticked. The status bar says how many listings the boxes are hiding.
    - **Red rows** are collections: a title with collection, accumulation, batch, lot, set or a
      similar word (`GroupListingWords` in the settings). New ones are still bold. A run of catalogue
      numbers such as "Scott #1242-1260" that covers your stamp is also a collection, but not red.
@@ -149,6 +149,7 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `GroupNumberedLabelWords` | `lot` | Words that are just a label when a number follows, so "Lot 126" is not a collection but "Lot of 12" is |
 | `PlateBlockWords`, `SheetWords`, `FirstDayCoverWords` | `plate block`, `pb` / `sheet`, `full pane` / `fdc`, `first day`, `cachet`, ... | Words for those types |
 | `MultipleListingWords` | `pair`, `block`, `strip`, `pane`, `booklet`, ... | Words for the "Other" type (another multiple of the one stamp) |
+| `YearSetWords` | `year set`, `full year`, `complete year`, ... | Words for the Year set type. Plain `year` is left out because of stamp names like "Lunar New Year" |
 | `SingleStampWords` | `single` | Words that make a listing an individual stamp even if a collection word is also there |
 | `NewConditionWords`, `UsedConditionWords` | `mint`, `mnh`, `unused`, `og`, ... / `used`, `cancelled`, `cto`, ... | Words for condition. A listing with both, or neither, is Unspecified |
 | `ExcludedListingWords` | `baseball`, `topps`, `trading card`, ... | Words for listings you never want shown |

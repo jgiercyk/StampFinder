@@ -857,6 +857,13 @@ public class WantedIncludeTests
     [InlineData("US Scott 1260 MNH OG Block of Four", ListingType.Other)]
     [InlineData("1260 Amateur Radio, FDC Art Craft cachet", ListingType.FirstDayCover)]
     [InlineData("US 1260 First Day Cover plate block of 4", ListingType.FirstDayCover)]
+    [InlineData("1960 US Commemorative Year Set Complete #1139-1173 MNH OG", ListingType.YearSet)]
+    [InlineData("US, 1960 Full year set, Scott 1145-1173, 35 Stamps, MNH, OG", ListingType.YearSet)]
+    [InlineData("US STAMPS 1960 YEAR COMPLETE SET, SCOTT # 1139-1173. OG., MNH.", ListingType.YearSet)]
+    [InlineData("U.S. #1124-1173 mint NH 1959-1960 Commemorative year sets complete", ListingType.YearSet)]
+    [InlineData("1964 U.S. Commemorative Mint Stamps Set SC#1242-1260 - Complete 19-Stamp Year", ListingType.YearSet)]
+    [InlineData("1960 US Plate Block Year Set Complete #1139-1173 MNH OG 35 Plate Blocks", ListingType.YearSet)]
+    [InlineData("US 65 Lunar New Year of the Rabbit single stamp", ListingType.Individual)]
     [InlineData("", ListingType.Individual)]
     public void Listing_type_comes_from_the_title(string title, ListingType expected)
     {
@@ -866,12 +873,12 @@ public class WantedIncludeTests
     [Theory]
     [InlineData("US Stamp Scott #1230-1260, Commemoratives 1963-1964, Complete Set of 35", "1260", true)]
     [InlineData("U.S. PLATE BLOCKS - 1964 - SCOTT #1242/1260 - LOT OF 16 MNH", "1260", true)]
-    [InlineData("US Scott 1242 - 1265 year set", "1260", true)]
+    [InlineData("US Scott 1242 - 1265 complete", "1260", true)]
     [InlineData("US Scott 1254 thru 1260 mint", "1260", true)]
     [InlineData("US Telegraph #16T99-16T103 complete", "16T101", true)]
     [InlineData("US airmail C1-6 used", "C3", true)]
     [InlineData("1964 Plate Block Set Complete #1242-60 16 Plate Blocks MNH", "1260", true)]
-    [InlineData("PCBstamps US 1964 Commemoratives Year Set (1242-60) (19) MNH", "1260", true)]
+    [InlineData("PCBstamps US 1964 Commemoratives (1242-60) (19) MNH", "1260", true)]
     [InlineData("#1260 - 1964 5c Amateur Radio - MNH", "1260", false)]
     [InlineData("Scott 1260 - 5 cent - Amateur Radio - 1964 - MNH", "1260", false)]
     [InlineData("US Scott 65 - 1861 3c rose used", "65", false)]
@@ -988,6 +995,7 @@ public class WantedIncludeTests
             Assert.Contains("sheet", store.LoadConfig().Settings.ExcludedListingWords);
 
             Assert.DoesNotContain(ListingType.Sheet, store.LoadView().Types);
+            Assert.DoesNotContain(ListingType.YearSet, store.LoadView().Types);
             store.SaveView(new ViewState { Conditions = new() { StampCondition.Used }, Types = new() { ListingType.Sheet } });
             var view = store.LoadView();
             Assert.Equal(new[] { StampCondition.Used }, view.Conditions);

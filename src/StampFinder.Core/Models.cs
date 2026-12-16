@@ -37,6 +37,15 @@ public sealed class AppSettings
     public List<string> SheetWords { get; set; } = new() { "sheet", "sheetlet", "full pane" };
     public List<string> FirstDayCoverWords { get; set; } = new() { "fdc", "first day cover", "first day", "fdi", "cachet", "cacheted" };
 
+    /// <summary>
+    /// Words for a whole year's issues sold together. Plain "year" is left out on purpose: it is
+    /// in stamp names ("Lunar New Year", "Year of the Rabbit").
+    /// </summary>
+    public List<string> YearSetWords { get; set; } = new()
+    {
+        "year set", "yearset", "year complete", "complete year", "full year", "commemorative year", "stamp year",
+    };
+
     /// <summary>Words that say a listing is one stamp even when a group word is also present.</summary>
     public List<string> SingleStampWords { get; set; } = new() { "single" };
 
@@ -220,7 +229,7 @@ public sealed class ViewState
 {
     public List<StampCondition> Conditions { get; set; } = new() { StampCondition.New, StampCondition.Used, StampCondition.Unspecified };
 
-    /// <summary>Sheets start unticked: the owner does not collect them.</summary>
+    /// <summary>Sheets and year sets start unticked: the owner does not collect them.</summary>
     public List<ListingType> Types { get; set; } = new()
     {
         ListingType.Individual, ListingType.PlateBlock, ListingType.Collection, ListingType.FirstDayCover, ListingType.Other,

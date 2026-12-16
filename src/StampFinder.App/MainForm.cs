@@ -20,7 +20,8 @@ public partial class MainForm : Form
     private static readonly (ListingType Value, string Label)[] TypeChoices =
     {
         (ListingType.Individual, "Individual"), (ListingType.PlateBlock, "Plate block"), (ListingType.Sheet, "Sheet"),
-        (ListingType.Collection, "Collection"), (ListingType.FirstDayCover, "First day cover"), (ListingType.Other, "Other / unspecified"),
+        (ListingType.Collection, "Collection"), (ListingType.YearSet, "Year set"), (ListingType.FirstDayCover, "First day cover"),
+        (ListingType.Other, "Other / unspecified"),
     };
 
     private readonly DataStore _store;
