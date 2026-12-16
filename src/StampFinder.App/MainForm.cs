@@ -22,6 +22,8 @@ public partial class MainForm : Form
     private readonly SiteAccess _access;
     private readonly FileLog _fileLog;
     private readonly Color _newColor;
+    private readonly Color _groupColor;
+    private readonly GroupListingDetector _groups;
     private readonly Font _newFont;
     private AppConfig _config;
     private ResultsFile _results;
@@ -47,6 +49,8 @@ public partial class MainForm : Form
         _access = new SiteAccess(_fetcher, _browser, _ebay);
         _fileLog = new FileLog(store.LogPath, config.Settings.MaxLogFileBytes);
         _newColor = ColorTranslator.FromHtml(config.Settings.NewResultColor);
+        _groupColor = ColorTranslator.FromHtml(config.Settings.GroupResultColor);
+        _groups = new GroupListingDetector(config.Settings);
         _newFont = new Font(resultsGrid.Font, FontStyle.Bold);
 
         countryBox.Text = config.Settings.DefaultCountry;
@@ -553,8 +557,11 @@ public partial class MainForm : Form
                 listing.FirstSeenUtc.ToLocalTime().ToString(TimeFormat), listing.Url);
             var row = resultsGrid.Rows[index];
             row.Tag = listing;
+            // A group of stamps (collection, lot of 20...) is red whether new or not; new stays bold.
+            var group = _groups.IsGroup(listing.Title);
+            if (group) row.DefaultCellStyle.BackColor = _groupColor;
             if (!listing.IsNew) continue;
-            row.DefaultCellStyle.BackColor = _newColor;
+            if (!group) row.DefaultCellStyle.BackColor = _newColor;
             row.DefaultCellStyle.Font = _newFont;
         }
         resultsGrid.ResumeLayout();

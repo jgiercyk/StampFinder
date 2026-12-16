@@ -15,6 +15,21 @@ public sealed class AppSettings
     public int MaxLogFileBytes { get; set; } = 1_000_000;
     public string NewResultColor { get; set; } = "#FFF2A8";
 
+    /// <summary>Highlight for listings whose title describes a group of stamps rather than one stamp.</summary>
+    public string GroupResultColor { get; set; } = "#FF9E9E";
+
+    /// <summary>Title words (singular; plurals match too) that mean a group of stamps.</summary>
+    public List<string> GroupListingWords { get; set; } = new()
+    {
+        "collection", "accumulation", "batch", "lot", "group", "mixture", "mix", "mixed", "assortment",
+        "assorted", "hoard", "bundle", "bulk", "wholesale", "dealer stock", "stockbook", "stock book",
+        "stockpage", "stock page", "album", "selection", "duplicate", "estate", "holding", "remainder",
+        "box", "binder", "glassine", "packet", "kiloware", "set",
+    };
+
+    /// <summary>Of those words, the ones that are only a label when a number follows ("Lot 126").</summary>
+    public List<string> GroupNumberedLabelWords { get; set; } = new() { "lot" };
+
     /// <summary>How long the built-in browser lets a page's scripts run before the page is read.</summary>
     public int BrowserSettleMs { get; set; } = 2500;
 

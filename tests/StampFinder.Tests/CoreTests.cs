@@ -824,4 +824,35 @@ public class WantedIncludeTests
         settings.CatalogPictureSearchUrlTemplate = "https://www.mysticstamp.com/shop/";
         Assert.Contains(ConfigValidator.ValidateSettings(settings), e => e.Contains("CatalogPictureSearchUrlTemplate"));
     }
+
+    [Theory]
+    [InlineData("US Scott 65 collection of 40 used", true)]
+    [InlineData("Accumulation US 1861 issues incl. #65", true)]
+    [InlineData("BATCH of 3c rose Washington Scott 65", true)]
+    [InlineData("US #65 Lot of 12 used fancy cancels", true)]
+    [InlineData("US stamps lots #65 #68 #73", true)]
+    [InlineData("Scott 65 used, from an old Stock Book", true)]
+    [InlineData("Mixed group 65, 68, 73", true)]
+    [InlineData("US Scott #1230-1260 Complete Set of 35, MNH", true)]
+    [InlineData("1260 Amateur Radio, F/VF NH, STOCK PHOTO", false)]
+    [InlineData("Lot 126 United States SC#65 3c Rose single", false)]
+    [InlineData("LOT #36 US Scott 65 used", false)]
+    [InlineData("US Scott 65 3c rose Washington used F-VF", false)]
+    [InlineData("US 65 used, Lothrop Mass. cancel, collectible", false)]
+    [InlineData("", false)]
+    public void Group_listings_are_recognised_by_whole_words(string title, bool expected)
+    {
+        Assert.Equal(expected, new GroupListingDetector(new AppSettings()).IsGroup(title));
+    }
+
+    [Fact]
+    public void Group_words_come_from_the_settings()
+    {
+        var settings = new AppSettings { GroupListingWords = new() { "plate block" }, GroupNumberedLabelWords = new() };
+        var detector = new GroupListingDetector(settings);
+        Assert.True(detector.IsGroup("US 65 Plate  Blocks of 4"));
+        Assert.False(detector.IsGroup("US 65 collection"));
+        Assert.False(new GroupListingDetector(new AppSettings { GroupListingWords = new() }).IsGroup("US 65 collection"));
+        Assert.Empty(ConfigValidator.ValidateSettings(settings));
+    }
 }

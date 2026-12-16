@@ -43,6 +43,9 @@ dotnet test
 
    - **Show stamp** drop-down: show only the listings for one Scott number, or "All stamps".
      It lists only the stamps ticked in the Search column.
+   - **Red rows** are listings whose title says they are a group of stamps (collection,
+     accumulation, batch, lot, set and similar words) rather than one stamp. New ones are still bold.
+     The word list is in the settings (`GroupListingWords`).
    - **Show new only**: show only listings that first appeared in the last search.
    - **Clear Results**: removes every saved listing and empties the log (it asks first). The next
      search then shows everything it finds as NEW.
@@ -128,6 +131,9 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `MaxLogLines` | `500` | Lines kept in the on-screen log |
 | `MaxLogFileBytes` | `1000000` | Log file size before it is rotated |
 | `NewResultColor` | `#FFF2A8` | Highlight colour for new listings |
+| `GroupResultColor` | `#FF9E9E` | Highlight colour for listings that are a group of stamps (collection, lot, set...) |
+| `GroupListingWords` | `collection`, `accumulation`, `batch`, `lot`, `group`, `set`, ... | Title words that mark a listing as a group of stamps. Whole words only; plurals match too. Add or remove words to taste |
+| `GroupNumberedLabelWords` | `lot` | Words that are just a label when a number follows, so "Lot 126" is not treated as a group but "Lot of 12" is |
 | `BrowserSettleMs` | `2500` | How long the built-in browser lets a page's scripts run before reading it |
 | `BrowserChallengeWaitSeconds` | `15` | How long it waits for a bot-check page to clear by itself |
 | `EbayTokenUrl`, `EbaySearchUrl`, `EbayScope` | eBay production values | eBay API addresses |

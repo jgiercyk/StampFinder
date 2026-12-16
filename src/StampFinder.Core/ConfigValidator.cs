@@ -49,6 +49,9 @@ public static class ConfigValidator
         if (s.MaxLogLines < 10) errors.Add("Settings.MaxLogLines must be at least 10.");
         if (s.MaxLogFileBytes < 10_000) errors.Add("Settings.MaxLogFileBytes must be at least 10000.");
         if (!HtmlColor.IsMatch(s.NewResultColor ?? "")) errors.Add("Settings.NewResultColor must look like #RRGGBB.");
+        if (!HtmlColor.IsMatch(s.GroupResultColor ?? "")) errors.Add("Settings.GroupResultColor must look like #RRGGBB.");
+        if (s.GroupListingWords is null) errors.Add("Settings.GroupListingWords must be a list (it may be empty).");
+        if (s.GroupNumberedLabelWords is null) errors.Add("Settings.GroupNumberedLabelWords must be a list (it may be empty).");
         if (!ScottNumber.IsValid(s.ResearchSampleNumber)) errors.Add("Settings.ResearchSampleNumber is not a valid Scott number.");
         if (string.IsNullOrWhiteSpace(s.DefaultQueryFormat) ||
             !s.DefaultQueryFormat.Contains(SearchUrlBuilder.NumberToken, StringComparison.OrdinalIgnoreCase))
