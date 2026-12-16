@@ -712,3 +712,54 @@ public class CardExtractionTests
         Assert.Equal("$9.00", item.Price);
     }
 }
+
+public class WantedIncludeTests
+{
+    [Fact]
+    public async Task Excluded_stamps_are_not_searched_and_their_saved_listings_stay()
+    {
+        var config = Make.Config("65", "73");
+        var before = ResultMerger.Merge(new ResultsFile(),
+            new[] { Make.Ok("US 65", "1"), Make.Ok("US 73", "9") }, config, Make.T1).Results;
+
+        config.Wanted[1].Include = false;
+        var fetcher = new FakeFetcher().Add("https://shop.test/search?q=US%20Scott%2065", Make.ResultsPage((1, "US Scott 65 used")));
+        var outcomes = await new SearchRunner(fetcher, Make.FastSettings).RunAsync(config.Sites, config.Wanted, null, default);
+
+        Assert.Equal("US 65", Assert.Single(outcomes).WantedKey);
+        Assert.Single(fetcher.Requested);
+
+        var after = ResultMerger.Merge(before, outcomes, config, Make.T2).Results;
+        Assert.Equal(new[] { "US 65", "US 73" }, after.Listings.Select(l => l.WantedKey).OrderBy(k => k));
+    }
+
+    [Fact]
+    public void Stamps_saved_before_the_tick_box_existed_are_included()
+    {
+        var home = Path.Combine(Path.GetTempPath(), "StampFinderTests_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new DataStore(home);
+            File.WriteAllText(store.ConfigPath, "{\"Wanted\":[{\"Country\":\"US\",\"Number\":\"65\"}]}");
+            Assert.True(store.LoadConfig().Wanted.Single().Include);
+
+            var config = Make.Config("65");
+            config.Wanted[0].Include = false;
+            store.SaveConfig(config);
+            Assert.False(store.LoadConfig().Wanted.Single().Include);
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Picture_address_is_built_from_the_settings()
+    {
+        var settings = new AppSettings();
+        var address = SearchUrlBuilder.Build(settings.StampPictureUrlTemplate, settings.StampPictureQueryFormat, Make.Stamp("C3a"));
+        Assert.Equal("https://www.bing.com/images/search?q=US%20Scott%20C3a%20stamp", address.AbsoluteUri);
+        Assert.Empty(ConfigValidator.ValidateSettings(settings));
+    }
+}

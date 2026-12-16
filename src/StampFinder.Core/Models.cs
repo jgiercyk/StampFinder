@@ -26,6 +26,10 @@ public sealed class AppSettings
     public string EbayScope { get; set; } = "https://api.ebay.com/oauth/api_scope";
     public string EbayDefaultMarketplaceId { get; set; } = "EBAY_US";
     public int EbayPageSize { get; set; } = 200;
+
+    /// <summary>Page shown when a Scott number is clicked; {query} is replaced by the picture search words.</summary>
+    public string StampPictureUrlTemplate { get; set; } = "https://www.bing.com/images/search?q={query}";
+    public string StampPictureQueryFormat { get; set; } = "{country} Scott {number} stamp";
 }
 
 /// <summary>How StampFinder reads a website.</summary>
@@ -46,6 +50,9 @@ public sealed class WantedStamp
     public string Country { get; set; } = "";
     public string Number { get; set; } = "";
     public string Notes { get; set; } = "";
+
+    /// <summary>False leaves the stamp on the list but out of searches; its saved listings stay as they were.</summary>
+    public bool Include { get; set; } = true;
 
     public string Key => (Country.Trim() + " " + Number.Trim()).Trim().ToUpperInvariant();
 }

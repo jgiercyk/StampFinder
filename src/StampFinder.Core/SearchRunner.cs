@@ -25,6 +25,7 @@ public sealed class SearchRunner
         IProgress<SearchProgress>? progress, CancellationToken ct)
     {
         var active = sites.Where(s => s.Enabled && s.IsSearchable).ToList();
+        wanted = wanted.Where(w => w.Include).ToList();
         var total = active.Count * wanted.Count;
         var outcomes = new List<PairOutcome>(total);
         var done = 0;

@@ -59,6 +59,11 @@ public static class ConfigValidator
         if (!SearchUrlBuilder.IsHttpUrl(s.EbaySearchUrl, out _)) errors.Add("Settings.EbaySearchUrl must be a web address.");
         if (string.IsNullOrWhiteSpace(s.EbayScope)) errors.Add("Settings.EbayScope must not be empty.");
         if (!EbayMarketplace.IsMatch(s.EbayDefaultMarketplaceId ?? "")) errors.Add("Settings.EbayDefaultMarketplaceId must look like EBAY_US.");
+        if (!(s.StampPictureUrlTemplate ?? "").Contains(SearchUrlBuilder.QueryToken, StringComparison.OrdinalIgnoreCase) ||
+            !SearchUrlBuilder.IsHttpUrl((s.StampPictureUrlTemplate ?? "").Replace(SearchUrlBuilder.QueryToken, "x", StringComparison.OrdinalIgnoreCase), out _))
+            errors.Add("Settings.StampPictureUrlTemplate must be a web address containing {query}.");
+        if (!(s.StampPictureQueryFormat ?? "").Contains(SearchUrlBuilder.NumberToken, StringComparison.OrdinalIgnoreCase))
+            errors.Add("Settings.StampPictureQueryFormat must contain {number}.");
         if (s.EbayPageSize is < 1 or > EbayMaxPageSize) errors.Add($"Settings.EbayPageSize must be 1-{EbayMaxPageSize}.");
         return errors;
     }

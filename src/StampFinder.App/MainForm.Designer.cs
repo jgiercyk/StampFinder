@@ -41,10 +41,13 @@ partial class MainForm
         this.mainSplit = new System.Windows.Forms.SplitContainer();
         this.leftTabs = new System.Windows.Forms.TabControl();
         this.wantedTab = new System.Windows.Forms.TabPage();
-        this.wantedList = new System.Windows.Forms.ListView();
-        this.wantedCountryColumn = new System.Windows.Forms.ColumnHeader();
-        this.wantedNumberColumn = new System.Windows.Forms.ColumnHeader();
-        this.wantedNotesColumn = new System.Windows.Forms.ColumnHeader();
+        this.wantedGrid = new System.Windows.Forms.DataGridView();
+        this.wantedIncludeColumn = new System.Windows.Forms.DataGridViewCheckBoxColumn();
+        this.wantedCountryColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.wantedNumberColumn = new System.Windows.Forms.DataGridViewLinkColumn();
+        this.wantedNotesColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.wantedHintLabel = new System.Windows.Forms.Label();
+        this.updateWantedButton = new System.Windows.Forms.Button();
         this.wantedPanel = new System.Windows.Forms.Panel();
         this.countryLabel = new System.Windows.Forms.Label();
         this.countryBox = new System.Windows.Forms.TextBox();
@@ -91,6 +94,7 @@ partial class MainForm
         this.rightSplit.Panel2.SuspendLayout();
         this.rightSplit.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)(this.resultsGrid)).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)(this.wantedGrid)).BeginInit();
         this.SuspendLayout();
         //
         // menuStrip
@@ -276,7 +280,8 @@ partial class MainForm
         //
         // wantedTab
         //
-        this.wantedTab.Controls.Add(this.wantedList);
+        this.wantedTab.Controls.Add(this.wantedGrid);
+        this.wantedTab.Controls.Add(this.wantedHintLabel);
         this.wantedTab.Controls.Add(this.wantedPanel);
         this.wantedTab.Location = new System.Drawing.Point(4, 24);
         this.wantedTab.Name = "wantedTab";
@@ -286,36 +291,56 @@ partial class MainForm
         this.wantedTab.Text = "Wanted Stamps";
         this.wantedTab.UseVisualStyleBackColor = true;
         //
-        // wantedList
+        // wantedGrid
         //
-        this.wantedList.Columns.AddRange(new System.Windows.Forms.ColumnHeader[] {
+        this.wantedGrid.AllowUserToAddRows = false;
+        this.wantedGrid.AllowUserToDeleteRows = false;
+        this.wantedGrid.AllowUserToResizeRows = false;
+        this.wantedGrid.BackgroundColor = System.Drawing.SystemColors.Window;
+        this.wantedGrid.BorderStyle = System.Windows.Forms.BorderStyle.None;
+        this.wantedGrid.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+        this.wantedGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
+            this.wantedIncludeColumn,
             this.wantedCountryColumn,
             this.wantedNumberColumn,
             this.wantedNotesColumn});
-        this.wantedList.Dock = System.Windows.Forms.DockStyle.Fill;
-        this.wantedList.FullRowSelect = true;
-        this.wantedList.HideSelection = false;
-        this.wantedList.Location = new System.Drawing.Point(3, 3);
-        this.wantedList.Name = "wantedList";
-        this.wantedList.Size = new System.Drawing.Size(346, 512);
-        this.wantedList.TabIndex = 0;
-        this.wantedList.UseCompatibleStateImageBehavior = false;
-        this.wantedList.View = System.Windows.Forms.View.Details;
-        //
-        // wantedCountryColumn
-        //
-        this.wantedCountryColumn.Text = "Country";
-        this.wantedCountryColumn.Width = 70;
-        //
-        // wantedNumberColumn
-        //
-        this.wantedNumberColumn.Text = "Scott #";
-        this.wantedNumberColumn.Width = 80;
-        //
-        // wantedNotesColumn
-        //
-        this.wantedNotesColumn.Text = "Notes";
-        this.wantedNotesColumn.Width = 170;
+        this.wantedGrid.Dock = System.Windows.Forms.DockStyle.Fill;
+        this.wantedGrid.Location = new System.Drawing.Point(3, 27);
+        this.wantedGrid.Name = "wantedGrid";
+        this.wantedGrid.RowHeadersVisible = false;
+        this.wantedGrid.RowTemplate.Height = 25;
+        this.wantedGrid.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
+        this.wantedGrid.Size = new System.Drawing.Size(346, 488);
+        this.wantedGrid.TabIndex = 0;
+        this.wantedGrid.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.wantedGrid_CellContentClick);
+        this.wantedGrid.CellValueChanged += new System.Windows.Forms.DataGridViewCellEventHandler(this.wantedGrid_CellValueChanged);
+        this.wantedGrid.CurrentCellDirtyStateChanged += new System.EventHandler(this.wantedGrid_CurrentCellDirtyStateChanged);
+        this.wantedGrid.SelectionChanged += new System.EventHandler(this.wantedGrid_SelectionChanged);
+        this.wantedIncludeColumn.HeaderText = "Search";
+        this.wantedIncludeColumn.Name = "wantedIncludeColumn";
+        this.wantedIncludeColumn.ToolTipText = "Ticked stamps are included in searches";
+        this.wantedIncludeColumn.Width = 50;
+        this.wantedCountryColumn.HeaderText = "Country";
+        this.wantedCountryColumn.Name = "wantedCountryColumn";
+        this.wantedCountryColumn.ReadOnly = true;
+        this.wantedCountryColumn.Width = 60;
+        this.wantedNumberColumn.HeaderText = "Scott # (picture)";
+        this.wantedNumberColumn.Name = "wantedNumberColumn";
+        this.wantedNumberColumn.ReadOnly = true;
+        this.wantedNumberColumn.ToolTipText = "Click a number to see pictures of the stamp";
+        this.wantedNumberColumn.TrackVisitedState = false;
+        this.wantedNumberColumn.Width = 100;
+        this.wantedNotesColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
+        this.wantedNotesColumn.HeaderText = "Notes";
+        this.wantedNotesColumn.Name = "wantedNotesColumn";
+        this.wantedNotesColumn.ReadOnly = true;
+        this.wantedHintLabel.Dock = System.Windows.Forms.DockStyle.Top;
+        this.wantedHintLabel.Location = new System.Drawing.Point(3, 3);
+        this.wantedHintLabel.Name = "wantedHintLabel";
+        this.wantedHintLabel.Size = new System.Drawing.Size(346, 24);
+        this.wantedHintLabel.TabIndex = 2;
+        this.wantedHintLabel.Text = "Select a stamp to edit it below. Untick to skip it in searches.";
+        this.wantedHintLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
         //
         // wantedPanel
         //
@@ -326,6 +351,7 @@ partial class MainForm
         this.wantedPanel.Controls.Add(this.notesLabel);
         this.wantedPanel.Controls.Add(this.notesBox);
         this.wantedPanel.Controls.Add(this.addWantedButton);
+        this.wantedPanel.Controls.Add(this.updateWantedButton);
         this.wantedPanel.Controls.Add(this.removeWantedButton);
         this.wantedPanel.Dock = System.Windows.Forms.DockStyle.Bottom;
         this.wantedPanel.Location = new System.Drawing.Point(3, 515);
@@ -391,20 +417,27 @@ partial class MainForm
         //
         // addWantedButton
         //
-        this.addWantedButton.Location = new System.Drawing.Point(64, 70);
+        this.addWantedButton.Location = new System.Drawing.Point(4, 70);
         this.addWantedButton.Name = "addWantedButton";
-        this.addWantedButton.Size = new System.Drawing.Size(90, 26);
+        this.addWantedButton.Size = new System.Drawing.Size(84, 26);
         this.addWantedButton.TabIndex = 6;
-        this.addWantedButton.Text = "&Add";
+        this.addWantedButton.Text = "&Add New";
+        this.updateWantedButton.Location = new System.Drawing.Point(94, 70);
+        this.updateWantedButton.Name = "updateWantedButton";
+        this.updateWantedButton.Size = new System.Drawing.Size(106, 26);
+        this.updateWantedButton.TabIndex = 8;
+        this.updateWantedButton.Text = "Save &Changes";
+        this.updateWantedButton.UseVisualStyleBackColor = true;
+        this.updateWantedButton.Click += new System.EventHandler(this.updateWantedButton_Click);
         this.addWantedButton.UseVisualStyleBackColor = true;
         this.addWantedButton.Click += new System.EventHandler(this.addWantedButton_Click);
         //
         // removeWantedButton
         //
         this.removeWantedButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-        this.removeWantedButton.Location = new System.Drawing.Point(212, 70);
+        this.removeWantedButton.Location = new System.Drawing.Point(226, 70);
         this.removeWantedButton.Name = "removeWantedButton";
-        this.removeWantedButton.Size = new System.Drawing.Size(130, 26);
+        this.removeWantedButton.Size = new System.Drawing.Size(116, 26);
         this.removeWantedButton.TabIndex = 7;
         this.removeWantedButton.Text = "&Remove Selected";
         this.removeWantedButton.UseVisualStyleBackColor = true;
@@ -672,6 +705,7 @@ partial class MainForm
         ((System.ComponentModel.ISupportInitialize)(this.rightSplit)).EndInit();
         this.rightSplit.ResumeLayout(false);
         ((System.ComponentModel.ISupportInitialize)(this.resultsGrid)).EndInit();
+        ((System.ComponentModel.ISupportInitialize)(this.wantedGrid)).EndInit();
         this.ResumeLayout(false);
         this.PerformLayout();
     }
@@ -696,10 +730,13 @@ partial class MainForm
     private System.Windows.Forms.SplitContainer mainSplit;
     private System.Windows.Forms.TabControl leftTabs;
     private System.Windows.Forms.TabPage wantedTab;
-    private System.Windows.Forms.ListView wantedList;
-    private System.Windows.Forms.ColumnHeader wantedCountryColumn;
-    private System.Windows.Forms.ColumnHeader wantedNumberColumn;
-    private System.Windows.Forms.ColumnHeader wantedNotesColumn;
+    private System.Windows.Forms.DataGridView wantedGrid;
+    private System.Windows.Forms.DataGridViewCheckBoxColumn wantedIncludeColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn wantedCountryColumn;
+    private System.Windows.Forms.DataGridViewLinkColumn wantedNumberColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn wantedNotesColumn;
+    private System.Windows.Forms.Label wantedHintLabel;
+    private System.Windows.Forms.Button updateWantedButton;
     private System.Windows.Forms.Panel wantedPanel;
     private System.Windows.Forms.Label countryLabel;
     private System.Windows.Forms.TextBox countryBox;

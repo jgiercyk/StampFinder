@@ -21,6 +21,7 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
     private readonly BrowserForm _form;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private Task? _initialization;
+    private Task<CoreWebView2Environment>? _environment;
 
     /// <summary>Must be constructed on the UI thread.</summary>
     public BrowserFetcher(AppSettings settings, string userDataFolder)
@@ -65,12 +66,26 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
 
     private Task EnsureReadyAsync() => _initialization ??= InitializeAsync();
 
-    private async Task InitializeAsync()
+    /// <summary>The shared browser environment (one profile folder) for other windows that show web pages. UI thread only.</summary>
+    public async Task<CoreWebView2Environment> EnvironmentAsync()
     {
         try
         {
             Directory.CreateDirectory(_userDataFolder);
-            var environment = await CoreWebView2Environment.CreateAsync(null, _userDataFolder);
+            return await (_environment ??= CoreWebView2Environment.CreateAsync(null, _userDataFolder));
+        }
+        catch
+        {
+            _environment = null; // let a later request try again, e.g. after the runtime is installed
+            throw;
+        }
+    }
+
+    private async Task InitializeAsync()
+    {
+        try
+        {
+            var environment = await EnvironmentAsync();
             _ = _form.WebView.Handle; // the control needs a window handle before the browser can attach to it
             await _form.WebView.EnsureCoreWebView2Async(environment);
         }

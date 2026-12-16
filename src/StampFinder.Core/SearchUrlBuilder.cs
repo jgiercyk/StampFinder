@@ -16,10 +16,13 @@ public static class SearchUrlBuilder
             .Replace(NumberToken, stamp.Number.Trim(), StringComparison.OrdinalIgnoreCase)
             .Trim();
 
-    public static Uri Build(SiteConfig site, WantedStamp stamp, int page)
+    public static Uri Build(SiteConfig site, WantedStamp stamp, int page) =>
+        Build(site.SearchUrlTemplate, site.QueryFormat, stamp, page);
+
+    public static Uri Build(string urlTemplate, string queryFormat, WantedStamp stamp, int page = 1)
     {
-        var query = Uri.EscapeDataString(BuildQuery(site.QueryFormat, stamp));
-        var url = site.SearchUrlTemplate
+        var query = Uri.EscapeDataString(BuildQuery(queryFormat, stamp));
+        var url = urlTemplate
             .Replace(QueryToken, query, StringComparison.OrdinalIgnoreCase)
             .Replace(PageToken, page.ToString(), StringComparison.OrdinalIgnoreCase);
         return new Uri(url, UriKind.Absolute);

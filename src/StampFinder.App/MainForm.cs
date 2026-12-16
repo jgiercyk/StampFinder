@@ -27,6 +27,8 @@ public partial class MainForm : Form
     private CancellationTokenSource? _searchCancel;
     private bool _closeAfterSearch;
     private bool _refreshingSites;
+    private bool _refreshingWanted;
+    private StampPictureForm? _pictureForm;
 
     public MainForm(DataStore store, AppConfig config, ResultsFile results)
     {
@@ -57,6 +59,40 @@ public partial class MainForm : Form
 
     private void addWantedButton_Click(object sender, EventArgs e)
     {
+        if (ReadWantedBoxes(replacing: null) is not { } stamp) return;
+        if (!ChangeConfig(c => c.Wanted.Add(stamp))) return;
+        numberBox.Clear();
+        notesBox.Clear();
+        numberBox.Focus();
+        Log($"Added wanted stamp {stamp.Key}.");
+    }
+
+    private void updateWantedButton_Click(object sender, EventArgs e)
+    {
+        if (SelectedWanted() is not { } original)
+        {
+            ShowProblem("Select one stamp in the list first, change it in the boxes below, then click Save Changes.");
+            return;
+        }
+        if (ReadWantedBoxes(replacing: original) is not { } edited) return;
+
+        var oldKey = original.Key;
+        var changed = ChangeConfig(_ =>
+        {
+            original.Country = edited.Country;
+            original.Number = edited.Number;
+            original.Notes = edited.Notes;
+        });
+        if (!changed) return;
+        SelectWanted(edited.Key);
+        Log(oldKey == edited.Key
+            ? $"Updated wanted stamp {oldKey}."
+            : $"Changed wanted stamp {oldKey} to {edited.Key}; saved listings for {oldKey} were dropped.");
+    }
+
+    /// <summary>The stamp typed into the boxes, or null (after telling the user why) when it is not acceptable.</summary>
+    private WantedStamp? ReadWantedBoxes(WantedStamp? replacing)
+    {
         var stamp = new WantedStamp
         {
             Country = countryBox.Text.Trim(),
@@ -64,18 +100,81 @@ public partial class MainForm : Form
             Notes = notesBox.Text.Trim(),
         };
         var errors = ConfigValidator.ValidateWanted(stamp);
-        if (_config.Wanted.Any(w => w.Key == stamp.Key)) errors.Add($"{stamp.Key} is already on the list.");
-        if (errors.Count > 0)
-        {
-            ShowProblem(string.Join("\n", errors));
-            return;
-        }
+        if (_config.Wanted.Any(w => w != replacing && w.Key == stamp.Key)) errors.Add($"{stamp.Key} is already on the list.");
+        if (errors.Count == 0) return stamp;
+        ShowProblem(string.Join("\n", errors));
+        return null;
+    }
 
-        if (!ChangeConfig(c => c.Wanted.Add(stamp))) return;
-        numberBox.Clear();
-        notesBox.Clear();
-        numberBox.Focus();
-        Log($"Added wanted stamp {stamp.Key}.");
+    private WantedStamp? SelectedWanted() =>
+        wantedGrid.SelectedRows.Count == 1 ? wantedGrid.SelectedRows[0].Tag as WantedStamp : null;
+
+    private void SelectWanted(string key)
+    {
+        foreach (DataGridViewRow row in wantedGrid.Rows)
+            row.Selected = row.Tag is WantedStamp stamp && stamp.Key == key;
+    }
+
+    private void wantedGrid_SelectionChanged(object sender, EventArgs e)
+    {
+        if (_refreshingWanted || SelectedWanted() is not { } stamp) return;
+        countryBox.Text = stamp.Country;
+        numberBox.Text = stamp.Number;
+        notesBox.Text = stamp.Notes;
+    }
+
+    // A checkbox click only becomes a value change when the cell is committed; commit at once.
+    private void wantedGrid_CurrentCellDirtyStateChanged(object sender, EventArgs e)
+    {
+        if (wantedGrid.IsCurrentCellDirty && wantedGrid.CurrentCell is DataGridViewCheckBoxCell)
+            wantedGrid.CommitEdit(DataGridViewDataErrorContexts.Commit);
+    }
+
+    private void wantedGrid_CellValueChanged(object sender, DataGridViewCellEventArgs e)
+    {
+        if (_refreshingWanted || e.RowIndex < 0 || e.ColumnIndex != wantedIncludeColumn.Index) return;
+        if (wantedGrid.Rows[e.RowIndex].Tag is not WantedStamp stamp) return;
+        var include = wantedGrid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value is true;
+        if (include == stamp.Include) return;
+
+        stamp.Include = include;
+        try
+        {
+            _store.SaveConfig(_config);
+            Log($"{stamp.Key} {(include ? "included in" : "excluded from")} searches.");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            stamp.Include = !include;
+            ShowProblem(ex.Message);
+            RefreshWanted();
+        }
+    }
+
+    private async void wantedGrid_CellContentClick(object sender, DataGridViewCellEventArgs e)
+    {
+        if (e.RowIndex < 0 || e.ColumnIndex != wantedNumberColumn.Index) return;
+        if (wantedGrid.Rows[e.RowIndex].Tag is not WantedStamp stamp) return;
+        try
+        {
+            var settings = _config.Settings;
+            var address = SearchUrlBuilder.Build(settings.StampPictureUrlTemplate, settings.StampPictureQueryFormat, stamp);
+            var words = SearchUrlBuilder.BuildQuery(settings.StampPictureQueryFormat, stamp);
+            var environment = await _browser.EnvironmentAsync();
+
+            if (_pictureForm is null || _pictureForm.IsDisposed)
+            {
+                _pictureForm = new StampPictureForm();
+                _pictureForm.Show(this);
+            }
+            await _pictureForm.ShowStampAsync(stamp.Key, words, address, environment);
+            _pictureForm.Activate();
+        }
+        catch (Exception ex)
+        {
+            // Boundary catch: WebView2 start-up can fail in several ways (runtime missing, profile locked).
+            ShowProblem("The picture window could not open: " + ex.Message);
+        }
     }
 
     private void numberBox_KeyDown(object sender, KeyEventArgs e)
@@ -87,7 +186,7 @@ public partial class MainForm : Form
 
     private void removeWantedButton_Click(object sender, EventArgs e)
     {
-        var keys = wantedList.SelectedItems.Cast<ListViewItem>().Select(i => ((WantedStamp)i.Tag).Key).ToHashSet();
+        var keys = wantedGrid.SelectedRows.Cast<DataGridViewRow>().Select(r => ((WantedStamp)r.Tag!).Key).ToHashSet();
         if (keys.Count == 0) return;
         if (ChangeConfig(c => c.Wanted.RemoveAll(w => keys.Contains(w.Key))))
             Log($"Removed wanted stamp(s): {string.Join(", ", keys)}.");
@@ -95,11 +194,15 @@ public partial class MainForm : Form
 
     private void RefreshWanted()
     {
-        wantedList.BeginUpdate();
-        wantedList.Items.Clear();
+        _refreshingWanted = true;
+        wantedGrid.Rows.Clear();
         foreach (var stamp in _config.Wanted.OrderBy(w => w.Country).ThenBy(w => w.Number, new NaturalComparer()))
-            wantedList.Items.Add(new ListViewItem(new[] { stamp.Country, stamp.Number, stamp.Notes }) { Tag = stamp });
-        wantedList.EndUpdate();
+        {
+            var index = wantedGrid.Rows.Add(stamp.Include, stamp.Country, stamp.Number, stamp.Notes);
+            wantedGrid.Rows[index].Tag = stamp;
+        }
+        wantedGrid.ClearSelection();
+        _refreshingWanted = false;
     }
 
     // ---- websites ------------------------------------------------------------------
@@ -260,11 +363,11 @@ public partial class MainForm : Form
         if (_searchCancel is not null) return;
 
         var sites = _config.Sites.Where(s => s.Enabled && s.IsSearchable).Select(s => s.Clone()).ToList();
-        var wanted = _config.Wanted.ToList();
+        var wanted = _config.Wanted.Where(w => w.Include).ToList();
         if (wanted.Count == 0 || sites.Count == 0)
         {
             ShowProblem(wanted.Count == 0
-                ? "There are no wanted stamps yet. Add at least one Scott number on the Wanted Stamps tab."
+                ? "No wanted stamp is ticked for searching. Add a Scott number, or tick one, on the Wanted Stamps tab."
                 : "No website is enabled. Add one on the Websites tab, research it, and tick it.");
             return;
         }
@@ -510,7 +613,13 @@ public partial class MainForm : Form
     }
 
     // The grid selects its first row when first shown, which would paint over the "new" highlight.
-    private void MainForm_Shown(object sender, EventArgs e) => resultsGrid.ClearSelection();
+    private void MainForm_Shown(object sender, EventArgs e)
+    {
+        resultsGrid.ClearSelection();
+        _refreshingWanted = true;
+        wantedGrid.ClearSelection();
+        _refreshingWanted = false;
+    }
 
     /// <summary>Orders Scott numbers the way a catalogue does: 9 before 65 before 100.</summary>
     private sealed class NaturalComparer : IComparer<string>
