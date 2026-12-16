@@ -19,16 +19,21 @@ public partial class MainForm : Form
         (ListedWithin.All, "Any time"), (ListedWithin.Today, "Today"), (ListedWithin.ThisWeek, "This week"),
         (ListedWithin.ThisMonth, "This month"), (ListedWithin.Custom, "Custom dates..."),
     };
-    private static readonly Padding FilterBoxMargin = new(3, 3, 10, 1);   // room between one tick box and the next
-    private static readonly (StampCondition Value, string Label)[] ConditionChoices =
+    private static readonly Padding FilterBoxMargin = new(3, 5, 10, 1);   // room between one tick box and the next
+    private const string OpenListingText = "Open listing";
+    private static readonly (StampCondition Value, string Label, string Hint)[] ConditionChoices =
     {
-        (StampCondition.New, "New (mint / unused)"), (StampCondition.Used, "Used"), (StampCondition.Unspecified, "Unspecified"),
+        (StampCondition.New, "New", "Mint or unused"), (StampCondition.Used, "Used", ""),
+        (StampCondition.Unspecified, "Unspecified", "Neither the title nor the website says"),
     };
-    private static readonly (ListingType Value, string Label)[] TypeChoices =
+    private static readonly (ListingType Value, string Label, string Hint)[] TypeChoices =
     {
-        (ListingType.Individual, "Individual"), (ListingType.PlateBlock, "Plate block"), (ListingType.Sheet, "Sheet"),
-        (ListingType.Collection, "Collection"), (ListingType.YearSet, "Year set"), (ListingType.FirstDayCover, "First day cover"),
-        (ListingType.Other, "Other / unspecified"),
+        (ListingType.Individual, "Individual", "A single stamp (assumed when nothing says otherwise)"),
+        (ListingType.PlateBlock, "Plate block", "Plate blocks and other multiples of the one stamp"),
+        (ListingType.Sheet, "Sheet", ""),
+        (ListingType.Collection, "Collection", "Several different stamps; lots and accumulations are shown in red"),
+        (ListingType.YearSet, "Year set", ""), (ListingType.FirstDayCover, "First day cover", ""),
+        (ListingType.Other, "Other", "Other or unspecified kinds of item"),
     };
 
     private readonly DataStore _store;
@@ -50,6 +55,7 @@ public partial class MainForm : Form
     private bool _refreshingSites;
     private bool _refreshingWanted;
     private bool _refreshingFilter;
+    private bool _applyingSort;
     private StampPictureForm? _pictureForm;
     private int _pictureRequest;
 
@@ -70,8 +76,9 @@ public partial class MainForm : Form
         _groupColor = ColorTranslator.FromHtml(config.Settings.GroupResultColor);
         _classifier = new ListingClassifier(config.Settings);
         _view = store.LoadView();
-        foreach (var (value, label) in ConditionChoices) AddFilterBox(conditionFlow, label, value, _view.Conditions.Contains(value));
-        foreach (var (value, label) in TypeChoices) AddFilterBox(typeFlow, label, value, _view.Types.Contains(value));
+        ApplyTheme();
+        foreach (var (value, label, hint) in ConditionChoices) AddFilterBox(conditionFlow, label, value, _view.Conditions.Contains(value), hint);
+        foreach (var (value, label, hint) in TypeChoices) AddFilterBox(typeFlow, label, value, _view.Types.Contains(value), hint);
         _refreshingFilter = true;
         listedBox.Items.AddRange(ListedChoices.Select(c => (object)c.Label).ToArray());
         listedBox.SelectedIndex = Math.Max(0, Array.FindIndex(ListedChoices, c => c.Value == _view.Listed));
@@ -88,6 +95,27 @@ public partial class MainForm : Form
         SetSearching(false);
         Log($"Data folder: {store.Home}");
         if (_credentials.LoadProblem is { } problem) Log(problem);
+    }
+
+    private void ApplyTheme()
+    {
+        BackColor = Theme.Background;
+        ForeColor = Theme.Text;
+        commandBar.BackColor = rightSplit.Panel1.BackColor = rightSplit.Panel2.BackColor = Theme.Surface;
+        filterPanel.BackColor = resultsHeader.BackColor = Theme.Surface;
+        commandBarLine.BackColor = Theme.Border;
+        Theme.StylePrimary(searchButton, Theme.SearchGlyph);
+        Theme.StyleSecondary(cancelButton, Theme.CancelGlyph);
+        Theme.StyleSecondary(clearResultsButton, Theme.ClearGlyph);
+        foreach (var button in new[] { addWantedButton, updateWantedButton, removeWantedButton, addSiteButton, editSiteButton, removeSiteButton })
+            Theme.StyleSecondary(button);
+        Theme.StyleGrid(resultsGrid);
+        Theme.StyleGrid(wantedGrid);
+        resultsTitleLabel.Font = Theme.TitleFont;
+        logHeaderLabel.Font = Theme.StrongFont;
+        resultsCountLabel.ForeColor = wantedHintLabel.ForeColor = sitesHintLabel.ForeColor = Theme.MutedText;
+        resetFiltersLink.LinkColor = urlColumn.LinkColor = wantedNumberColumn.LinkColor = Theme.Accent;
+        newColumn.DefaultCellStyle.ForeColor = Theme.Accent;
     }
 
     // ---- wanted stamps -------------------------------------------------------------
@@ -581,7 +609,7 @@ public partial class MainForm : Form
             .ToList();
         var shown = matching
             .Where(l => stamp is null || l.WantedKey == stamp)
-            .Where(l => !newOnlyButton.Checked || l.IsNew)
+            .Where(l => !newOnlyBox.Checked || l.IsNew)
             .OrderByDescending(l => l.IsNew)
             .ThenBy(l => l.WantedKey, new NaturalComparer())
             .ThenBy(l => l.Site, StringComparer.OrdinalIgnoreCase)
@@ -596,9 +624,10 @@ public partial class MainForm : Form
                 listing.IsNew ? NewMarker : "", listing.Id, listing.WantedKey, listing.Site, listing.Seller,
                 LabelOf(ConditionChoices, traits[listing].Condition), LabelOf(TypeChoices, traits[listing].Type), listing.Title, listing.Price,
                 listing.ListedUtc?.ToLocalTime().ToString(DateFormat) ?? "",
-                listing.FirstSeenUtc.ToLocalTime().ToString(TimeFormat), listing.Url);
+                listing.FirstSeenUtc.ToLocalTime().ToString(TimeFormat), OpenListingText);
             var row = resultsGrid.Rows[index];
             row.Tag = listing;
+            row.Cells[urlColumn.Index].ToolTipText = listing.Url;
             // A collection or lot is red whether new or not (new stays bold); a number range is not.
             var group = traits[listing].Type == ListingType.Collection && !traits[listing].IsRange;
             if (group) row.DefaultCellStyle.BackColor = _groupColor;
@@ -607,12 +636,14 @@ public partial class MainForm : Form
             row.DefaultCellStyle.Font = _newFont;
         }
         resultsGrid.ResumeLayout();
+        ApplySort();
         resultsGrid.ClearSelection();
+        resultsCountLabel.Text = all.Count == 0 ? "" : $"Showing {shown.Count} of {all.Count} found";
 
         emptyLabel.Text = all.Count > 0 && matching.Count == 0
-            ? $"None of the {all.Count} listing(s) match the Condition, Type, Website and Listed choices above.\nWiden them to see the listings."
-            : stamp is not null && all.Count > 0 && !newOnlyButton.Checked
-            ? $"No listings for {stamp}.\nChoose '{AllStampsChoice}' to see every listing."
+            ? $"None of the {all.Count} listing(s) match the filters above.\nWiden them, or click Reset filters, to see the listings."
+            : stamp is not null && all.Count > 0 && !newOnlyBox.Checked
+            ? $"No listings for {stamp}.\nChoose '{AllStampsChoice}' in the Stamp box to see every listing."
             : EmptyMessage(all.Count);
         emptyLabel.Visible = shown.Count == 0;
         resultsGrid.Visible = shown.Count > 0;
@@ -634,11 +665,75 @@ public partial class MainForm : Form
         if (_config.Sites.Count == 0) return "No websites yet.\nOn the Websites tab click Add..., type the site's name, and click Research.";
         if (!_config.Sites.Any(s => s.Enabled)) return "No website is enabled.\nTick a website on the Websites tab (use Edit... if it is not set up).";
         if (_results.LastSearchUtc is null) return "Ready.\nClick Search Now.";
-        if (totalListings > 0) return "The last search found nothing new.\nTurn off 'Show new only' to see every listing.";
+        if (totalListings > 0) return "The last search found nothing new.\nUntick 'New only' to see every listing.";
         return "The last search found no listings for your wanted stamps.";
     }
 
-    private void newOnlyButton_CheckedChanged(object sender, EventArgs e) => RefreshResults();
+    private void newOnlyBox_CheckedChanged(object sender, EventArgs e)
+    {
+        if (!_refreshingFilter) RefreshResults();
+    }
+
+    // ---- sorting -------------------------------------------------------------------
+
+    /// <summary>Puts the rows in the order the user last chose by clicking a column heading, if any.</summary>
+    private void ApplySort()
+    {
+        foreach (DataGridViewColumn column in resultsGrid.Columns) column.HeaderCell.SortGlyphDirection = SortOrder.None;
+        if (resultsGrid.Columns[_view.SortColumn] is not { SortMode: DataGridViewColumnSortMode.Automatic } chosen) return;
+        _applyingSort = true;
+        resultsGrid.Sort(chosen, _view.SortDescending ? System.ComponentModel.ListSortDirection.Descending : System.ComponentModel.ListSortDirection.Ascending);
+        _applyingSort = false;
+    }
+
+    /// <summary>Numbers, prices, dates and Scott numbers sort by value, not as text; ties keep listing-ID order.</summary>
+    private void resultsGrid_SortCompare(object sender, DataGridViewSortCompareEventArgs e)
+    {
+        if (resultsGrid.Rows[e.RowIndex1].Tag is not Listing a || resultsGrid.Rows[e.RowIndex2].Tag is not Listing b) return;
+        var column = e.Column;
+        var result =
+            column == idColumn ? 0
+            : column == stampColumn ? new NaturalComparer().Compare(a.WantedKey, b.WantedKey)
+            : column == priceColumn ? Nullable.Compare(PriceText.Value(a.Price), PriceText.Value(b.Price))
+            : column == listedColumn ? Nullable.Compare(a.ListedUtc, b.ListedUtc)
+            : column == firstSeenColumn ? a.FirstSeenUtc.CompareTo(b.FirstSeenUtc)
+            : string.Compare(Convert.ToString(e.CellValue1), Convert.ToString(e.CellValue2), StringComparison.CurrentCultureIgnoreCase);
+        e.SortResult = result != 0 ? result : a.Id.CompareTo(b.Id);
+        e.Handled = true;
+    }
+
+    /// <summary>Remembers the column the user clicked so the order survives filtering, searches and restarts.</summary>
+    private void resultsGrid_Sorted(object? sender, EventArgs e)
+    {
+        if (_applyingSort || resultsGrid.SortedColumn is not { } column) return;
+        _view.SortColumn = column.Name;
+        _view.SortDescending = resultsGrid.SortOrder == SortOrder.Descending;
+        SaveView();
+        resultsGrid.ClearSelection();
+    }
+
+    private void defaultOrderItem_Click(object sender, EventArgs e)
+    {
+        _view.SortColumn = "";
+        _view.SortDescending = false;
+        SaveView();
+        RefreshResults();
+    }
+
+    private void resetFiltersLink_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+    {
+        var defaults = new ViewState();
+        _refreshingFilter = true;
+        foreach (var box in conditionFlow.Controls.OfType<CheckBox>()) box.Checked = defaults.Conditions.Contains((StampCondition)box.Tag);
+        foreach (var box in typeFlow.Controls.OfType<CheckBox>()) box.Checked = defaults.Types.Contains((ListingType)box.Tag);
+        foreach (var box in websiteFlow.Controls.OfType<CheckBox>()) box.Checked = true;
+        listedBox.SelectedIndex = Array.FindIndex(ListedChoices, c => c.Value == defaults.Listed);
+        newOnlyBox.Checked = false;
+        if (stampFilterBox.Items.Count > 0) stampFilterBox.SelectedIndex = 0;
+        ShowCustomDates();
+        _refreshingFilter = false;
+        filterBox_CheckedChanged(sender, e);
+    }
 
     /// <summary>
     /// Rebuilds the stamp drop-down from the wanted stamps ticked for searching, keeping the current
@@ -664,17 +759,13 @@ public partial class MainForm : Form
     private static string WantedNumberOf(Listing listing, IReadOnlyDictionary<string, string> numbers) =>
         numbers.TryGetValue(listing.WantedKey, out var number) ? number : listing.WantedKey[(listing.WantedKey.LastIndexOf(' ') + 1)..];
 
-    /// <summary>The choice's label as shown in the grid: without the explanation after " (" or " /".</summary>
-    private static string LabelOf<T>((T Value, string Label)[] choices, T value) where T : struct
-    {
-        var label = choices.First(c => EqualityComparer<T>.Default.Equals(c.Value, value)).Label;
-        var cut = label.IndexOfAny(new[] { '(', '/' });
-        return cut < 0 ? label : label[..cut].TrimEnd();
-    }
+    private static string LabelOf<T>((T Value, string Label, string Hint)[] choices, T value) where T : struct =>
+        choices.First(c => EqualityComparer<T>.Default.Equals(c.Value, value)).Label;
 
-    private void AddFilterBox(FlowLayoutPanel flow, string label, object value, bool ticked)
+    private void AddFilterBox(FlowLayoutPanel flow, string label, object value, bool ticked, string hint = "")
     {
         var box = new CheckBox { Text = label, Tag = value, Checked = ticked, AutoSize = true, Margin = FilterBoxMargin };
+        if (hint.Length > 0) toolTip.SetToolTip(box, hint);
         box.CheckedChanged += filterBox_CheckedChanged;
         flow.Controls.Add(box);
     }
@@ -718,15 +809,20 @@ public partial class MainForm : Form
         _view.Listed = ListedChoices[Math.Max(0, listedBox.SelectedIndex)].Value;
         _view.CustomFrom = listedFromPicker.Value.Date;
         _view.CustomTo = listedToPicker.Value.Date;
+        SaveView();
+        RefreshResults();
+    }
+
+    private void SaveView()
+    {
         try
         {
             _store.SaveView(_view);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            Log("The filter choices could not be remembered: " + ex.Message);
+            Log("The filter and sort choices could not be remembered: " + ex.Message);
         }
-        RefreshResults();
     }
 
     private void stampFilterBox_SelectedIndexChanged(object sender, EventArgs e)

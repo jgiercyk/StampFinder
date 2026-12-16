@@ -1199,3 +1199,19 @@ public class WantedIncludeTests
         }
     }
 }
+
+public class PriceTextTests
+{
+    [Theory]
+    [InlineData("$5.65", 5.65)]
+    [InlineData("US $1,250.00", 1250)]
+    [InlineData("18", 18)]
+    [InlineData("$0.99 to $4.50", 0.99)]
+    public void Reads_the_first_amount(string text, double expected) =>
+        Assert.Equal((decimal)expected, PriceText.Value(text));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Make offer")]
+    public void No_amount_is_null(string text) => Assert.Null(PriceText.Value(text));
+}

@@ -41,7 +41,14 @@ dotnet test
    click the link (or double-click the row) to open it in your browser, or right-click to copy it.
    A listing without such a link is never stored.
 
-   - **Show stamp** drop-down: show only the listings for one Scott number, or "All stamps".
+   - Every filter sits in the framed boxes above the results (Show, Condition, Website, Listed,
+     Type). Filters never change what a search fetches or saves: they only choose which of the
+     found listings are shown, and the heading says "Showing X of Y found". **Reset filters**
+     puts them all back.
+   - **Click a column heading** to sort by it; click again to reverse. Prices, dates, IDs and
+     Scott numbers sort by value. The order is remembered. Right-click a listing and choose
+     **Default order** to go back to new listings first.
+   - **Show** box, stamp drop-down: show only the listings for one Scott number, or "All stamps".
      It lists only the stamps ticked in the Search column.
    - **Seller, Condition and Type columns**: who is selling it, whether it is new (mint/unused),
      used or unspecified, and what it is - individual stamp, plate block, sheet, collection, year
@@ -69,7 +76,7 @@ dotnet test
    - **Never shown**: listings whose title has an unwanted word - baseball cards by default
      (`ExcludedListingWords` in the settings). For eBay, also put `260` (Stamps) in the website's
      **eBay category** box so non-stamp items are not returned in the first place.
-   - **Show new only**: show only listings that first appeared in the last search.
+   - **New only** (in the Show box): show only listings that first appeared in the last search.
    - **Clear Results**: removes every saved listing and empties the log (it asks first). The next
      search then shows everything it finds as NEW.
    - Starting a search empties the results window and the log; the results reappear when the

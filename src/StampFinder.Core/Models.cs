@@ -274,4 +274,8 @@ public sealed class ViewState
     /// <summary>First and last day (local) for the Custom choice.</summary>
     public DateTime? CustomFrom { get; set; }
     public DateTime? CustomTo { get; set; }
+
+    /// <summary>The results column the user sorted by (its name); empty for the built-in order, new listings first.</summary>
+    public string SortColumn { get; set; } = "";
+    public bool SortDescending { get; set; }
 }

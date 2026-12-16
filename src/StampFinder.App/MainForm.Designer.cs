@@ -17,6 +17,7 @@ partial class MainForm
 
     private void InitializeComponent()
     {
+        this.components = new System.ComponentModel.Container();
         this.menuStrip = new System.Windows.Forms.MenuStrip();
         this.fileMenu = new System.Windows.Forms.ToolStripMenuItem();
         this.openDataFolderItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -30,16 +31,22 @@ partial class MainForm
         this.searchMenu = new System.Windows.Forms.ToolStripMenuItem();
         this.searchNowItem = new System.Windows.Forms.ToolStripMenuItem();
         this.cancelItem = new System.Windows.Forms.ToolStripMenuItem();
-        this.toolStrip = new System.Windows.Forms.ToolStrip();
-        this.searchButton = new System.Windows.Forms.ToolStripButton();
-        this.cancelButton = new System.Windows.Forms.ToolStripButton();
-        this.toolSeparator = new System.Windows.Forms.ToolStripSeparator();
-        this.newOnlyButton = new System.Windows.Forms.ToolStripButton();
-        this.filterSeparator = new System.Windows.Forms.ToolStripSeparator();
-        this.stampFilterLabel = new System.Windows.Forms.ToolStripLabel();
-        this.stampFilterBox = new System.Windows.Forms.ToolStripComboBox();
-        this.clearSeparator = new System.Windows.Forms.ToolStripSeparator();
-        this.clearResultsButton = new System.Windows.Forms.ToolStripButton();
+        this.toolTip = new System.Windows.Forms.ToolTip(this.components);
+        this.commandBar = new System.Windows.Forms.Panel();
+        this.commandBarLine = new System.Windows.Forms.Panel();
+        this.searchButton = new System.Windows.Forms.Button();
+        this.cancelButton = new System.Windows.Forms.Button();
+        this.clearResultsButton = new System.Windows.Forms.Button();
+        this.resultsHeader = new System.Windows.Forms.Panel();
+        this.resultsTitleLabel = new System.Windows.Forms.Label();
+        this.resultsCountLabel = new System.Windows.Forms.Label();
+        this.resetFiltersLink = new System.Windows.Forms.LinkLabel();
+        this.showGroup = new System.Windows.Forms.GroupBox();
+        this.showFlow = new System.Windows.Forms.FlowLayoutPanel();
+        this.stampFilterBox = new System.Windows.Forms.ComboBox();
+        this.newOnlyBox = new System.Windows.Forms.CheckBox();
+        this.logHeaderLabel = new System.Windows.Forms.Label();
+        this.defaultOrderItem = new System.Windows.Forms.ToolStripMenuItem();
         this.statusStrip = new System.Windows.Forms.StatusStrip();
         this.statusLabel = new System.Windows.Forms.ToolStripStatusLabel();
         this.progressBar = new System.Windows.Forms.ToolStripProgressBar();
@@ -101,7 +108,7 @@ partial class MainForm
         this.emptyLabel = new System.Windows.Forms.Label();
         this.logBox = new System.Windows.Forms.TextBox();
         this.menuStrip.SuspendLayout();
-        this.toolStrip.SuspendLayout();
+        this.commandBar.SuspendLayout();
         this.statusStrip.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)(this.mainSplit)).BeginInit();
         this.mainSplit.Panel1.SuspendLayout();
@@ -164,7 +171,12 @@ partial class MainForm
         this.browserWindowItem.Text = "&Browser Window";
         this.browserWindowItem.Click += new System.EventHandler(this.browserWindowItem_Click);
         this.resultsMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.copyLinkItem});
+            this.copyLinkItem,
+            this.defaultOrderItem});
+        this.defaultOrderItem.Name = "defaultOrderItem";
+        this.defaultOrderItem.Size = new System.Drawing.Size(180, 22);
+        this.defaultOrderItem.Text = "&Default order (new first)";
+        this.defaultOrderItem.Click += new System.EventHandler(this.defaultOrderItem_Click);
         this.resultsMenu.Name = "resultsMenu";
         this.resultsMenu.Size = new System.Drawing.Size(181, 26);
         this.copyLinkItem.Name = "copyLinkItem";
@@ -202,75 +214,148 @@ partial class MainForm
         this.cancelItem.Text = "&Cancel Search";
         this.cancelItem.Click += new System.EventHandler(this.cancelSearch_Click);
         //
-        // toolStrip
+        // commandBar
         //
-        this.toolStrip.GripStyle = System.Windows.Forms.ToolStripGripStyle.Hidden;
-        this.toolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.searchButton,
-            this.cancelButton,
-            this.toolSeparator,
-            this.newOnlyButton,
-            this.filterSeparator,
-            this.stampFilterLabel,
-            this.stampFilterBox,
-            this.clearSeparator,
-            this.clearResultsButton});
-        this.toolStrip.Location = new System.Drawing.Point(0, 24);
-        this.toolStrip.Name = "toolStrip";
-        this.toolStrip.Padding = new System.Windows.Forms.Padding(6, 2, 6, 2);
-        this.toolStrip.Size = new System.Drawing.Size(1184, 27);
-        this.toolStrip.TabIndex = 1;
+        this.commandBar.Controls.Add(this.searchButton);
+        this.commandBar.Controls.Add(this.cancelButton);
+        this.commandBar.Controls.Add(this.clearResultsButton);
+        this.commandBar.Controls.Add(this.commandBarLine);
+        this.commandBar.Dock = System.Windows.Forms.DockStyle.Top;
+        this.commandBar.Location = new System.Drawing.Point(0, 24);
+        this.commandBar.Name = "commandBar";
+        this.commandBar.Size = new System.Drawing.Size(1280, 52);
+        this.commandBar.TabIndex = 1;
+        //
+        // commandBarLine
+        //
+        this.commandBarLine.Dock = System.Windows.Forms.DockStyle.Bottom;
+        this.commandBarLine.Location = new System.Drawing.Point(0, 51);
+        this.commandBarLine.Name = "commandBarLine";
+        this.commandBarLine.Size = new System.Drawing.Size(1280, 1);
+        this.commandBarLine.TabIndex = 3;
         //
         // searchButton
         //
-        this.searchButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-        this.searchButton.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
+        this.searchButton.Location = new System.Drawing.Point(10, 9);
         this.searchButton.Name = "searchButton";
-        this.searchButton.Size = new System.Drawing.Size(80, 20);
+        this.searchButton.Size = new System.Drawing.Size(132, 34);
+        this.searchButton.TabIndex = 0;
         this.searchButton.Text = "Search Now";
-        this.searchButton.ToolTipText = "Search every ticked website for every wanted stamp (F5)";
+        this.toolTip.SetToolTip(this.searchButton, "Search every ticked website for every ticked wanted stamp (F5)");
         this.searchButton.Click += new System.EventHandler(this.searchNow_Click);
         //
         // cancelButton
         //
-        this.cancelButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+        this.cancelButton.Location = new System.Drawing.Point(150, 9);
         this.cancelButton.Name = "cancelButton";
-        this.cancelButton.Size = new System.Drawing.Size(47, 20);
+        this.cancelButton.Size = new System.Drawing.Size(100, 34);
+        this.cancelButton.TabIndex = 1;
         this.cancelButton.Text = "Cancel";
-        this.cancelButton.ToolTipText = "Stop the running search; saved results stay as they were";
+        this.toolTip.SetToolTip(this.cancelButton, "Stop the running search; saved results stay as they were");
         this.cancelButton.Click += new System.EventHandler(this.cancelSearch_Click);
         //
-        // toolSeparator
+        // clearResultsButton
         //
-        this.toolSeparator.Name = "toolSeparator";
-        this.toolSeparator.Size = new System.Drawing.Size(6, 23);
+        this.clearResultsButton.Location = new System.Drawing.Point(258, 9);
+        this.clearResultsButton.Name = "clearResultsButton";
+        this.clearResultsButton.Size = new System.Drawing.Size(132, 34);
+        this.clearResultsButton.TabIndex = 2;
+        this.clearResultsButton.Text = "Clear Results";
+        this.toolTip.SetToolTip(this.clearResultsButton, "Remove all saved listings and empty the activity list; the next search starts fresh");
+        this.clearResultsButton.Click += new System.EventHandler(this.clearResultsButton_Click);
         //
-        // newOnlyButton
+        // resultsHeader
         //
-        this.newOnlyButton.CheckOnClick = true;
-        this.newOnlyButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-        this.newOnlyButton.Name = "newOnlyButton";
-        this.newOnlyButton.Size = new System.Drawing.Size(92, 20);
-        this.newOnlyButton.Text = "Show new only";
-        this.newOnlyButton.CheckedChanged += new System.EventHandler(this.newOnlyButton_CheckedChanged);
-        this.filterSeparator.Name = "filterSeparator";
-        this.filterSeparator.Size = new System.Drawing.Size(6, 23);
-        this.stampFilterLabel.Name = "stampFilterLabel";
-        this.stampFilterLabel.Size = new System.Drawing.Size(73, 20);
-        this.stampFilterLabel.Text = "Show stamp:";
+        this.resultsHeader.Controls.Add(this.resultsCountLabel);
+        this.resultsHeader.Controls.Add(this.resultsTitleLabel);
+        this.resultsHeader.Controls.Add(this.resetFiltersLink);
+        this.resultsHeader.Dock = System.Windows.Forms.DockStyle.Top;
+        this.resultsHeader.Location = new System.Drawing.Point(0, 0);
+        this.resultsHeader.Name = "resultsHeader";
+        this.resultsHeader.Padding = new System.Windows.Forms.Padding(8, 0, 10, 0);
+        this.resultsHeader.Size = new System.Drawing.Size(916, 36);
+        this.resultsHeader.TabIndex = 3;
+        //
+        // resultsTitleLabel
+        //
+        this.resultsTitleLabel.AutoSize = true;
+        this.resultsTitleLabel.Dock = System.Windows.Forms.DockStyle.Left;
+        this.resultsTitleLabel.Name = "resultsTitleLabel";
+        this.resultsTitleLabel.Padding = new System.Windows.Forms.Padding(0, 8, 8, 0);
+        this.resultsTitleLabel.TabIndex = 0;
+        this.resultsTitleLabel.Text = "Search results";
+        //
+        // resultsCountLabel
+        //
+        this.resultsCountLabel.Dock = System.Windows.Forms.DockStyle.Fill;
+        this.resultsCountLabel.Name = "resultsCountLabel";
+        this.resultsCountLabel.TabIndex = 1;
+        this.resultsCountLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+        //
+        // resetFiltersLink
+        //
+        this.resetFiltersLink.Dock = System.Windows.Forms.DockStyle.Right;
+        this.resetFiltersLink.Name = "resetFiltersLink";
+        this.resetFiltersLink.Size = new System.Drawing.Size(110, 36);
+        this.resetFiltersLink.TabIndex = 2;
+        this.resetFiltersLink.TabStop = true;
+        this.resetFiltersLink.Text = "Reset filters";
+        this.resetFiltersLink.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+        this.toolTip.SetToolTip(this.resetFiltersLink, "Put every filter below back to its starting choice");
+        this.resetFiltersLink.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.resetFiltersLink_LinkClicked);
+        //
+        // showGroup
+        //
+        this.showGroup.AutoSize = true;
+        this.showGroup.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        this.showGroup.Controls.Add(this.showFlow);
+        this.showGroup.Name = "showGroup";
+        this.showGroup.Padding = new System.Windows.Forms.Padding(6, 2, 6, 2);
+        this.showGroup.Size = new System.Drawing.Size(200, 48);
+        this.showGroup.TabIndex = 0;
+        this.showGroup.TabStop = false;
+        this.showGroup.Text = "Show";
+        //
+        // showFlow
+        //
+        this.showFlow.AutoSize = true;
+        this.showFlow.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        this.showFlow.Controls.Add(this.stampFilterBox);
+        this.showFlow.Controls.Add(this.newOnlyBox);
+        this.showFlow.Location = new System.Drawing.Point(6, 18);
+        this.showFlow.Name = "showFlow";
+        this.showFlow.Size = new System.Drawing.Size(100, 29);
+        this.showFlow.TabIndex = 0;
+        this.showFlow.WrapContents = false;
+        //
+        // stampFilterBox
+        //
         this.stampFilterBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
         this.stampFilterBox.Name = "stampFilterBox";
-        this.stampFilterBox.Size = new System.Drawing.Size(120, 23);
-        this.stampFilterBox.ToolTipText = "Show only the listings for one Scott number";
+        this.stampFilterBox.Size = new System.Drawing.Size(130, 23);
+        this.stampFilterBox.TabIndex = 0;
+        this.toolTip.SetToolTip(this.stampFilterBox, "Show only the listings for one Scott number");
         this.stampFilterBox.SelectedIndexChanged += new System.EventHandler(this.stampFilterBox_SelectedIndexChanged);
-        this.clearSeparator.Name = "clearSeparator";
-        this.clearSeparator.Size = new System.Drawing.Size(6, 23);
-        this.clearResultsButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-        this.clearResultsButton.Name = "clearResultsButton";
-        this.clearResultsButton.Size = new System.Drawing.Size(80, 20);
-        this.clearResultsButton.Text = "Clear Results";
-        this.clearResultsButton.ToolTipText = "Remove all saved listings and empty the log; the next search starts fresh";
-        this.clearResultsButton.Click += new System.EventHandler(this.clearResultsButton_Click);
+        //
+        // newOnlyBox
+        //
+        this.newOnlyBox.AutoSize = true;
+        this.newOnlyBox.Margin = new System.Windows.Forms.Padding(10, 6, 3, 0);
+        this.newOnlyBox.Name = "newOnlyBox";
+        this.newOnlyBox.TabIndex = 1;
+        this.newOnlyBox.Text = "New only";
+        this.toolTip.SetToolTip(this.newOnlyBox, "Show only the listings the last search found for the first time");
+        this.newOnlyBox.CheckedChanged += new System.EventHandler(this.newOnlyBox_CheckedChanged);
+        //
+        // logHeaderLabel
+        //
+        this.logHeaderLabel.Dock = System.Windows.Forms.DockStyle.Top;
+        this.logHeaderLabel.Name = "logHeaderLabel";
+        this.logHeaderLabel.Padding = new System.Windows.Forms.Padding(8, 0, 0, 0);
+        this.logHeaderLabel.Size = new System.Drawing.Size(916, 26);
+        this.logHeaderLabel.TabIndex = 1;
+        this.logHeaderLabel.Text = "Activity";
+        this.logHeaderLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
         //
         // statusStrip
         //
@@ -304,13 +389,13 @@ partial class MainForm
         // mainSplit.Panel1
         //
         this.mainSplit.Panel1.Controls.Add(this.leftTabs);
-        this.mainSplit.Panel1MinSize = 300;
+        this.mainSplit.Panel1MinSize = 280;
         //
         // mainSplit.Panel2
         //
         this.mainSplit.Panel2.Controls.Add(this.rightSplit);
         this.mainSplit.Size = new System.Drawing.Size(1184, 648);
-        this.mainSplit.SplitterDistance = 360;
+        this.mainSplit.SplitterDistance = 330;
         this.mainSplit.TabIndex = 2;
         //
         // leftTabs
@@ -365,17 +450,17 @@ partial class MainForm
         this.wantedIncludeColumn.HeaderText = "Search";
         this.wantedIncludeColumn.Name = "wantedIncludeColumn";
         this.wantedIncludeColumn.ToolTipText = "Ticked stamps are included in searches";
-        this.wantedIncludeColumn.Width = 50;
+        this.wantedIncludeColumn.Width = 58;
         this.wantedCountryColumn.HeaderText = "Country";
         this.wantedCountryColumn.Name = "wantedCountryColumn";
         this.wantedCountryColumn.ReadOnly = true;
-        this.wantedCountryColumn.Width = 60;
-        this.wantedNumberColumn.HeaderText = "Scott # (picture)";
+        this.wantedCountryColumn.Width = 62;
+        this.wantedNumberColumn.HeaderText = "Scott #";
         this.wantedNumberColumn.Name = "wantedNumberColumn";
         this.wantedNumberColumn.ReadOnly = true;
         this.wantedNumberColumn.ToolTipText = "Click a number to see pictures of the stamp";
         this.wantedNumberColumn.TrackVisitedState = false;
-        this.wantedNumberColumn.Width = 100;
+        this.wantedNumberColumn.Width = 80;
         this.wantedNotesColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
         this.wantedNotesColumn.HeaderText = "Notes";
         this.wantedNotesColumn.Name = "wantedNotesColumn";
@@ -385,7 +470,7 @@ partial class MainForm
         this.wantedHintLabel.Name = "wantedHintLabel";
         this.wantedHintLabel.Size = new System.Drawing.Size(346, 24);
         this.wantedHintLabel.TabIndex = 2;
-        this.wantedHintLabel.Text = "Select a stamp to edit it below. Untick to skip it in searches.";
+        this.wantedHintLabel.Text = "Tick the stamps to search for. Select one to edit it below.";
         this.wantedHintLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
         //
         // wantedPanel
@@ -598,12 +683,14 @@ partial class MainForm
         this.rightSplit.Panel1.Controls.Add(this.resultsGrid);
         this.rightSplit.Panel1.Controls.Add(this.emptyLabel);
         this.rightSplit.Panel1.Controls.Add(this.filterPanel);
+        this.rightSplit.Panel1.Controls.Add(this.resultsHeader);
         //
         // rightSplit.Panel2
         //
         this.rightSplit.Panel2.Controls.Add(this.logBox);
-        this.rightSplit.Size = new System.Drawing.Size(820, 648);
-        this.rightSplit.SplitterDistance = 490;
+        this.rightSplit.Panel2.Controls.Add(this.logHeaderLabel);
+        this.rightSplit.Size = new System.Drawing.Size(916, 662);
+        this.rightSplit.SplitterDistance = 520;
         this.rightSplit.TabIndex = 0;
         //
         // resultsGrid
@@ -641,6 +728,8 @@ partial class MainForm
         this.resultsGrid.ContextMenuStrip = this.resultsMenu;
         this.resultsGrid.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.resultsGrid_CellContentClick);
         this.resultsGrid.CellMouseDown += new System.Windows.Forms.DataGridViewCellMouseEventHandler(this.resultsGrid_CellMouseDown);
+        this.resultsGrid.SortCompare += new System.Windows.Forms.DataGridViewSortCompareEventHandler(this.resultsGrid_SortCompare);
+        this.resultsGrid.Sorted += new System.EventHandler(this.resultsGrid_Sorted);
         this.resultsGrid.CellDoubleClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.resultsGrid_CellDoubleClick);
         //
         // newColumn
@@ -648,7 +737,7 @@ partial class MainForm
         this.newColumn.HeaderText = "";
         this.newColumn.Name = "newColumn";
         this.newColumn.ReadOnly = true;
-        this.newColumn.Width = 44;
+        this.newColumn.Width = 48;
         //
         // idColumn
         //
@@ -670,41 +759,42 @@ partial class MainForm
         this.siteColumn.HeaderText = "Website";
         this.siteColumn.Name = "siteColumn";
         this.siteColumn.ReadOnly = true;
-        this.siteColumn.Width = 100;
+        this.siteColumn.Width = 95;
         //
         // sellerColumn
         //
         this.sellerColumn.HeaderText = "Seller";
         this.sellerColumn.Name = "sellerColumn";
         this.sellerColumn.ReadOnly = true;
-        this.sellerColumn.Width = 110;
+        this.sellerColumn.Width = 105;
         //
         // conditionColumn
         //
         this.conditionColumn.HeaderText = "Condition";
         this.conditionColumn.Name = "conditionColumn";
         this.conditionColumn.ReadOnly = true;
-        this.conditionColumn.Width = 75;
+        this.conditionColumn.Width = 90;
         //
         // typeColumn
         //
         this.typeColumn.HeaderText = "Type";
         this.typeColumn.Name = "typeColumn";
         this.typeColumn.ReadOnly = true;
-        this.typeColumn.Width = 95;
+        this.typeColumn.Width = 105;
         //
         // filterPanel
         //
         this.filterPanel.AutoSize = true;
         this.filterPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        this.filterPanel.Controls.Add(this.showGroup);
         this.filterPanel.Controls.Add(this.conditionGroup);
-        this.filterPanel.Controls.Add(this.typeGroup);
         this.filterPanel.Controls.Add(this.websiteGroup);
         this.filterPanel.Controls.Add(this.listedGroup);
+        this.filterPanel.Controls.Add(this.typeGroup);
         this.filterPanel.Dock = System.Windows.Forms.DockStyle.Top;
         this.filterPanel.Location = new System.Drawing.Point(0, 0);
         this.filterPanel.Name = "filterPanel";
-        this.filterPanel.Padding = new System.Windows.Forms.Padding(2, 0, 2, 2);
+        this.filterPanel.Padding = new System.Windows.Forms.Padding(4, 0, 4, 6);
         this.filterPanel.Size = new System.Drawing.Size(820, 56);
         this.filterPanel.WrapContents = true;
         this.filterPanel.TabIndex = 2;
@@ -720,13 +810,14 @@ partial class MainForm
         this.conditionGroup.Size = new System.Drawing.Size(200, 48);
         this.conditionGroup.TabIndex = 0;
         this.conditionGroup.TabStop = false;
-        this.conditionGroup.Text = "Condition (tick to show)";
+        this.conditionGroup.Text = "Condition";
         //
         // conditionFlow
         //
         this.conditionFlow.AutoSize = true;
         this.conditionFlow.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         this.conditionFlow.Location = new System.Drawing.Point(6, 18);
+        this.conditionFlow.MinimumSize = new System.Drawing.Size(0, 29);
         this.conditionFlow.Name = "conditionFlow";
         this.conditionFlow.Size = new System.Drawing.Size(100, 25);
         this.conditionFlow.TabIndex = 0;
@@ -743,13 +834,14 @@ partial class MainForm
         this.typeGroup.Size = new System.Drawing.Size(200, 48);
         this.typeGroup.TabIndex = 1;
         this.typeGroup.TabStop = false;
-        this.typeGroup.Text = "Type (tick to show)";
+        this.typeGroup.Text = "Type";
         //
         // typeFlow
         //
         this.typeFlow.AutoSize = true;
         this.typeFlow.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         this.typeFlow.Location = new System.Drawing.Point(6, 18);
+        this.typeFlow.MinimumSize = new System.Drawing.Size(0, 29);
         this.typeFlow.Name = "typeFlow";
         this.typeFlow.Size = new System.Drawing.Size(100, 25);
         this.typeFlow.TabIndex = 0;
@@ -766,13 +858,14 @@ partial class MainForm
         this.websiteGroup.Size = new System.Drawing.Size(200, 48);
         this.websiteGroup.TabIndex = 2;
         this.websiteGroup.TabStop = false;
-        this.websiteGroup.Text = "Website (tick to show)";
+        this.websiteGroup.Text = "Website";
         //
         // websiteFlow
         //
         this.websiteFlow.AutoSize = true;
         this.websiteFlow.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         this.websiteFlow.Location = new System.Drawing.Point(6, 18);
+        this.websiteFlow.MinimumSize = new System.Drawing.Size(0, 29);
         this.websiteFlow.Name = "websiteFlow";
         this.websiteFlow.Size = new System.Drawing.Size(100, 25);
         this.websiteFlow.TabIndex = 0;
@@ -810,7 +903,7 @@ partial class MainForm
         this.listedBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
         this.listedBox.Location = new System.Drawing.Point(3, 3);
         this.listedBox.Name = "listedBox";
-        this.listedBox.Size = new System.Drawing.Size(150, 23);
+        this.listedBox.Size = new System.Drawing.Size(130, 23);
         this.listedBox.TabIndex = 0;
         this.listedBox.SelectedIndexChanged += new System.EventHandler(this.listedFilter_Changed);
         //
@@ -848,7 +941,7 @@ partial class MainForm
         // titleColumn
         //
         this.titleColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
-        this.titleColumn.FillWeight = 55F;
+        this.titleColumn.MinimumWidth = 180;
         this.titleColumn.HeaderText = "Listing";
         this.titleColumn.Name = "titleColumn";
         this.titleColumn.ReadOnly = true;
@@ -877,9 +970,9 @@ partial class MainForm
         //
         // urlColumn
         //
-        this.urlColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
-        this.urlColumn.FillWeight = 45F;
-        this.urlColumn.HeaderText = "Listing page (click to open)";
+        this.urlColumn.HeaderText = "Listing page";
+        this.urlColumn.ToolTipText = "Click to open the listing on its website";
+        this.urlColumn.Width = 95;
         this.urlColumn.TrackVisitedState = false;
         this.urlColumn.Name = "urlColumn";
         this.urlColumn.ReadOnly = true;
@@ -903,6 +996,7 @@ partial class MainForm
         this.logBox.Multiline = true;
         this.logBox.Name = "logBox";
         this.logBox.ReadOnly = true;
+        this.logBox.BorderStyle = System.Windows.Forms.BorderStyle.None;
         this.logBox.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
         this.logBox.Size = new System.Drawing.Size(820, 154);
         this.logBox.TabIndex = 0;
@@ -911,13 +1005,13 @@ partial class MainForm
         //
         this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
         this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-        this.ClientSize = new System.Drawing.Size(1184, 721);
+        this.ClientSize = new System.Drawing.Size(1500, 850);
         this.Controls.Add(this.mainSplit);
-        this.Controls.Add(this.toolStrip);
+        this.Controls.Add(this.commandBar);
         this.Controls.Add(this.menuStrip);
         this.Controls.Add(this.statusStrip);
         this.MainMenuStrip = this.menuStrip;
-        this.MinimumSize = new System.Drawing.Size(800, 480);
+        this.MinimumSize = new System.Drawing.Size(900, 520);
         this.Name = "MainForm";
         this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         this.Text = "StampFinder";
@@ -926,8 +1020,7 @@ partial class MainForm
         this.Shown += new System.EventHandler(this.MainForm_Shown);
         this.menuStrip.ResumeLayout(false);
         this.menuStrip.PerformLayout();
-        this.toolStrip.ResumeLayout(false);
-        this.toolStrip.PerformLayout();
+        this.commandBar.ResumeLayout(false);
         this.statusStrip.ResumeLayout(false);
         this.statusStrip.PerformLayout();
         this.mainSplit.Panel1.ResumeLayout(false);
@@ -960,16 +1053,22 @@ partial class MainForm
     private System.Windows.Forms.ToolStripMenuItem searchMenu;
     private System.Windows.Forms.ToolStripMenuItem searchNowItem;
     private System.Windows.Forms.ToolStripMenuItem cancelItem;
-    private System.Windows.Forms.ToolStrip toolStrip;
-    private System.Windows.Forms.ToolStripButton searchButton;
-    private System.Windows.Forms.ToolStripButton cancelButton;
-    private System.Windows.Forms.ToolStripSeparator toolSeparator;
-    private System.Windows.Forms.ToolStripButton newOnlyButton;
-    private System.Windows.Forms.ToolStripSeparator filterSeparator;
-    private System.Windows.Forms.ToolStripLabel stampFilterLabel;
-    private System.Windows.Forms.ToolStripComboBox stampFilterBox;
-    private System.Windows.Forms.ToolStripSeparator clearSeparator;
-    private System.Windows.Forms.ToolStripButton clearResultsButton;
+    private System.Windows.Forms.ToolTip toolTip;
+    private System.Windows.Forms.Panel commandBar;
+    private System.Windows.Forms.Panel commandBarLine;
+    private System.Windows.Forms.Button searchButton;
+    private System.Windows.Forms.Button cancelButton;
+    private System.Windows.Forms.Button clearResultsButton;
+    private System.Windows.Forms.Panel resultsHeader;
+    private System.Windows.Forms.Label resultsTitleLabel;
+    private System.Windows.Forms.Label resultsCountLabel;
+    private System.Windows.Forms.LinkLabel resetFiltersLink;
+    private System.Windows.Forms.GroupBox showGroup;
+    private System.Windows.Forms.FlowLayoutPanel showFlow;
+    private System.Windows.Forms.ComboBox stampFilterBox;
+    private System.Windows.Forms.CheckBox newOnlyBox;
+    private System.Windows.Forms.Label logHeaderLabel;
+    private System.Windows.Forms.ToolStripMenuItem defaultOrderItem;
     private System.Windows.Forms.StatusStrip statusStrip;
     private System.Windows.Forms.ToolStripStatusLabel statusLabel;
     private System.Windows.Forms.ToolStripProgressBar progressBar;
