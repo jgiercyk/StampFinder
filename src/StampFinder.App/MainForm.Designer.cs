@@ -38,7 +38,6 @@ partial class MainForm
         this.filterSeparator = new System.Windows.Forms.ToolStripSeparator();
         this.stampFilterLabel = new System.Windows.Forms.ToolStripLabel();
         this.stampFilterBox = new System.Windows.Forms.ToolStripComboBox();
-        this.kindFilterBox = new System.Windows.Forms.ToolStripComboBox();
         this.clearSeparator = new System.Windows.Forms.ToolStripSeparator();
         this.clearResultsButton = new System.Windows.Forms.ToolStripButton();
         this.statusStrip = new System.Windows.Forms.StatusStrip();
@@ -77,6 +76,14 @@ partial class MainForm
         this.newColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.stampColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.siteColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.sellerColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.conditionColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.typeColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.filterPanel = new System.Windows.Forms.FlowLayoutPanel();
+        this.conditionGroup = new System.Windows.Forms.GroupBox();
+        this.conditionFlow = new System.Windows.Forms.FlowLayoutPanel();
+        this.typeGroup = new System.Windows.Forms.GroupBox();
+        this.typeFlow = new System.Windows.Forms.FlowLayoutPanel();
         this.titleColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.priceColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.firstSeenColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -196,7 +203,6 @@ partial class MainForm
             this.filterSeparator,
             this.stampFilterLabel,
             this.stampFilterBox,
-            this.kindFilterBox,
             this.clearSeparator,
             this.clearResultsButton});
         this.toolStrip.Location = new System.Drawing.Point(0, 24);
@@ -247,11 +253,6 @@ partial class MainForm
         this.stampFilterBox.Size = new System.Drawing.Size(120, 23);
         this.stampFilterBox.ToolTipText = "Show only the listings for one Scott number";
         this.stampFilterBox.SelectedIndexChanged += new System.EventHandler(this.stampFilterBox_SelectedIndexChanged);
-        this.kindFilterBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-        this.kindFilterBox.Name = "kindFilterBox";
-        this.kindFilterBox.Size = new System.Drawing.Size(180, 23);
-        this.kindFilterBox.ToolTipText = "Show every listing, only single stamps, only multiples of one stamp, or only collections, lots and number ranges";
-        this.kindFilterBox.SelectedIndexChanged += new System.EventHandler(this.kindFilterBox_SelectedIndexChanged);
         this.clearSeparator.Name = "clearSeparator";
         this.clearSeparator.Size = new System.Drawing.Size(6, 23);
         this.clearResultsButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
@@ -586,6 +587,7 @@ partial class MainForm
         //
         this.rightSplit.Panel1.Controls.Add(this.resultsGrid);
         this.rightSplit.Panel1.Controls.Add(this.emptyLabel);
+        this.rightSplit.Panel1.Controls.Add(this.filterPanel);
         //
         // rightSplit.Panel2
         //
@@ -606,6 +608,9 @@ partial class MainForm
             this.newColumn,
             this.stampColumn,
             this.siteColumn,
+            this.sellerColumn,
+            this.conditionColumn,
+            this.typeColumn,
             this.titleColumn,
             this.priceColumn,
             this.firstSeenColumn,
@@ -645,7 +650,87 @@ partial class MainForm
         this.siteColumn.HeaderText = "Website";
         this.siteColumn.Name = "siteColumn";
         this.siteColumn.ReadOnly = true;
-        this.siteColumn.Width = 130;
+        this.siteColumn.Width = 100;
+        //
+        // sellerColumn
+        //
+        this.sellerColumn.HeaderText = "Seller";
+        this.sellerColumn.Name = "sellerColumn";
+        this.sellerColumn.ReadOnly = true;
+        this.sellerColumn.Width = 110;
+        //
+        // conditionColumn
+        //
+        this.conditionColumn.HeaderText = "Condition";
+        this.conditionColumn.Name = "conditionColumn";
+        this.conditionColumn.ReadOnly = true;
+        this.conditionColumn.Width = 75;
+        //
+        // typeColumn
+        //
+        this.typeColumn.HeaderText = "Type";
+        this.typeColumn.Name = "typeColumn";
+        this.typeColumn.ReadOnly = true;
+        this.typeColumn.Width = 95;
+        //
+        // filterPanel
+        //
+        this.filterPanel.AutoSize = true;
+        this.filterPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        this.filterPanel.Controls.Add(this.conditionGroup);
+        this.filterPanel.Controls.Add(this.typeGroup);
+        this.filterPanel.Dock = System.Windows.Forms.DockStyle.Top;
+        this.filterPanel.Location = new System.Drawing.Point(0, 0);
+        this.filterPanel.Name = "filterPanel";
+        this.filterPanel.Padding = new System.Windows.Forms.Padding(2, 0, 2, 2);
+        this.filterPanel.Size = new System.Drawing.Size(820, 56);
+        this.filterPanel.TabIndex = 2;
+        //
+        // conditionGroup
+        //
+        this.conditionGroup.AutoSize = true;
+        this.conditionGroup.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        this.conditionGroup.Controls.Add(this.conditionFlow);
+        this.conditionGroup.Location = new System.Drawing.Point(5, 3);
+        this.conditionGroup.Name = "conditionGroup";
+        this.conditionGroup.Padding = new System.Windows.Forms.Padding(6, 2, 6, 2);
+        this.conditionGroup.Size = new System.Drawing.Size(200, 48);
+        this.conditionGroup.TabIndex = 0;
+        this.conditionGroup.TabStop = false;
+        this.conditionGroup.Text = "Condition (tick to show)";
+        //
+        // conditionFlow
+        //
+        this.conditionFlow.AutoSize = true;
+        this.conditionFlow.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        this.conditionFlow.Location = new System.Drawing.Point(6, 18);
+        this.conditionFlow.Name = "conditionFlow";
+        this.conditionFlow.Size = new System.Drawing.Size(100, 25);
+        this.conditionFlow.TabIndex = 0;
+        this.conditionFlow.WrapContents = false;
+        //
+        // typeGroup
+        //
+        this.typeGroup.AutoSize = true;
+        this.typeGroup.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        this.typeGroup.Controls.Add(this.typeFlow);
+        this.typeGroup.Location = new System.Drawing.Point(211, 3);
+        this.typeGroup.Name = "typeGroup";
+        this.typeGroup.Padding = new System.Windows.Forms.Padding(6, 2, 6, 2);
+        this.typeGroup.Size = new System.Drawing.Size(200, 48);
+        this.typeGroup.TabIndex = 1;
+        this.typeGroup.TabStop = false;
+        this.typeGroup.Text = "Type (tick to show)";
+        //
+        // typeFlow
+        //
+        this.typeFlow.AutoSize = true;
+        this.typeFlow.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        this.typeFlow.Location = new System.Drawing.Point(6, 18);
+        this.typeFlow.Name = "typeFlow";
+        this.typeFlow.Size = new System.Drawing.Size(100, 25);
+        this.typeFlow.TabIndex = 0;
+        this.typeFlow.WrapContents = false;
         //
         // titleColumn
         //
@@ -762,7 +847,6 @@ partial class MainForm
     private System.Windows.Forms.ToolStripSeparator filterSeparator;
     private System.Windows.Forms.ToolStripLabel stampFilterLabel;
     private System.Windows.Forms.ToolStripComboBox stampFilterBox;
-    private System.Windows.Forms.ToolStripComboBox kindFilterBox;
     private System.Windows.Forms.ToolStripSeparator clearSeparator;
     private System.Windows.Forms.ToolStripButton clearResultsButton;
     private System.Windows.Forms.StatusStrip statusStrip;
@@ -801,6 +885,14 @@ partial class MainForm
     private System.Windows.Forms.DataGridViewTextBoxColumn newColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn stampColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn siteColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn sellerColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn conditionColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn typeColumn;
+    private System.Windows.Forms.FlowLayoutPanel filterPanel;
+    private System.Windows.Forms.GroupBox conditionGroup;
+    private System.Windows.Forms.FlowLayoutPanel conditionFlow;
+    private System.Windows.Forms.GroupBox typeGroup;
+    private System.Windows.Forms.FlowLayoutPanel typeFlow;
     private System.Windows.Forms.DataGridViewTextBoxColumn titleColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn priceColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn firstSeenColumn;

@@ -13,8 +13,15 @@ public partial class MainForm : Form
     private const string NewMarker = "NEW";
     private const int LogTrimSlack = 50;
     private const string AllStampsChoice = "All stamps";
-    private const int KindAll = 0;
-    private static readonly string[] KindChoices = { "All listings", "Single stamps", "Multiples (pairs, blocks)", "Collections, lots, ranges" };
+    private static readonly (StampCondition Value, string Label)[] ConditionChoices =
+    {
+        (StampCondition.New, "New (mint / unused)"), (StampCondition.Used, "Used"), (StampCondition.Unspecified, "Unspecified"),
+    };
+    private static readonly (ListingType Value, string Label)[] TypeChoices =
+    {
+        (ListingType.Individual, "Individual"), (ListingType.PlateBlock, "Plate block"), (ListingType.Sheet, "Sheet"),
+        (ListingType.Collection, "Collection"), (ListingType.FirstDayCover, "First day cover"), (ListingType.Other, "Other / unspecified"),
+    };
 
     private readonly DataStore _store;
     private readonly HttpPageFetcher _fetcher;
@@ -25,7 +32,8 @@ public partial class MainForm : Form
     private readonly FileLog _fileLog;
     private readonly Color _newColor;
     private readonly Color _groupColor;
-    private readonly GroupListingDetector _groups;
+    private readonly ListingClassifier _classifier;
+    private readonly ViewState _view;
     private readonly Font _newFont;
     private AppConfig _config;
     private ResultsFile _results;
@@ -52,11 +60,10 @@ public partial class MainForm : Form
         _fileLog = new FileLog(store.LogPath, config.Settings.MaxLogFileBytes);
         _newColor = ColorTranslator.FromHtml(config.Settings.NewResultColor);
         _groupColor = ColorTranslator.FromHtml(config.Settings.GroupResultColor);
-        _groups = new GroupListingDetector(config.Settings);
-        _refreshingFilter = true;
-        kindFilterBox.Items.AddRange(KindChoices.Cast<object>().ToArray());
-        kindFilterBox.SelectedIndex = KindAll;
-        _refreshingFilter = false;
+        _classifier = new ListingClassifier(config.Settings);
+        _view = store.LoadView();
+        foreach (var (value, label) in ConditionChoices) AddFilterBox(conditionFlow, label, value, _view.Conditions.Contains(value));
+        foreach (var (value, label) in TypeChoices) AddFilterBox(typeFlow, label, value, _view.Types.Contains(value));
         _newFont = new Font(resultsGrid.Font, FontStyle.Bold);
 
         countryBox.Text = config.Settings.DefaultCountry;
@@ -543,17 +550,18 @@ public partial class MainForm : Form
             return;
         }
 
-        // Not shown or counted: listings for stamps unticked in the Search column (they stay saved,
-        // and come back when the stamp is ticked again), and unwanted kinds (sheets, baseball cards...).
+        // Not shown or counted: listings for stamps unticked in the Search column, and unwanted
+        // kinds of item (baseball cards...).
         var ticked = _config.Wanted.Where(w => w.Include).Select(w => w.Key).ToHashSet();
-        var all = _results.Listings.Where(l => ticked.Contains(l.WantedKey) && !_groups.IsExcluded(l.Title)).ToList();
+        var all = _results.Listings.Where(l => ticked.Contains(l.WantedKey) && !_classifier.IsExcluded(l.Title)).ToList();
         var stamp = RefreshStampFilter();
         var numbers = _config.Wanted.GroupBy(w => w.Key).ToDictionary(g => g.Key, g => g.First().Number);
-        var kinds = all.ToDictionary(l => l, l => _groups.Classify(l.Title, WantedNumberOf(l, numbers)));
-        var kind = kindFilterBox.SelectedIndex;
-        var shown = all
+        var traits = all.ToDictionary(l => l, l => _classifier.Classify(l, WantedNumberOf(l, numbers)));
+        var matching = all
+            .Where(l => _view.Conditions.Contains(traits[l].Condition) && _view.Types.Contains(traits[l].Type))
+            .ToList();
+        var shown = matching
             .Where(l => stamp is null || l.WantedKey == stamp)
-            .Where(l => kind == KindAll || KindChoiceOf(kinds[l]) == kind)
             .Where(l => !newOnlyButton.Checked || l.IsNew)
             .OrderByDescending(l => l.IsNew)
             .ThenBy(l => l.WantedKey, new NaturalComparer())
@@ -566,13 +574,13 @@ public partial class MainForm : Form
         foreach (var listing in shown)
         {
             var index = resultsGrid.Rows.Add(
-                listing.IsNew ? NewMarker : "", listing.WantedKey, listing.Site, listing.Title, listing.Price,
+                listing.IsNew ? NewMarker : "", listing.WantedKey, listing.Site, listing.Seller,
+                LabelOf(ConditionChoices, traits[listing].Condition), LabelOf(TypeChoices, traits[listing].Type), listing.Title, listing.Price,
                 listing.FirstSeenUtc.ToLocalTime().ToString(TimeFormat), listing.Url);
             var row = resultsGrid.Rows[index];
             row.Tag = listing;
-            // A group of stamps (collection, lot of 20...) is red whether new or not; new stays bold.
-            // Only a mix of stamps is red; multiples of the one stamp and number ranges are not.
-            var group = kinds[listing] == ListingKind.Group;
+            // A collection or lot is red whether new or not (new stays bold); a number range is not.
+            var group = traits[listing].Type == ListingType.Collection && !traits[listing].IsRange;
             if (group) row.DefaultCellStyle.BackColor = _groupColor;
             if (!listing.IsNew) continue;
             if (!group) row.DefaultCellStyle.BackColor = _newColor;
@@ -581,8 +589,8 @@ public partial class MainForm : Form
         resultsGrid.ResumeLayout();
         resultsGrid.ClearSelection();
 
-        emptyLabel.Text = kind != KindAll && all.Count > 0 && !newOnlyButton.Checked
-            ? $"No listings match '{KindChoices[kind]}'.\nChoose '{KindChoices[KindAll]}' to see every listing."
+        emptyLabel.Text = all.Count > 0 && matching.Count == 0
+            ? $"None of the {all.Count} listing(s) match the Condition and Type boxes ticked above.\nTick more boxes to see them."
             : stamp is not null && all.Count > 0 && !newOnlyButton.Checked
             ? $"No listings for {stamp}.\nChoose '{AllStampsChoice}' to see every listing."
             : EmptyMessage(all.Count);
@@ -594,7 +602,9 @@ public partial class MainForm : Form
             var last = _results.LastSearchUtc is { } when
                 ? "Last search: " + when.ToLocalTime().ToString(TimeFormat)
                 : "No search has been run yet";
-            statusLabel.Text = $"{all.Count} listing(s), {all.Count(l => l.IsNew)} new.  {last}.";
+            var hidden = all.Count - matching.Count;
+            statusLabel.Text = $"{matching.Count} listing(s), {matching.Count(l => l.IsNew)} new"
+                + (hidden > 0 ? $" ({hidden} more hidden by the Condition/Type boxes)" : "") + $".  {last}.";
         }
     }
 
@@ -634,17 +644,35 @@ public partial class MainForm : Form
     private static string WantedNumberOf(Listing listing, IReadOnlyDictionary<string, string> numbers) =>
         numbers.TryGetValue(listing.WantedKey, out var number) ? number : listing.WantedKey[(listing.WantedKey.LastIndexOf(' ') + 1)..];
 
-    /// <summary>Which drop-down choice (index into KindChoices) shows a listing of this kind.</summary>
-    private static int KindChoiceOf(ListingKind kind) => kind switch
+    /// <summary>The choice's label as shown in the grid: without the explanation after " (" or " /".</summary>
+    private static string LabelOf<T>((T Value, string Label)[] choices, T value) where T : struct
     {
-        ListingKind.Single => 1,
-        ListingKind.Multiple => 2,
-        _ => 3,
-    };
+        var label = choices.First(c => EqualityComparer<T>.Default.Equals(c.Value, value)).Label;
+        var cut = label.IndexOfAny(new[] { '(', '/' });
+        return cut < 0 ? label : label[..cut].TrimEnd();
+    }
 
-    private void kindFilterBox_SelectedIndexChanged(object sender, EventArgs e)
+    private void AddFilterBox(FlowLayoutPanel flow, string label, object value, bool ticked)
     {
-        if (!_refreshingFilter) RefreshResults();
+        var box = new CheckBox { Text = label, Tag = value, Checked = ticked, AutoSize = true, Margin = new Padding(3, 3, 10, 1) };
+        box.CheckedChanged += filterBox_CheckedChanged;
+        flow.Controls.Add(box);
+    }
+
+    /// <summary>Applies the ticked condition/type boxes and remembers them for the next search and the next start.</summary>
+    private void filterBox_CheckedChanged(object? sender, EventArgs e)
+    {
+        _view.Conditions = conditionFlow.Controls.OfType<CheckBox>().Where(b => b.Checked).Select(b => (StampCondition)b.Tag).ToList();
+        _view.Types = typeFlow.Controls.OfType<CheckBox>().Where(b => b.Checked).Select(b => (ListingType)b.Tag).ToList();
+        try
+        {
+            _store.SaveView(_view);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Log("The ticked Condition/Type boxes could not be remembered: " + ex.Message);
+        }
+        RefreshResults();
     }
 
     private void stampFilterBox_SelectedIndexChanged(object sender, EventArgs e)

@@ -186,7 +186,16 @@ public sealed class EbayClient : IDisposable
         else if (summary.TryGetProperty("currentBidPrice", out var bid) && bid.ValueKind == JsonValueKind.Object)
             price = (Text(bid, "value") + " " + Text(bid, "currency") + " (bid)").Trim();
 
-        return new FoundItem("ebay/" + id, url, Text(summary, "title"), price);
+        var seller = summary.TryGetProperty("seller", out var who) && who.ValueKind == JsonValueKind.Object ? Text(who, "username") : "";
+
+        // eBay gives stamps no condition; the category the seller filed the item under says both
+        // condition and format ("1941-Now: Unused", "Plate Blocks/Multiples", "Covers > FDCs").
+        var category = "";
+        if (summary.TryGetProperty("categories", out var categories) && categories.ValueKind == JsonValueKind.Array)
+            category = string.Join(" > ", categories.EnumerateArray().Select(c => Text(c, "categoryName")).Where(n => n.Length > 0).Reverse());
+        var condition = string.Join(" | ", new[] { Text(summary, "condition"), category }.Where(s => s.Length > 0));
+
+        return new FoundItem("ebay/" + id, url, Text(summary, "title"), price, seller, condition, category);
     }
 
     private static string Text(JsonElement element, string name) =>

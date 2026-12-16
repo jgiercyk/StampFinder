@@ -27,21 +27,50 @@ public sealed class AppSettings
         "box", "binder", "glassine", "packet", "kiloware", "set",
     };
 
-    /// <summary>Title words (singular; plurals match too) that mean several copies of one stamp.</summary>
+    /// <summary>Title words for another multiple of the one stamp (shown as type "Other").</summary>
     public List<string> MultipleListingWords { get; set; } = new()
     {
         "pair", "block", "strip", "pane", "multiple", "booklet", "coil roll", "roll",
     };
 
-    /// <summary>Title words (singular; plurals match too) for listings that are not wanted and are never shown.</summary>
+    public List<string> PlateBlockWords { get; set; } = new() { "plate block", "plate blk", "plate number block", "pb", "pnb" };
+    public List<string> SheetWords { get; set; } = new() { "sheet", "sheetlet", "full pane" };
+    public List<string> FirstDayCoverWords { get; set; } = new() { "fdc", "first day cover", "first day", "fdi", "cachet", "cacheted" };
+
+    /// <summary>Words that say a listing is one stamp even when a group word is also present.</summary>
+    public List<string> SingleStampWords { get; set; } = new() { "single" };
+
+    /// <summary>Words that mean an unused stamp. "Unused" never counts as "used": words match whole.</summary>
+    public List<string> NewConditionWords { get; set; } = new()
+    {
+        "mint", "mnh", "nh", "never hinged", "unused", "new", "og", "mh", "mlh", "lh", "hinged", "mng", "no gum", "ngai",
+    };
+
+    public List<string> UsedConditionWords { get; set; } = new()
+    {
+        "used", "cancelled", "canceled", "cancel", "postmarked", "cto", "precancel", "precanceled", "postally used",
+    };
+
+    /// <summary>Title words for listings that are not wanted and are never shown.</summary>
     public List<string> ExcludedListingWords { get; set; } = new()
     {
-        "sheet", "sheetlet", "baseball", "topps", "bowman", "panini", "donruss", "fleer", "upper deck",
-        "trading card", "rookie",
+        "baseball", "topps", "bowman", "panini", "donruss", "fleer", "upper deck", "trading card", "rookie",
     };
+
+    /// <summary>
+    /// Field names looked for in the data a page carries about its listings (read by the built-in
+    /// browser), to find each listing's seller, condition and format. A name matches a field
+    /// called exactly that, or ending in "_" + that.
+    /// </summary>
+    public List<string> PageDataSellerKeys { get; set; } = new() { "username", "seller", "seller_name", "store_name", "storeName", "sellerName" };
+    public List<string> PageDataConditionKeys { get; set; } = new() { "condition" };
+    public List<string> PageDataFormatKeys { get; set; } = new() { "stamp_format", "format" };
 
     /// <summary>What joins the two numbers of a catalogue-number range in a title ("1230-1260", "1242/1260").</summary>
     public List<string> ScottRangeSeparators { get; set; } = new() { "-", "\u2013", "\u2014", "/", "to", "thru", "through" };
+
+    /// <summary>The widest run of catalogue numbers still taken as a range; wider is a number beside a year ("#1260 - 1964").</summary>
+    public int MaxScottRangeSpan { get; set; } = 200;
 
     /// <summary>Of those words, the ones that are only a label when a number follows ("Lot 126").</summary>
     public List<string> GroupNumberedLabelWords { get; set; } = new() { "lot" };
@@ -136,7 +165,7 @@ public sealed class SiteConfig
 
 public sealed class AppConfig
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public AppSettings Settings { get; set; } = new();
@@ -160,6 +189,13 @@ public sealed class Listing
 
     /// <summary>True when the listing first appeared in the most recent search.</summary>
     public bool IsNew { get; set; }
+
+    /// <summary>Who is selling it, when the website says.</summary>
+    public string Seller { get; set; } = "";
+
+    /// <summary>What the website itself says about condition and format (eBay category, HipStamp item details); may be empty.</summary>
+    public string SourceCondition { get; set; } = "";
+    public string SourceFormat { get; set; } = "";
 }
 
 public sealed class SiteStatus
@@ -177,4 +213,16 @@ public sealed class ResultsFile
     public DateTime? LastSearchUtc { get; set; }
     public List<Listing> Listings { get; set; } = new();
     public Dictionary<string, SiteStatus> SiteStatus { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
+/// <summary>Which condition and type boxes are ticked above the results; remembered between runs.</summary>
+public sealed class ViewState
+{
+    public List<StampCondition> Conditions { get; set; } = new() { StampCondition.New, StampCondition.Used, StampCondition.Unspecified };
+
+    /// <summary>Sheets start unticked: the owner does not collect them.</summary>
+    public List<ListingType> Types { get; set; } = new()
+    {
+        ListingType.Individual, ListingType.PlateBlock, ListingType.Collection, ListingType.FirstDayCover, ListingType.Other,
+    };
 }

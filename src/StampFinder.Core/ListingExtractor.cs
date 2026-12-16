@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
@@ -5,7 +6,9 @@ using AngleSharp.Html.Parser;
 
 namespace StampFinder.Core;
 
-public sealed record FoundItem(string ItemKey, string Url, string Title, string Price);
+/// <param name="Condition">What the website itself says about condition, if anything.</param>
+/// <param name="Format">What the website itself says about format (single, plate block...), if anything.</param>
+public sealed record FoundItem(string ItemKey, string Url, string Title, string Price, string Seller = "", string Condition = "", string Format = "");
 
 /// <summary>Pulls listings out of a search results page using a site's item link pattern.</summary>
 public static class ListingExtractor
@@ -15,6 +18,14 @@ public static class ListingExtractor
     private const int MinMarkedTitleLength = 3;
     private const string TitleClassHint = "title";
     private const string PriceClassHint = "price";
+    private const string SellerClassHint = "seller";
+    private const int MaxDetailLength = 120;
+
+    /// <summary>
+    /// Id of the block the built-in browser appends to a page: a JSON array of
+    /// {url, seller, condition, format} read from the data the page carries about its listings.
+    /// </summary>
+    public const string PageDataElementId = "stampfinder-page-data";
 
     private static readonly Regex Whitespace = new(@"\s+", RegexOptions.CultureInvariant);
     private static readonly Regex PricePattern = new(
@@ -128,6 +139,7 @@ public static class ListingExtractor
             }
         }
 
+        var details = PageData(document, pageUri, itemLinkPattern);
         var items = new List<FoundItem>(order.Count);
         foreach (var key in order)
         {
@@ -135,9 +147,46 @@ public static class ListingExtractor
             var container = ContainerOf(anchor, key, anchorKeys);
             if (title.Length == 0)
                 title = Clean(container.QuerySelector("h1,h2,h3,h4,h5,h6")?.TextContent ?? "");
-            items.Add(new FoundItem(key, url.AbsoluteUri, title, PriceIn(container, title)));
+            details.TryGetValue(key, out var detail);
+            var seller = detail.Seller is { Length: > 0 } named ? named : Detail(MarkedText(container, SellerClassHint));
+            items.Add(new FoundItem(key, url.AbsoluteUri, title, PriceIn(container, title), seller, detail.Condition ?? "", detail.Format ?? ""));
         }
         return items;
+    }
+
+    /// <summary>Seller, condition and format per listing from the page-data block, keyed like the listings; empty when there is none.</summary>
+    private static Dictionary<string, (string Seller, string Condition, string Format)> PageData(IHtmlDocument document, Uri pageUri, Regex itemLinkPattern)
+    {
+        var found = new Dictionary<string, (string, string, string)>();
+        var block = document.GetElementById(PageDataElementId)?.TextContent;
+        if (string.IsNullOrWhiteSpace(block)) return found;
+        try
+        {
+            using var json = JsonDocument.Parse(block);
+            if (json.RootElement.ValueKind != JsonValueKind.Array) return found;
+            foreach (var entry in json.RootElement.EnumerateArray())
+            {
+                if (entry.ValueKind != JsonValueKind.Object) continue;
+                if (!TryResolve(pageUri, Field(entry, "url"), out var uri)) continue;
+                var key = ItemKeyFor(uri, itemLinkPattern);
+                if (key is null || found.ContainsKey(key)) continue;
+                found[key] = (Detail(Field(entry, "seller")), Detail(Field(entry, "condition")), Detail(Field(entry, "format")));
+            }
+        }
+        catch (JsonException)
+        {
+            // The block is a convenience read from the page's own data; without it the title still classifies the listing.
+        }
+        return found;
+    }
+
+    private static string Field(JsonElement entry, string name) =>
+        entry.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+
+    private static string Detail(string text)
+    {
+        var clean = Whitespace.Replace(text, " ").Trim();
+        return clean.Length <= MaxDetailLength ? clean : clean[..MaxDetailLength];
     }
 
     /// <summary>The largest enclosing element that still belongs to this one listing.</summary>

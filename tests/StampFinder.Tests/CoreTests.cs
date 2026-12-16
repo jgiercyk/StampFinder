@@ -825,71 +825,191 @@ public class WantedIncludeTests
         Assert.Contains(ConfigValidator.ValidateSettings(settings), e => e.Contains("CatalogPictureSearchUrlTemplate"));
     }
 
-    [Theory]
-    [InlineData("US Scott 65 collection of 40 used", true)]
-    [InlineData("Accumulation US 1861 issues incl. #65", true)]
-    [InlineData("BATCH of 3c rose Washington Scott 65", true)]
-    [InlineData("US #65 Lot of 12 used fancy cancels", true)]
-    [InlineData("US stamps lots #65 #68 #73", true)]
-    [InlineData("Scott 65 used, from an old Stock Book", true)]
-    [InlineData("Mixed group 65, 68, 73", true)]
-    [InlineData("US Scott #1230-1260 Complete Set of 35, MNH", true)]
-    [InlineData("1260 Amateur Radio, F/VF NH, STOCK PHOTO", false)]
-    [InlineData("Lot 126 United States SC#65 3c Rose single", false)]
-    [InlineData("LOT #36 US Scott 65 used", false)]
-    [InlineData("US Scott 65 3c rose Washington used F-VF", false)]
-    [InlineData("US 65 used, Lothrop Mass. cancel, collectible", false)]
-    [InlineData("", false)]
-    public void Group_listings_are_recognised_by_whole_words(string title, bool expected)
-    {
-        Assert.Equal(expected, new GroupListingDetector(new AppSettings()).Classify(title, "65") == ListingKind.Group);
-    }
-
-    [Fact]
-    public void Group_words_come_from_the_settings()
-    {
-        var settings = new AppSettings { GroupListingWords = new() { "plate block" }, MultipleListingWords = new(), GroupNumberedLabelWords = new() };
-        var detector = new GroupListingDetector(settings);
-        Assert.True(Kind(detector, "US 65 Plate  Blocks of 4"));
-        Assert.False(Kind(detector, "US 65 collection"));
-        Assert.False(Kind(new GroupListingDetector(new AppSettings { GroupListingWords = new() }), "US 65 collection"));
-        Assert.Empty(ConfigValidator.ValidateSettings(settings));
-    }
-
-    private static bool Kind(GroupListingDetector detector, string title) => detector.Classify(title, "65") == ListingKind.Group;
+    private static readonly ListingClassifier Classifier = new(new AppSettings());
 
     [Theory]
-    [InlineData("US Scott 1260 pair MNH", "1260", ListingKind.Multiple)]
-    [InlineData("#1260 5c Amateur Radio Plate Block of 4", "1260", ListingKind.Multiple)]
-    [InlineData("Album Treasures U S Scott # 1260 5c Amateur Radio Plate Block Mint NH", "1260", ListingKind.Multiple)]
-    [InlineData("US Scott 1260 collection of 40 used", "1260", ListingKind.Group)]
-    [InlineData("US 1260 strip of 3 used", "1260", ListingKind.Multiple)]
-    [InlineData("US Stamp Scott #1230-1260, Commemoratives 1963-1964, Complete Set of 35", "1260", ListingKind.Range)]
-    [InlineData("U.S. PLATE BLOCKS - 1964 - SCOTT #1242/1260 - LOT OF 16 MNH", "1260", ListingKind.Range)]
-    [InlineData("US Scott 1242 - 1265 year set", "1260", ListingKind.Range)]
-    [InlineData("US Scott 1254 thru 1260 mint", "1260", ListingKind.Range)]
-    [InlineData("US Telegraph #16T99-16T103 complete", "16T101", ListingKind.Range)]
-    [InlineData("US airmail C1-6 used", "C3", ListingKind.Range)]
-    [InlineData("US Scott 1260 Amateur Radio 1963-1964 issue MNH single", "1260", ListingKind.Single)]
-    [InlineData("US Scott 65 3c rose 1861-66 used", "65", ListingKind.Single)]
-    [InlineData("US Scott 1260 F/VF $1.50-2.00 value", "1260", ListingKind.Single)]
-    [InlineData("US Scott 1242-1250 mint", "1260", ListingKind.Single)]
-    [InlineData("US C1-C6 airmail", "3", ListingKind.Single)]
-    public void Listings_are_classified_as_single_range_or_group(string title, string wanted, ListingKind expected)
+    [InlineData("US Scott 65 collection of 40 used", ListingType.Collection)]
+    [InlineData("Accumulation US 1861 issues incl. #65", ListingType.Collection)]
+    [InlineData("BATCH of 3c rose Washington Scott 65", ListingType.Collection)]
+    [InlineData("US #65 Lot of 12 used fancy cancels", ListingType.Collection)]
+    [InlineData("US stamps lots #65 #68 #73", ListingType.Collection)]
+    [InlineData("Scott 65 used, from an old Stock Book", ListingType.Collection)]
+    [InlineData("US Scott #1230-1260 Complete Set of 35, MNH", ListingType.Collection)]
+    [InlineData("Lot 126 United States SC#65 3c Rose", ListingType.Individual)]
+    [InlineData("LOT #36 US Scott 65 used", ListingType.Individual)]
+    [InlineData("US Scott 65 3c rose Washington used F-VF", ListingType.Individual)]
+    [InlineData("US 65 used, Lothrop Mass. cancel, collectible", ListingType.Individual)]
+    [InlineData("1260 Amateur Radio, F/VF NH, STOCK PHOTO", ListingType.Individual)]
+    [InlineData("1964 5c Amateur Radio - MNH Single Stamp from collection - Scott #1260", ListingType.Individual)]
+    [InlineData("#1260 5c Amateur Radio Plate Block of 4", ListingType.PlateBlock)]
+    [InlineData("Album Treasures U S Scott # 1260 5c Amateur Radio Plate Block Mint NH", ListingType.PlateBlock)]
+    [InlineData("US 1260 PB MNH matched set", ListingType.PlateBlock)]
+    [InlineData("United States Scott #1260 5c Amateur Radio Sheet Mint NH", ListingType.Sheet)]
+    [InlineData("5 SHEETS US MINT SHEET SCOTT#1260 SHEET OF 50", ListingType.Sheet)]
+    [InlineData("US Scott 1260 pair MNH", ListingType.Other)]
+    [InlineData("US 1260 strip of 3 used", ListingType.Other)]
+    [InlineData("US Scott 1260 MNH OG Block of Four", ListingType.Other)]
+    [InlineData("1260 Amateur Radio, FDC Art Craft cachet", ListingType.FirstDayCover)]
+    [InlineData("US 1260 First Day Cover plate block of 4", ListingType.FirstDayCover)]
+    [InlineData("", ListingType.Individual)]
+    public void Listing_type_comes_from_the_title(string title, ListingType expected)
     {
-        Assert.Equal(expected, new GroupListingDetector(new AppSettings()).Classify(title, wanted));
+        Assert.Equal(expected, Classifier.Classify(title, "65").Type);
     }
 
     [Theory]
-    [InlineData("United States Scott #1260 5c Amateur Radio Sheet Mint NH", true)]
-    [InlineData("5 SHEETS US MINT SHEET SCOTT#1260 SHEET OF 50", true)]
+    [InlineData("US Stamp Scott #1230-1260, Commemoratives 1963-1964, Complete Set of 35", "1260", true)]
+    [InlineData("U.S. PLATE BLOCKS - 1964 - SCOTT #1242/1260 - LOT OF 16 MNH", "1260", true)]
+    [InlineData("US Scott 1242 - 1265 year set", "1260", true)]
+    [InlineData("US Scott 1254 thru 1260 mint", "1260", true)]
+    [InlineData("US Telegraph #16T99-16T103 complete", "16T101", true)]
+    [InlineData("US airmail C1-6 used", "C3", true)]
+    [InlineData("1964 Plate Block Set Complete #1242-60 16 Plate Blocks MNH", "1260", true)]
+    [InlineData("PCBstamps US 1964 Commemoratives Year Set (1242-60) (19) MNH", "1260", true)]
+    [InlineData("#1260 - 1964 5c Amateur Radio - MNH", "1260", false)]
+    [InlineData("Scott 1260 - 5 cent - Amateur Radio - 1964 - MNH", "1260", false)]
+    [InlineData("US Scott 65 - 1861 3c rose used", "65", false)]
+    [InlineData("US Scott 1260 Amateur Radio 1963-1964 issue MNH", "1260", false)]
+    [InlineData("US Scott 65 3c rose 1861-66 used", "65", false)]
+    [InlineData("US Scott 1260 F/VF $1.50-2.00 value", "1260", false)]
+    [InlineData("US Scott 1242-1250 mint", "1260", false)]
+    [InlineData("US C1-C6 airmail", "3", false)]
+    public void A_number_range_covering_the_wanted_stamp_is_a_collection_marked_as_a_range(string title, string wanted, bool range)
+    {
+        var traits = Classifier.Classify(title, wanted);
+        Assert.Equal(range, traits.IsRange);
+        Assert.Equal(range ? ListingType.Collection : ListingType.Individual, traits.Type);
+    }
+
+    [Theory]
+    [InlineData("US Scott 1260 MNH OG", "", StampCondition.New)]
+    [InlineData("US Scott 1260 Mint never hinged", "", StampCondition.New)]
+    [InlineData("US Scott 1260 unused no gum", "", StampCondition.New)]
+    [InlineData("US Scott 65 used fancy cancel", "", StampCondition.Used)]
+    [InlineData("(5) STAMPS - US SCOTT 1260 5 CENT 1964 USED", "", StampCondition.Used)]
+    [InlineData("US Scott 1260 Amateur Radio 5c", "", StampCondition.Unspecified)]
+    [InlineData("US 1260 mint and used pair", "", StampCondition.Unspecified)]
+    [InlineData("US Scott 1260 Amateur Radio 5c", "1941-Now: Unused > Stamps > United States", StampCondition.New)]
+    [InlineData("US Scott 1260 Amateur Radio 5c", "Used", StampCondition.Used)]
+    [InlineData("US Scott 1260 Amateur Radio 5c", "Not Specified", StampCondition.Unspecified)]
+    [InlineData("US Scott 1260 USED", "1941-Now: Unused > Stamps > United States", StampCondition.Used)]
+    public void Condition_comes_from_the_title_then_from_the_website(string title, string source, StampCondition expected)
+    {
+        Assert.Equal(expected, Classifier.Classify(title, "1260", source, "").Condition);
+    }
+
+    [Theory]
+    [InlineData("STAMP US SCOTT 1260 Amateur Radio 5 CENT 1964", "", "Collections, Lots > Stamps > United States", ListingType.Collection)]
+    [InlineData("US Scott 1260 Amateur Radio", "", "Plate Blocks/Multiples > Stamps > United States", ListingType.PlateBlock)]
+    [InlineData("US Scott 1260 Amateur Radio", "", "1981-90 > Stamps > United States > Covers > FDCs (1951-Now)", ListingType.FirstDayCover)]
+    [InlineData("US Scott 1260 Amateur Radio", "First Day Cover", "", ListingType.FirstDayCover)]
+    [InlineData("US Scott 1260 Amateur Radio", "Used", "Single", ListingType.Individual)]
+    [InlineData("US Scott 1260 Block of Four", "", "Plate Blocks/Multiples > Stamps > United States", ListingType.Other)]
+    public void Type_falls_back_to_what_the_website_says(string title, string sourceCondition, string sourceFormat, ListingType expected)
+    {
+        Assert.Equal(expected, Classifier.Classify(title, "1260", sourceCondition, sourceFormat).Type);
+    }
+
+    [Theory]
     [InlineData("2015 Topps Update Gold 1260/2015 Scott Van Slyke #US182", true)]
     [InlineData("1964 Baseball rookie card #1260", true)]
-    [InlineData("US Scott 1260 Amateur Radio plate block MNH", false)]
+    [InlineData("United States Scott #1260 5c Amateur Radio Sheet Mint NH", false)]
     [InlineData("US Scott 1260 on postal card, first day", false)]
     public void Unwanted_listings_are_recognised(string title, bool expected)
     {
-        Assert.Equal(expected, new GroupListingDetector(new AppSettings()).IsExcluded(title));
-        Assert.False(new GroupListingDetector(new AppSettings { ExcludedListingWords = new() }).IsExcluded(title));
+        Assert.Equal(expected, Classifier.IsExcluded(title));
+        Assert.False(new ListingClassifier(new AppSettings { ExcludedListingWords = new() }).IsExcluded(title));
+    }
+
+    [Fact]
+    public void Classifier_words_come_from_the_settings()
+    {
+        var settings = new AppSettings { GroupListingWords = new() { "hoard" }, PlateBlockWords = new(), MultipleListingWords = new() };
+        var classifier = new ListingClassifier(settings);
+        Assert.Equal(ListingType.Collection, classifier.Classify("US 65 hoard", "65").Type);
+        Assert.Equal(ListingType.Individual, classifier.Classify("US 65 collection", "65").Type);
+        Assert.Equal(ListingType.Individual, classifier.Classify("US 65 plate block", "65").Type);
+        Assert.Empty(ConfigValidator.ValidateSettings(settings));
+    }
+
+    [Fact]
+    public void Seller_condition_and_format_are_read_from_the_page_data_block()
+    {
+        var html = Make.ResultsPage((1, "US Scott 65 used"), (2, "US Scott 65 mint"))
+            + "<script type=\"application/json\" id=\"" + ListingExtractor.PageDataElementId + "\">"
+            + "[{\"url\":\"https://shop.test/item/1?sponsored=1\",\"seller\":\"momen\",\"condition\":\"Used\",\"format\":\"Single\"},"
+            + "{\"url\":\"/somewhere/else\",\"seller\":\"nobody\"}]</script>";
+        var items = ListingExtractor.Extract(html, new Uri("https://shop.test/search?q=x"), new System.Text.RegularExpressions.Regex(Make.Site().ItemLinkPattern));
+
+        var first = items.Single(i => i.Url.Contains("/item/1?"));
+        Assert.Equal(("momen", "Used", "Single"), (first.Seller, first.Condition, first.Format));
+        var second = items.Single(i => i.Url.Contains("/item/2?"));
+        Assert.Equal(("", "", ""), (second.Seller, second.Condition, second.Format));
+
+        var broken = Make.ResultsPage((1, "US Scott 65 used")) + "<script type=\"application/json\" id=\"" + ListingExtractor.PageDataElementId + "\">{not json</script>";
+        Assert.Single(ListingExtractor.Extract(broken, new Uri("https://shop.test/search?q=x"), new System.Text.RegularExpressions.Regex(Make.Site().ItemLinkPattern)));
+    }
+
+    [Fact]
+    public void Seller_and_source_details_are_kept_on_the_stored_listing()
+    {
+        var outcome = new PairOutcome
+        {
+            Site = "shop.test", WantedKey = "US 65", Success = true,
+            Items = new[] { new FoundItem("k1", "https://shop.test/item/1", "US 65", "$1", "momen", "Used", "Single") },
+        };
+        var listing = Assert.Single(ResultMerger.Merge(new ResultsFile(), new[] { outcome }, Make.Config("65"), Make.T1).Results.Listings);
+        Assert.Equal(("momen", "Used", "Single"), (listing.Seller, listing.SourceCondition, listing.SourceFormat));
+    }
+
+    [Fact]
+    public void Sheet_words_leave_the_unwanted_list_once_and_the_ticked_boxes_are_remembered()
+    {
+        var home = Path.Combine(Path.GetTempPath(), "StampFinderTests_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new DataStore(home);
+            File.WriteAllText(store.ConfigPath,
+                "{\"SchemaVersion\":1,\"Settings\":{\"ExcludedListingWords\":[\"sheet\",\"Sheetlet\",\"baseball\"],\"MultipleListingWords\":[\"pair\",\"sheet\"]}}");
+            var config = store.LoadConfig();
+            Assert.Equal(new[] { "baseball" }, config.Settings.ExcludedListingWords);
+            Assert.Equal(new[] { "pair" }, config.Settings.MultipleListingWords);
+
+            // Once upgraded, a sheet word the owner adds back is left alone.
+            config.Settings.ExcludedListingWords.Add("sheet");
+            store.SaveConfig(config);
+            Assert.Contains("sheet", store.LoadConfig().Settings.ExcludedListingWords);
+
+            Assert.DoesNotContain(ListingType.Sheet, store.LoadView().Types);
+            store.SaveView(new ViewState { Conditions = new() { StampCondition.Used }, Types = new() { ListingType.Sheet } });
+            var view = store.LoadView();
+            Assert.Equal(new[] { StampCondition.Used }, view.Conditions);
+            Assert.Equal(new[] { ListingType.Sheet }, view.Types);
+
+            File.WriteAllText(store.ViewPath, "{broken");
+            Assert.Equal(3, store.LoadView().Conditions.Count);
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Ebay_listings_carry_the_seller_and_the_category_as_condition_and_format()
+    {
+        var fake = new FakeEbay();
+        fake.SearchAnswers.Enqueue((System.Net.HttpStatusCode.OK,
+            "{\"itemSummaries\":[{\"legacyItemId\":\"9\",\"title\":\"US Scott 1260 Amateur Radio\",\"itemWebUrl\":\"https://www.ebay.com/itm/9\"," +
+            "\"seller\":{\"username\":\"johnqq\",\"feedbackScore\":10}," +
+            "\"categories\":[{\"categoryId\":\"1\",\"categoryName\":\"1941-Now: Unused\"},{\"categoryId\":\"260\",\"categoryName\":\"Stamps\"}]}," +
+            "{\"legacyItemId\":\"10\",\"title\":\"Bare\",\"itemWebUrl\":\"https://www.ebay.com/itm/10\"}]}"));
+        using var client = new EbayClient(new AppSettings(), fake, fake);
+        var items = (await client.SearchAsync("US Scott 1260", "EBAY_US", "", 1, default)).Items;
+
+        Assert.Equal(2, items.Count);
+        Assert.Equal(("johnqq", "Stamps > 1941-Now: Unused", "Stamps > 1941-Now: Unused"), (items[0].Seller, items[0].Condition, items[0].Format));
+        Assert.Equal(StampCondition.New, new ListingClassifier(new AppSettings()).Classify(items[0].Title, "1260", items[0].Condition, items[0].Format).Condition);
+        Assert.Equal(("", "", ""), (items[1].Seller, items[1].Condition, items[1].Format));
     }
 }

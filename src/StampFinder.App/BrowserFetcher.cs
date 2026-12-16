@@ -15,6 +15,42 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
     private const string ReadPageScript = "document.documentElement.outerHTML";
     private const int ChallengePollMs = 1000;
 
+    // Sites built on Nuxt or Next keep the data behind their result cards in the page. This walks it
+    // for objects that have a "url" and returns [{url, seller, condition, format}] for the fields
+    // whose names match the hints (exactly, or ending in "_" + hint), also looking in "details".
+    private const string PageDataScript = @"(function (hints) {
+  try {
+    var out = [], seen = new Set(), budget = 300000;
+    function pick(o, keys) {
+      for (var k in o) {
+        var v = o[k];
+        if (typeof v !== 'string' || !v) continue;
+        var name = k.toLowerCase();
+        for (var i = 0; i < keys.length; i++) {
+          var hint = keys[i].toLowerCase();
+          if (name === hint || name.endsWith('_' + hint)) return v;
+        }
+      }
+      return '';
+    }
+    function field(o, keys) {
+      return pick(o, keys) || (o.details && typeof o.details === 'object' ? pick(o.details, keys) : '');
+    }
+    function walk(n, depth) {
+      if (!n || typeof n !== 'object' || depth > 14 || seen.has(n) || budget-- <= 0) return;
+      seen.add(n);
+      if (Array.isArray(n)) { for (var i = 0; i < n.length; i++) walk(n[i], depth + 1); return; }
+      if (typeof n.url === 'string' && n.url && out.length < 1000) {
+        var s = field(n, hints.seller), c = field(n, hints.condition), f = field(n, hints.format);
+        if (s || c || f) out.push({ url: n.url, seller: s, condition: c, format: f });
+      }
+      for (var k in n) { try { walk(n[k], depth + 1); } catch (e) { } }
+    }
+    [window.__NUXT__, window.__NEXT_DATA__].forEach(function (root) { walk(root, 0); });
+    return out;
+  } catch (e) { return []; }
+})";
+
     private readonly SynchronizationContext _ui;
     private readonly AppSettings _settings;
     private readonly string _userDataFolder;
@@ -155,7 +191,7 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
                 FinalUri = Uri.TryCreate(core.Source, UriKind.Absolute, out var final) ? final : uri,
                 // The status belongs to the first response; once a check has cleared, the page now shown is the real one.
                 Status = cleared || result.HttpStatusCode == 0 ? 200 : result.HttpStatusCode,
-                Html = html,
+                Html = html + await ReadPageDataAsync(),
             };
         }
         finally
@@ -168,6 +204,23 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
     {
         var json = await _form.WebView.ExecuteScriptAsync(ReadPageScript);
         return JsonSerializer.Deserialize<string>(json) ?? "";
+    }
+
+    /// <summary>
+    /// The page's own listing data as a block the extractor understands, or "" when the page has none.
+    /// "&lt;" is written as an escape so nothing in the data can close the block early.
+    /// </summary>
+    private async Task<string> ReadPageDataAsync()
+    {
+        var hints = JsonSerializer.Serialize(new
+        {
+            seller = _settings.PageDataSellerKeys ?? new List<string>(),
+            condition = _settings.PageDataConditionKeys ?? new List<string>(),
+            format = _settings.PageDataFormatKeys ?? new List<string>(),
+        });
+        var json = await _form.WebView.ExecuteScriptAsync(PageDataScript + "(" + hints + ")");
+        if (string.IsNullOrWhiteSpace(json) || !json.TrimStart().StartsWith('[') || json.Trim() == "[]") return "";
+        return $"<script type=\"application/json\" id=\"{ListingExtractor.PageDataElementId}\">{json.Replace("<", "\\u003c")}</script>";
     }
 
     public void Dispose()

@@ -42,7 +42,7 @@ Core files, each the single owner of its concern:
 | `ResultMerger.cs` | Previous results + outcomes -> new results (removed / new / carried over). |
 | `SiteResearcher.cs` | "Research" for a website name: eBay -> API instructions; otherwise plain pass, then browser pass if refused/empty; robots.txt, search address discovery, listing link pattern, instructions. |
 | `LinkShape.cs`, `RobotsRules.cs` | Helpers for research. |
-| `GroupListingDetector.cs` | Classifies a listing title as Single, Range (catalogue-number run covering the wanted number), Multiple (`MultipleListingWords`) or Group (`GroupListingWords`; "Lot 126" is a label, not a group). Decided at display time from the title, never stored. |
+| `ListingClassifier.cs` | Condition and type of a listing from its title and the website's own details; number ranges; unwanted-word check. All words from settings. |
 | `CatalogPictureFinder.cs` | Stamp picture from a dealer catalogue's search page (Mystic): the image whose caption starts with exactly "`<number> - `". Mystic's results are script-rendered, so the page must be read through the built-in browser. |
 
 App files beyond the forms:
@@ -72,6 +72,7 @@ use that for any manual testing so real data is untouched):
 - `config.json` - settings, wanted stamps, websites. Settings have no UI; edit the file.
 - `results.json` - current listings and each website's last search status.
 - `stampfinder.log` - activity log, one rotated backup.
+- `view.json` - ticked Condition/Type boxes.
 - `credentials.json` - eBay keys (secret encrypted). `browser/` - WebView2 profile.
 
 ## Behaviour that must not regress
@@ -87,13 +88,21 @@ use that for any manual testing so real data is untouched):
   A finished search removes them from `results.json` (results are only ever for the ticked stamps).
   The app never ticks or unticks a stamp itself; that is the user's choice alone.
   Stamps saved before `Include` existed load as included.
-- Listings whose title matches `ExcludedListingWords` (sheets, baseball cards) are hidden and not
-  counted, at display time; they stay in `results.json` so removing a word brings them back.
-- Listings are classified at display time as Single, Range, Multiple or Group
-  (`GroupListingDetector.Classify`), in that order of precedence after Single: a catalogue-number
-  run covering the wanted number is a Range; else a pair/block/strip word makes it a Multiple (a
-  plate block is not a collection); else a collection/lot/set word makes it a Group. Only Group is
-  red (`GroupResultColor`), whether new or not; new ones keep the bold font.
+- Listings whose title matches `ExcludedListingWords` (baseball cards) are hidden and not counted,
+  at display time; they stay in `results.json` so removing a word brings them back.
+- Condition (New / Used / Unspecified) and type (Individual, PlateBlock, Sheet, Collection,
+  FirstDayCover, Other) are worked out at display time by `ListingClassifier`, never stored: from
+  the title first, then from what the website said (`Listing.SourceCondition` / `SourceFormat`).
+  Nothing said = Individual, Unspecified. A plate block is never a Collection. Type order: first day
+  cover, number range covering the wanted stamp (Collection), plate block, sheet, other multiple,
+  "single", group word (Collection).
+- Only a Collection that is not a number range is red (`GroupResultColor`); new rows keep the bold font.
+- The Condition and Type tick boxes filter the results, are multi-select, and are saved to
+  `view.json` on every change so they survive searches and restarts. Sheet starts unticked.
+- Seller, source condition and source format come from the eBay API (seller.username, category
+  names) or, for browser-read sites, from the page's own data (`window.__NUXT__` /
+  `__NEXT_DATA__`) which `BrowserFetcher` appends to the HTML as a JSON block
+  (`ListingExtractor.PageDataElementId`). Sites without such data still get condition/type from titles.
 - The "Show stamp" drop-down lists only wanted stamps ticked for searching (`Include` true).
 - Research never enables a website; the user ticks Enabled after reading the instructions.
 - Research does not fetch a search address that the site's robots.txt disallows.

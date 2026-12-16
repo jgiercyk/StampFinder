@@ -43,16 +43,21 @@ dotnet test
 
    - **Show stamp** drop-down: show only the listings for one Scott number, or "All stamps".
      It lists only the stamps ticked in the Search column.
-   - **Red rows** are listings whose title says they are a mix of stamps: a collection,
-     accumulation, batch, lot, set and similar words (`GroupListingWords` in the settings). New ones
-     are still bold.
-   - **Multiples of the one stamp** (pair, block, plate block, strip) and **number ranges** such as
-     "Scott #1242-1260" that cover your stamp are listed in the normal colour, never red.
-   - **Never shown**: listings whose title has an unwanted word - sheets and baseball cards by
-     default (`ExcludedListingWords` in the settings). For eBay, also put `260` (Stamps) in the
-     website's **eBay category** box so non-stamp items are not returned in the first place.
-   - **All listings / Single stamps / Multiples / Collections, lots, ranges** drop-down: show one
-     kind of listing.
+   - **Seller, Condition and Type columns**: who is selling it, whether it is new (mint/unused),
+     used or unspecified, and what it is - individual stamp, plate block, sheet, collection, first
+     day cover or other (pairs, strips, plain blocks, booklets). StampFinder reads these from the
+     listing's title first, then from what the website says: eBay's category, or the item details
+     HipStamp carries in its page. A listing that says nothing is an individual stamp of
+     unspecified condition.
+   - **Condition and Type tick boxes** above the results: tick the kinds you want to see. Several
+     can be ticked at once. They are remembered between searches and when StampFinder is restarted.
+     Sheet starts unticked. The status bar says how many listings the boxes are hiding.
+   - **Red rows** are collections: a title with collection, accumulation, batch, lot, set or a
+     similar word (`GroupListingWords` in the settings). New ones are still bold. A run of catalogue
+     numbers such as "Scott #1242-1260" that covers your stamp is also a collection, but not red.
+   - **Never shown**: listings whose title has an unwanted word - baseball cards by default
+     (`ExcludedListingWords` in the settings). For eBay, also put `260` (Stamps) in the website's
+     **eBay category** box so non-stamp items are not returned in the first place.
    - **Show new only**: show only listings that first appeared in the last search.
    - **Clear Results**: removes every saved listing and empties the log (it asks first). The next
      search then shows everything it finds as NEW.
@@ -116,6 +121,7 @@ Everything is stored as JSON in `%APPDATA%\StampFinder` (**File > Open Data Fold
 
 - `config.json` - settings, wanted stamps, websites
 - `results.json` - current listings and each website's last search status
+- `view.json` - which Condition and Type boxes are ticked
 - `stampfinder.log` - activity log
 - `credentials.json` - eBay keys (secret encrypted for your Windows account)
 - `browser/` - the built-in browser's profile (cookies, sign-ins)
@@ -138,12 +144,16 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `MaxLogLines` | `500` | Lines kept in the on-screen log |
 | `MaxLogFileBytes` | `1000000` | Log file size before it is rotated |
 | `NewResultColor` | `#FFF2A8` | Highlight colour for new listings |
-| `GroupResultColor` | `#FF9E9E` | Highlight colour for listings that are a group of stamps (collection, lot, set...) |
-| `GroupListingWords` | `collection`, `accumulation`, `batch`, `lot`, `group`, `set`, ... | Title words that mark a listing as a group of stamps. Whole words only; plurals match too. Add or remove words to taste |
-| `ExcludedListingWords` | `sheet`, `sheetlet`, `baseball`, `topps`, `trading card`, ... | Title words for listings you do not want; they are never shown or counted |
-| `MultipleListingWords` | `pair`, `block`, `strip`, `pane`, ... | Title words that mark a listing as several copies of the one stamp (not red; they win over the group words) |
-| `ScottRangeSeparators` | `-`, `/`, `to`, `thru`, ... | What joins the two numbers of a catalogue-number range in a title |
-| `GroupNumberedLabelWords` | `lot` | Words that are just a label when a number follows, so "Lot 126" is not treated as a group but "Lot of 12" is |
+| `GroupResultColor` | `#FF9E9E` | Highlight colour for collections |
+| `GroupListingWords` | `collection`, `accumulation`, `batch`, `lot`, `group`, `set`, ... | Words that make a listing a Collection. Whole words only; plurals match too |
+| `GroupNumberedLabelWords` | `lot` | Words that are just a label when a number follows, so "Lot 126" is not a collection but "Lot of 12" is |
+| `PlateBlockWords`, `SheetWords`, `FirstDayCoverWords` | `plate block`, `pb` / `sheet`, `full pane` / `fdc`, `first day`, `cachet`, ... | Words for those types |
+| `MultipleListingWords` | `pair`, `block`, `strip`, `pane`, `booklet`, ... | Words for the "Other" type (another multiple of the one stamp) |
+| `SingleStampWords` | `single` | Words that make a listing an individual stamp even if a collection word is also there |
+| `NewConditionWords`, `UsedConditionWords` | `mint`, `mnh`, `unused`, `og`, ... / `used`, `cancelled`, `cto`, ... | Words for condition. A listing with both, or neither, is Unspecified |
+| `ExcludedListingWords` | `baseball`, `topps`, `trading card`, ... | Words for listings you never want shown |
+| `ScottRangeSeparators`, `MaxScottRangeSpan` | `-`, `/`, `to`, `thru` / `200` | How a run of catalogue numbers is recognised; a wider "run" is taken as a number beside a year |
+| `PageDataSellerKeys`, `PageDataConditionKeys`, `PageDataFormatKeys` | `username`, `seller` / `condition` / `stamp_format`, `format` | Field names looked for in a page's own listing data (built-in browser only) |
 | `BrowserSettleMs` | `2500` | How long the built-in browser lets a page's scripts run before reading it |
 | `BrowserChallengeWaitSeconds` | `15` | How long it waits for a bot-check page to clear by itself |
 | `EbayTokenUrl`, `EbaySearchUrl`, `EbayScope` | eBay production values | eBay API addresses |

@@ -12,6 +12,9 @@ public sealed class DataStore
     private const string LogFileName = "stampfinder.log";
     private const string CredentialsFileName = "credentials.json";
     private const string BrowserFolderName = "browser";
+    private const string ViewFileName = "view.json";
+    private const int SchemaWithSheetsAsAType = 2;
+    private static readonly string[] SheetWordsOnceUnwanted = { "sheet", "sheetlet" };
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -34,6 +37,7 @@ public sealed class DataStore
     public string LogPath => Path.Combine(Home, LogFileName);
     public string CredentialsPath => Path.Combine(Home, CredentialsFileName);
     public string BrowserDataPath => Path.Combine(Home, BrowserFolderName);
+    public string ViewPath => Path.Combine(Home, ViewFileName);
 
     /// <summary>Returns defaults when the file does not exist; throws when it exists but is unusable.</summary>
     public AppConfig LoadConfig()
@@ -42,11 +46,40 @@ public sealed class DataStore
         if (config.SchemaVersion > AppConfig.CurrentSchemaVersion)
             throw new InvalidDataException(
                 $"{ConfigPath} was written by a newer StampFinder (schema {config.SchemaVersion}).");
+        Upgrade(config);
         var errors = ConfigValidator.Validate(config);
         if (errors.Count > 0)
             throw new InvalidDataException($"{ConfigPath} is not valid:\n- " + string.Join("\n- ", errors));
         return config;
     }
+
+    /// <summary>
+    /// Sheets used to be hidden through the unwanted-word list (and, before that, counted as a
+    /// multiple). They are now a type with its own tick box, so the words leave those lists once.
+    /// </summary>
+    private static void Upgrade(AppConfig config)
+    {
+        if (config.SchemaVersion >= SchemaWithSheetsAsAType) return;
+        bool IsSheetWord(string word) => SheetWordsOnceUnwanted.Contains((word ?? "").Trim(), StringComparer.OrdinalIgnoreCase);
+        config.Settings.ExcludedListingWords?.RemoveAll(IsSheetWord);
+        config.Settings.MultipleListingWords?.RemoveAll(IsSheetWord);
+        config.SchemaVersion = SchemaWithSheetsAsAType;
+    }
+
+    /// <summary>The ticked condition/type boxes; defaults when never saved or unreadable (it is only a view preference).</summary>
+    public ViewState LoadView()
+    {
+        try
+        {
+            return Load<ViewState>(ViewPath) ?? new ViewState();
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return new ViewState();
+        }
+    }
+
+    public void SaveView(ViewState view) => Save(ViewPath, view);
 
     public void SaveConfig(AppConfig config)
     {
