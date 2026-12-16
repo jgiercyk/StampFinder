@@ -156,7 +156,7 @@ public partial class MainForm : Form
         {
             _store.SaveConfig(_config);
             Log($"{stamp.Key} {(include ? "included in" : "excluded from")} searches.");
-            RefreshResults();   // the "Show stamp" list offers only the ticked stamps
+            RefreshResults();   // only ticked stamps are listed and offered in "Show stamp"
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -543,8 +543,10 @@ public partial class MainForm : Form
             return;
         }
 
-        // Unwanted kinds of listing (sheets, baseball cards...) are never shown or counted.
-        var all = _results.Listings.Where(l => !_groups.IsExcluded(l.Title)).ToList();
+        // Not shown or counted: listings for stamps unticked in the Search column (they stay saved,
+        // and come back when the stamp is ticked again), and unwanted kinds (sheets, baseball cards...).
+        var ticked = _config.Wanted.Where(w => w.Include).Select(w => w.Key).ToHashSet();
+        var all = _results.Listings.Where(l => ticked.Contains(l.WantedKey) && !_groups.IsExcluded(l.Title)).ToList();
         var stamp = RefreshStampFilter();
         var numbers = _config.Wanted.GroupBy(w => w.Key).ToDictionary(g => g.Key, g => g.First().Number);
         var kinds = all.ToDictionary(l => l, l => _groups.Classify(l.Title, WantedNumberOf(l, numbers)));

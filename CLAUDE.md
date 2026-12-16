@@ -83,7 +83,8 @@ use that for any manual testing so real data is untouched):
 - A cancelled search changes nothing on disk. Starting a search blanks the results window and log
   on screen only; saved listings are still needed to work out what is new or removed.
 - Clear Results is the only thing that deletes all saved listings, and it asks first.
-- A wanted stamp with `Include` false is not searched; its saved listings are carried over, not removed.
+- A wanted stamp with `Include` false is not searched and its listings are not shown or counted;
+  they are carried over in `results.json`, not removed, and reappear when it is ticked again.
   Stamps saved before `Include` existed load as included.
 - Listings whose title matches `ExcludedListingWords` (sheets, baseball cards) are hidden and not
   counted, at display time; they stay in `results.json` so removing a word brings them back.

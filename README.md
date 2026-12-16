@@ -23,7 +23,7 @@ dotnet test
 1. **Wanted Stamps tab** - type a country (default `US`) and a Scott number (`65`, `C3a`, `RW1`),
    optionally a note, and click **Add New**.
    - **Search** tick box: untick a stamp to leave it on the list but skip it in searches. Its
-     saved listings stay as they were until it is ticked and searched again.
+     listings disappear from the results while it is unticked and come back when it is ticked again.
    - **Edit**: click a stamp's row, change the boxes below, click **Save Changes**. Changing the
      country or number makes it a different stamp, so listings saved for the old one are dropped.
    - **Picture**: click the Scott number to open a pop-up with the stamp's catalogue picture from
