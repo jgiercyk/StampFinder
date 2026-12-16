@@ -1,0 +1,696 @@
+namespace StampFinder.App;
+
+partial class MainForm
+{
+    private System.ComponentModel.IContainer components = null;
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && (components != null))
+        {
+            components.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    #region Windows Form Designer generated code
+
+    private void InitializeComponent()
+    {
+        this.menuStrip = new System.Windows.Forms.MenuStrip();
+        this.fileMenu = new System.Windows.Forms.ToolStripMenuItem();
+        this.openDataFolderItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.exitItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.searchMenu = new System.Windows.Forms.ToolStripMenuItem();
+        this.searchNowItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.cancelItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.toolStrip = new System.Windows.Forms.ToolStrip();
+        this.searchButton = new System.Windows.Forms.ToolStripButton();
+        this.cancelButton = new System.Windows.Forms.ToolStripButton();
+        this.toolSeparator = new System.Windows.Forms.ToolStripSeparator();
+        this.newOnlyButton = new System.Windows.Forms.ToolStripButton();
+        this.statusStrip = new System.Windows.Forms.StatusStrip();
+        this.statusLabel = new System.Windows.Forms.ToolStripStatusLabel();
+        this.progressBar = new System.Windows.Forms.ToolStripProgressBar();
+        this.mainSplit = new System.Windows.Forms.SplitContainer();
+        this.leftTabs = new System.Windows.Forms.TabControl();
+        this.wantedTab = new System.Windows.Forms.TabPage();
+        this.wantedList = new System.Windows.Forms.ListView();
+        this.wantedCountryColumn = new System.Windows.Forms.ColumnHeader();
+        this.wantedNumberColumn = new System.Windows.Forms.ColumnHeader();
+        this.wantedNotesColumn = new System.Windows.Forms.ColumnHeader();
+        this.wantedPanel = new System.Windows.Forms.Panel();
+        this.countryLabel = new System.Windows.Forms.Label();
+        this.countryBox = new System.Windows.Forms.TextBox();
+        this.numberLabel = new System.Windows.Forms.Label();
+        this.numberBox = new System.Windows.Forms.TextBox();
+        this.notesLabel = new System.Windows.Forms.Label();
+        this.notesBox = new System.Windows.Forms.TextBox();
+        this.addWantedButton = new System.Windows.Forms.Button();
+        this.removeWantedButton = new System.Windows.Forms.Button();
+        this.sitesTab = new System.Windows.Forms.TabPage();
+        this.sitesList = new System.Windows.Forms.ListView();
+        this.siteNameColumn = new System.Windows.Forms.ColumnHeader();
+        this.siteStatusColumn = new System.Windows.Forms.ColumnHeader();
+        this.sitesHintLabel = new System.Windows.Forms.Label();
+        this.sitesPanel = new System.Windows.Forms.Panel();
+        this.addSiteButton = new System.Windows.Forms.Button();
+        this.editSiteButton = new System.Windows.Forms.Button();
+        this.removeSiteButton = new System.Windows.Forms.Button();
+        this.rightSplit = new System.Windows.Forms.SplitContainer();
+        this.resultsGrid = new System.Windows.Forms.DataGridView();
+        this.newColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.stampColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.siteColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.titleColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.priceColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.firstSeenColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.urlColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.emptyLabel = new System.Windows.Forms.Label();
+        this.logBox = new System.Windows.Forms.TextBox();
+        this.menuStrip.SuspendLayout();
+        this.toolStrip.SuspendLayout();
+        this.statusStrip.SuspendLayout();
+        ((System.ComponentModel.ISupportInitialize)(this.mainSplit)).BeginInit();
+        this.mainSplit.Panel1.SuspendLayout();
+        this.mainSplit.Panel2.SuspendLayout();
+        this.mainSplit.SuspendLayout();
+        this.leftTabs.SuspendLayout();
+        this.wantedTab.SuspendLayout();
+        this.wantedPanel.SuspendLayout();
+        this.sitesTab.SuspendLayout();
+        this.sitesPanel.SuspendLayout();
+        ((System.ComponentModel.ISupportInitialize)(this.rightSplit)).BeginInit();
+        this.rightSplit.Panel1.SuspendLayout();
+        this.rightSplit.Panel2.SuspendLayout();
+        this.rightSplit.SuspendLayout();
+        ((System.ComponentModel.ISupportInitialize)(this.resultsGrid)).BeginInit();
+        this.SuspendLayout();
+        //
+        // menuStrip
+        //
+        this.menuStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.fileMenu,
+            this.searchMenu});
+        this.menuStrip.Location = new System.Drawing.Point(0, 0);
+        this.menuStrip.Name = "menuStrip";
+        this.menuStrip.Size = new System.Drawing.Size(1184, 24);
+        this.menuStrip.TabIndex = 0;
+        //
+        // fileMenu
+        //
+        this.fileMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.openDataFolderItem,
+            this.exitItem});
+        this.fileMenu.Name = "fileMenu";
+        this.fileMenu.Size = new System.Drawing.Size(37, 20);
+        this.fileMenu.Text = "&File";
+        //
+        // openDataFolderItem
+        //
+        this.openDataFolderItem.Name = "openDataFolderItem";
+        this.openDataFolderItem.Size = new System.Drawing.Size(180, 22);
+        this.openDataFolderItem.Text = "Open &Data Folder";
+        this.openDataFolderItem.Click += new System.EventHandler(this.openDataFolderItem_Click);
+        //
+        // exitItem
+        //
+        this.exitItem.Name = "exitItem";
+        this.exitItem.Size = new System.Drawing.Size(180, 22);
+        this.exitItem.Text = "E&xit";
+        this.exitItem.Click += new System.EventHandler(this.exitItem_Click);
+        //
+        // searchMenu
+        //
+        this.searchMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.searchNowItem,
+            this.cancelItem});
+        this.searchMenu.Name = "searchMenu";
+        this.searchMenu.Size = new System.Drawing.Size(54, 20);
+        this.searchMenu.Text = "&Search";
+        //
+        // searchNowItem
+        //
+        this.searchNowItem.Name = "searchNowItem";
+        this.searchNowItem.ShortcutKeys = System.Windows.Forms.Keys.F5;
+        this.searchNowItem.Size = new System.Drawing.Size(180, 22);
+        this.searchNowItem.Text = "Search &Now";
+        this.searchNowItem.Click += new System.EventHandler(this.searchNow_Click);
+        //
+        // cancelItem
+        //
+        this.cancelItem.Name = "cancelItem";
+        this.cancelItem.Size = new System.Drawing.Size(180, 22);
+        this.cancelItem.Text = "&Cancel Search";
+        this.cancelItem.Click += new System.EventHandler(this.cancelSearch_Click);
+        //
+        // toolStrip
+        //
+        this.toolStrip.GripStyle = System.Windows.Forms.ToolStripGripStyle.Hidden;
+        this.toolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.searchButton,
+            this.cancelButton,
+            this.toolSeparator,
+            this.newOnlyButton});
+        this.toolStrip.Location = new System.Drawing.Point(0, 24);
+        this.toolStrip.Name = "toolStrip";
+        this.toolStrip.Padding = new System.Windows.Forms.Padding(6, 2, 6, 2);
+        this.toolStrip.Size = new System.Drawing.Size(1184, 27);
+        this.toolStrip.TabIndex = 1;
+        //
+        // searchButton
+        //
+        this.searchButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+        this.searchButton.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
+        this.searchButton.Name = "searchButton";
+        this.searchButton.Size = new System.Drawing.Size(80, 20);
+        this.searchButton.Text = "Search Now";
+        this.searchButton.ToolTipText = "Search every ticked website for every wanted stamp (F5)";
+        this.searchButton.Click += new System.EventHandler(this.searchNow_Click);
+        //
+        // cancelButton
+        //
+        this.cancelButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+        this.cancelButton.Name = "cancelButton";
+        this.cancelButton.Size = new System.Drawing.Size(47, 20);
+        this.cancelButton.Text = "Cancel";
+        this.cancelButton.ToolTipText = "Stop the running search; saved results stay as they were";
+        this.cancelButton.Click += new System.EventHandler(this.cancelSearch_Click);
+        //
+        // toolSeparator
+        //
+        this.toolSeparator.Name = "toolSeparator";
+        this.toolSeparator.Size = new System.Drawing.Size(6, 23);
+        //
+        // newOnlyButton
+        //
+        this.newOnlyButton.CheckOnClick = true;
+        this.newOnlyButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+        this.newOnlyButton.Name = "newOnlyButton";
+        this.newOnlyButton.Size = new System.Drawing.Size(92, 20);
+        this.newOnlyButton.Text = "Show new only";
+        this.newOnlyButton.CheckedChanged += new System.EventHandler(this.newOnlyButton_CheckedChanged);
+        //
+        // statusStrip
+        //
+        this.statusStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.statusLabel,
+            this.progressBar});
+        this.statusStrip.Location = new System.Drawing.Point(0, 699);
+        this.statusStrip.Name = "statusStrip";
+        this.statusStrip.Size = new System.Drawing.Size(1184, 22);
+        this.statusStrip.TabIndex = 3;
+        //
+        // statusLabel
+        //
+        this.statusLabel.Name = "statusLabel";
+        this.statusLabel.Size = new System.Drawing.Size(1067, 17);
+        this.statusLabel.Spring = true;
+        this.statusLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+        //
+        // progressBar
+        //
+        this.progressBar.Name = "progressBar";
+        this.progressBar.Size = new System.Drawing.Size(100, 16);
+        //
+        // mainSplit
+        //
+        this.mainSplit.Dock = System.Windows.Forms.DockStyle.Fill;
+        this.mainSplit.FixedPanel = System.Windows.Forms.FixedPanel.Panel1;
+        this.mainSplit.Location = new System.Drawing.Point(0, 51);
+        this.mainSplit.Name = "mainSplit";
+        //
+        // mainSplit.Panel1
+        //
+        this.mainSplit.Panel1.Controls.Add(this.leftTabs);
+        this.mainSplit.Panel1MinSize = 300;
+        //
+        // mainSplit.Panel2
+        //
+        this.mainSplit.Panel2.Controls.Add(this.rightSplit);
+        this.mainSplit.Size = new System.Drawing.Size(1184, 648);
+        this.mainSplit.SplitterDistance = 360;
+        this.mainSplit.TabIndex = 2;
+        //
+        // leftTabs
+        //
+        this.leftTabs.Controls.Add(this.wantedTab);
+        this.leftTabs.Controls.Add(this.sitesTab);
+        this.leftTabs.Dock = System.Windows.Forms.DockStyle.Fill;
+        this.leftTabs.Location = new System.Drawing.Point(0, 0);
+        this.leftTabs.Name = "leftTabs";
+        this.leftTabs.SelectedIndex = 0;
+        this.leftTabs.Size = new System.Drawing.Size(360, 648);
+        this.leftTabs.TabIndex = 0;
+        //
+        // wantedTab
+        //
+        this.wantedTab.Controls.Add(this.wantedList);
+        this.wantedTab.Controls.Add(this.wantedPanel);
+        this.wantedTab.Location = new System.Drawing.Point(4, 24);
+        this.wantedTab.Name = "wantedTab";
+        this.wantedTab.Padding = new System.Windows.Forms.Padding(3);
+        this.wantedTab.Size = new System.Drawing.Size(352, 620);
+        this.wantedTab.TabIndex = 0;
+        this.wantedTab.Text = "Wanted Stamps";
+        this.wantedTab.UseVisualStyleBackColor = true;
+        //
+        // wantedList
+        //
+        this.wantedList.Columns.AddRange(new System.Windows.Forms.ColumnHeader[] {
+            this.wantedCountryColumn,
+            this.wantedNumberColumn,
+            this.wantedNotesColumn});
+        this.wantedList.Dock = System.Windows.Forms.DockStyle.Fill;
+        this.wantedList.FullRowSelect = true;
+        this.wantedList.HideSelection = false;
+        this.wantedList.Location = new System.Drawing.Point(3, 3);
+        this.wantedList.Name = "wantedList";
+        this.wantedList.Size = new System.Drawing.Size(346, 512);
+        this.wantedList.TabIndex = 0;
+        this.wantedList.UseCompatibleStateImageBehavior = false;
+        this.wantedList.View = System.Windows.Forms.View.Details;
+        //
+        // wantedCountryColumn
+        //
+        this.wantedCountryColumn.Text = "Country";
+        this.wantedCountryColumn.Width = 70;
+        //
+        // wantedNumberColumn
+        //
+        this.wantedNumberColumn.Text = "Scott #";
+        this.wantedNumberColumn.Width = 80;
+        //
+        // wantedNotesColumn
+        //
+        this.wantedNotesColumn.Text = "Notes";
+        this.wantedNotesColumn.Width = 170;
+        //
+        // wantedPanel
+        //
+        this.wantedPanel.Controls.Add(this.countryLabel);
+        this.wantedPanel.Controls.Add(this.countryBox);
+        this.wantedPanel.Controls.Add(this.numberLabel);
+        this.wantedPanel.Controls.Add(this.numberBox);
+        this.wantedPanel.Controls.Add(this.notesLabel);
+        this.wantedPanel.Controls.Add(this.notesBox);
+        this.wantedPanel.Controls.Add(this.addWantedButton);
+        this.wantedPanel.Controls.Add(this.removeWantedButton);
+        this.wantedPanel.Dock = System.Windows.Forms.DockStyle.Bottom;
+        this.wantedPanel.Location = new System.Drawing.Point(3, 515);
+        this.wantedPanel.Name = "wantedPanel";
+        this.wantedPanel.Size = new System.Drawing.Size(346, 102);
+        this.wantedPanel.TabIndex = 1;
+        //
+        // countryLabel
+        //
+        this.countryLabel.AutoSize = true;
+        this.countryLabel.Location = new System.Drawing.Point(4, 12);
+        this.countryLabel.Name = "countryLabel";
+        this.countryLabel.Size = new System.Drawing.Size(53, 15);
+        this.countryLabel.TabIndex = 0;
+        this.countryLabel.Text = "Country:";
+        //
+        // countryBox
+        //
+        this.countryBox.Location = new System.Drawing.Point(64, 9);
+        this.countryBox.MaxLength = 40;
+        this.countryBox.Name = "countryBox";
+        this.countryBox.Size = new System.Drawing.Size(64, 23);
+        this.countryBox.TabIndex = 1;
+        //
+        // numberLabel
+        //
+        this.numberLabel.AutoSize = true;
+        this.numberLabel.Location = new System.Drawing.Point(138, 12);
+        this.numberLabel.Name = "numberLabel";
+        this.numberLabel.Size = new System.Drawing.Size(47, 15);
+        this.numberLabel.TabIndex = 2;
+        this.numberLabel.Text = "Scott #:";
+        //
+        // numberBox
+        //
+        this.numberBox.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+        this.numberBox.Location = new System.Drawing.Point(192, 9);
+        this.numberBox.MaxLength = 15;
+        this.numberBox.Name = "numberBox";
+        this.numberBox.Size = new System.Drawing.Size(150, 23);
+        this.numberBox.TabIndex = 3;
+        this.numberBox.KeyDown += new System.Windows.Forms.KeyEventHandler(this.numberBox_KeyDown);
+        //
+        // notesLabel
+        //
+        this.notesLabel.AutoSize = true;
+        this.notesLabel.Location = new System.Drawing.Point(4, 42);
+        this.notesLabel.Name = "notesLabel";
+        this.notesLabel.Size = new System.Drawing.Size(41, 15);
+        this.notesLabel.TabIndex = 4;
+        this.notesLabel.Text = "Notes:";
+        //
+        // notesBox
+        //
+        this.notesBox.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+        this.notesBox.Location = new System.Drawing.Point(64, 39);
+        this.notesBox.MaxLength = 200;
+        this.notesBox.Name = "notesBox";
+        this.notesBox.Size = new System.Drawing.Size(278, 23);
+        this.notesBox.TabIndex = 5;
+        //
+        // addWantedButton
+        //
+        this.addWantedButton.Location = new System.Drawing.Point(64, 70);
+        this.addWantedButton.Name = "addWantedButton";
+        this.addWantedButton.Size = new System.Drawing.Size(90, 26);
+        this.addWantedButton.TabIndex = 6;
+        this.addWantedButton.Text = "&Add";
+        this.addWantedButton.UseVisualStyleBackColor = true;
+        this.addWantedButton.Click += new System.EventHandler(this.addWantedButton_Click);
+        //
+        // removeWantedButton
+        //
+        this.removeWantedButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+        this.removeWantedButton.Location = new System.Drawing.Point(212, 70);
+        this.removeWantedButton.Name = "removeWantedButton";
+        this.removeWantedButton.Size = new System.Drawing.Size(130, 26);
+        this.removeWantedButton.TabIndex = 7;
+        this.removeWantedButton.Text = "&Remove Selected";
+        this.removeWantedButton.UseVisualStyleBackColor = true;
+        this.removeWantedButton.Click += new System.EventHandler(this.removeWantedButton_Click);
+        //
+        // sitesTab
+        //
+        this.sitesTab.Controls.Add(this.sitesList);
+        this.sitesTab.Controls.Add(this.sitesHintLabel);
+        this.sitesTab.Controls.Add(this.sitesPanel);
+        this.sitesTab.Location = new System.Drawing.Point(4, 24);
+        this.sitesTab.Name = "sitesTab";
+        this.sitesTab.Padding = new System.Windows.Forms.Padding(3);
+        this.sitesTab.Size = new System.Drawing.Size(352, 620);
+        this.sitesTab.TabIndex = 1;
+        this.sitesTab.Text = "Websites";
+        this.sitesTab.UseVisualStyleBackColor = true;
+        //
+        // sitesList
+        //
+        this.sitesList.CheckBoxes = true;
+        this.sitesList.Columns.AddRange(new System.Windows.Forms.ColumnHeader[] {
+            this.siteNameColumn,
+            this.siteStatusColumn});
+        this.sitesList.Dock = System.Windows.Forms.DockStyle.Fill;
+        this.sitesList.FullRowSelect = true;
+        this.sitesList.HideSelection = false;
+        this.sitesList.Location = new System.Drawing.Point(3, 27);
+        this.sitesList.MultiSelect = false;
+        this.sitesList.Name = "sitesList";
+        this.sitesList.ShowItemToolTips = true;
+        this.sitesList.Size = new System.Drawing.Size(346, 548);
+        this.sitesList.TabIndex = 0;
+        this.sitesList.UseCompatibleStateImageBehavior = false;
+        this.sitesList.View = System.Windows.Forms.View.Details;
+        this.sitesList.ItemCheck += new System.Windows.Forms.ItemCheckEventHandler(this.sitesList_ItemCheck);
+        this.sitesList.DoubleClick += new System.EventHandler(this.sitesList_DoubleClick);
+        //
+        // siteNameColumn
+        //
+        this.siteNameColumn.Text = "Website (ticked = searched)";
+        this.siteNameColumn.Width = 170;
+        //
+        // siteStatusColumn
+        //
+        this.siteStatusColumn.Text = "Last search";
+        this.siteStatusColumn.Width = 400;
+        //
+        // sitesHintLabel
+        //
+        this.sitesHintLabel.Dock = System.Windows.Forms.DockStyle.Top;
+        this.sitesHintLabel.Location = new System.Drawing.Point(3, 3);
+        this.sitesHintLabel.Name = "sitesHintLabel";
+        this.sitesHintLabel.Size = new System.Drawing.Size(346, 24);
+        this.sitesHintLabel.TabIndex = 2;
+        this.sitesHintLabel.Text = "Add a website by name; StampFinder researches it for you.";
+        this.sitesHintLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+        //
+        // sitesPanel
+        //
+        this.sitesPanel.Controls.Add(this.addSiteButton);
+        this.sitesPanel.Controls.Add(this.editSiteButton);
+        this.sitesPanel.Controls.Add(this.removeSiteButton);
+        this.sitesPanel.Dock = System.Windows.Forms.DockStyle.Bottom;
+        this.sitesPanel.Location = new System.Drawing.Point(3, 575);
+        this.sitesPanel.Name = "sitesPanel";
+        this.sitesPanel.Size = new System.Drawing.Size(346, 42);
+        this.sitesPanel.TabIndex = 1;
+        //
+        // addSiteButton
+        //
+        this.addSiteButton.Location = new System.Drawing.Point(4, 8);
+        this.addSiteButton.Name = "addSiteButton";
+        this.addSiteButton.Size = new System.Drawing.Size(90, 26);
+        this.addSiteButton.TabIndex = 0;
+        this.addSiteButton.Text = "&Add...";
+        this.addSiteButton.UseVisualStyleBackColor = true;
+        this.addSiteButton.Click += new System.EventHandler(this.addSiteButton_Click);
+        //
+        // editSiteButton
+        //
+        this.editSiteButton.Location = new System.Drawing.Point(100, 8);
+        this.editSiteButton.Name = "editSiteButton";
+        this.editSiteButton.Size = new System.Drawing.Size(90, 26);
+        this.editSiteButton.TabIndex = 1;
+        this.editSiteButton.Text = "&Edit...";
+        this.editSiteButton.UseVisualStyleBackColor = true;
+        this.editSiteButton.Click += new System.EventHandler(this.editSiteButton_Click);
+        //
+        // removeSiteButton
+        //
+        this.removeSiteButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+        this.removeSiteButton.Location = new System.Drawing.Point(252, 8);
+        this.removeSiteButton.Name = "removeSiteButton";
+        this.removeSiteButton.Size = new System.Drawing.Size(90, 26);
+        this.removeSiteButton.TabIndex = 2;
+        this.removeSiteButton.Text = "&Remove";
+        this.removeSiteButton.UseVisualStyleBackColor = true;
+        this.removeSiteButton.Click += new System.EventHandler(this.removeSiteButton_Click);
+        //
+        // rightSplit
+        //
+        this.rightSplit.Dock = System.Windows.Forms.DockStyle.Fill;
+        this.rightSplit.FixedPanel = System.Windows.Forms.FixedPanel.Panel2;
+        this.rightSplit.Location = new System.Drawing.Point(0, 0);
+        this.rightSplit.Name = "rightSplit";
+        this.rightSplit.Orientation = System.Windows.Forms.Orientation.Horizontal;
+        //
+        // rightSplit.Panel1
+        //
+        this.rightSplit.Panel1.Controls.Add(this.resultsGrid);
+        this.rightSplit.Panel1.Controls.Add(this.emptyLabel);
+        //
+        // rightSplit.Panel2
+        //
+        this.rightSplit.Panel2.Controls.Add(this.logBox);
+        this.rightSplit.Size = new System.Drawing.Size(820, 648);
+        this.rightSplit.SplitterDistance = 490;
+        this.rightSplit.TabIndex = 0;
+        //
+        // resultsGrid
+        //
+        this.resultsGrid.AllowUserToAddRows = false;
+        this.resultsGrid.AllowUserToDeleteRows = false;
+        this.resultsGrid.AllowUserToResizeRows = false;
+        this.resultsGrid.BackgroundColor = System.Drawing.SystemColors.Window;
+        this.resultsGrid.BorderStyle = System.Windows.Forms.BorderStyle.None;
+        this.resultsGrid.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+        this.resultsGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
+            this.newColumn,
+            this.stampColumn,
+            this.siteColumn,
+            this.titleColumn,
+            this.priceColumn,
+            this.firstSeenColumn,
+            this.urlColumn});
+        this.resultsGrid.Dock = System.Windows.Forms.DockStyle.Fill;
+        this.resultsGrid.Location = new System.Drawing.Point(0, 0);
+        this.resultsGrid.MultiSelect = false;
+        this.resultsGrid.Name = "resultsGrid";
+        this.resultsGrid.ReadOnly = true;
+        this.resultsGrid.RowHeadersVisible = false;
+        this.resultsGrid.RowTemplate.Height = 25;
+        this.resultsGrid.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
+        this.resultsGrid.ShowCellToolTips = true;
+        this.resultsGrid.Size = new System.Drawing.Size(820, 490);
+        this.resultsGrid.TabIndex = 0;
+        this.resultsGrid.CellDoubleClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.resultsGrid_CellDoubleClick);
+        //
+        // newColumn
+        //
+        this.newColumn.HeaderText = "";
+        this.newColumn.Name = "newColumn";
+        this.newColumn.ReadOnly = true;
+        this.newColumn.Width = 44;
+        //
+        // stampColumn
+        //
+        this.stampColumn.HeaderText = "Stamp";
+        this.stampColumn.Name = "stampColumn";
+        this.stampColumn.ReadOnly = true;
+        this.stampColumn.Width = 80;
+        //
+        // siteColumn
+        //
+        this.siteColumn.HeaderText = "Website";
+        this.siteColumn.Name = "siteColumn";
+        this.siteColumn.ReadOnly = true;
+        this.siteColumn.Width = 130;
+        //
+        // titleColumn
+        //
+        this.titleColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
+        this.titleColumn.FillWeight = 70F;
+        this.titleColumn.HeaderText = "Listing (double-click to open)";
+        this.titleColumn.Name = "titleColumn";
+        this.titleColumn.ReadOnly = true;
+        //
+        // priceColumn
+        //
+        this.priceColumn.HeaderText = "Price";
+        this.priceColumn.Name = "priceColumn";
+        this.priceColumn.ReadOnly = true;
+        this.priceColumn.Width = 80;
+        //
+        // firstSeenColumn
+        //
+        this.firstSeenColumn.HeaderText = "First seen";
+        this.firstSeenColumn.Name = "firstSeenColumn";
+        this.firstSeenColumn.ReadOnly = true;
+        this.firstSeenColumn.Width = 110;
+        //
+        // urlColumn
+        //
+        this.urlColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
+        this.urlColumn.FillWeight = 30F;
+        this.urlColumn.HeaderText = "Address";
+        this.urlColumn.Name = "urlColumn";
+        this.urlColumn.ReadOnly = true;
+        //
+        // emptyLabel
+        //
+        this.emptyLabel.Dock = System.Windows.Forms.DockStyle.Fill;
+        this.emptyLabel.Font = new System.Drawing.Font("Segoe UI", 12F);
+        this.emptyLabel.ForeColor = System.Drawing.SystemColors.GrayText;
+        this.emptyLabel.Location = new System.Drawing.Point(0, 0);
+        this.emptyLabel.Name = "emptyLabel";
+        this.emptyLabel.Size = new System.Drawing.Size(820, 490);
+        this.emptyLabel.TabIndex = 1;
+        this.emptyLabel.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+        //
+        // logBox
+        //
+        this.logBox.BackColor = System.Drawing.SystemColors.Window;
+        this.logBox.Dock = System.Windows.Forms.DockStyle.Fill;
+        this.logBox.Location = new System.Drawing.Point(0, 0);
+        this.logBox.Multiline = true;
+        this.logBox.Name = "logBox";
+        this.logBox.ReadOnly = true;
+        this.logBox.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
+        this.logBox.Size = new System.Drawing.Size(820, 154);
+        this.logBox.TabIndex = 0;
+        //
+        // MainForm
+        //
+        this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
+        this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+        this.ClientSize = new System.Drawing.Size(1184, 721);
+        this.Controls.Add(this.mainSplit);
+        this.Controls.Add(this.toolStrip);
+        this.Controls.Add(this.menuStrip);
+        this.Controls.Add(this.statusStrip);
+        this.MainMenuStrip = this.menuStrip;
+        this.MinimumSize = new System.Drawing.Size(800, 480);
+        this.Name = "MainForm";
+        this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+        this.Text = "StampFinder";
+        this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.MainForm_FormClosing);
+        this.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.MainForm_FormClosed);
+        this.Shown += new System.EventHandler(this.MainForm_Shown);
+        this.menuStrip.ResumeLayout(false);
+        this.menuStrip.PerformLayout();
+        this.toolStrip.ResumeLayout(false);
+        this.toolStrip.PerformLayout();
+        this.statusStrip.ResumeLayout(false);
+        this.statusStrip.PerformLayout();
+        this.mainSplit.Panel1.ResumeLayout(false);
+        this.mainSplit.Panel2.ResumeLayout(false);
+        ((System.ComponentModel.ISupportInitialize)(this.mainSplit)).EndInit();
+        this.mainSplit.ResumeLayout(false);
+        this.leftTabs.ResumeLayout(false);
+        this.wantedTab.ResumeLayout(false);
+        this.wantedPanel.ResumeLayout(false);
+        this.wantedPanel.PerformLayout();
+        this.sitesTab.ResumeLayout(false);
+        this.sitesPanel.ResumeLayout(false);
+        this.rightSplit.Panel1.ResumeLayout(false);
+        this.rightSplit.Panel2.ResumeLayout(false);
+        this.rightSplit.Panel2.PerformLayout();
+        ((System.ComponentModel.ISupportInitialize)(this.rightSplit)).EndInit();
+        this.rightSplit.ResumeLayout(false);
+        ((System.ComponentModel.ISupportInitialize)(this.resultsGrid)).EndInit();
+        this.ResumeLayout(false);
+        this.PerformLayout();
+    }
+
+    #endregion
+
+    private System.Windows.Forms.MenuStrip menuStrip;
+    private System.Windows.Forms.ToolStripMenuItem fileMenu;
+    private System.Windows.Forms.ToolStripMenuItem openDataFolderItem;
+    private System.Windows.Forms.ToolStripMenuItem exitItem;
+    private System.Windows.Forms.ToolStripMenuItem searchMenu;
+    private System.Windows.Forms.ToolStripMenuItem searchNowItem;
+    private System.Windows.Forms.ToolStripMenuItem cancelItem;
+    private System.Windows.Forms.ToolStrip toolStrip;
+    private System.Windows.Forms.ToolStripButton searchButton;
+    private System.Windows.Forms.ToolStripButton cancelButton;
+    private System.Windows.Forms.ToolStripSeparator toolSeparator;
+    private System.Windows.Forms.ToolStripButton newOnlyButton;
+    private System.Windows.Forms.StatusStrip statusStrip;
+    private System.Windows.Forms.ToolStripStatusLabel statusLabel;
+    private System.Windows.Forms.ToolStripProgressBar progressBar;
+    private System.Windows.Forms.SplitContainer mainSplit;
+    private System.Windows.Forms.TabControl leftTabs;
+    private System.Windows.Forms.TabPage wantedTab;
+    private System.Windows.Forms.ListView wantedList;
+    private System.Windows.Forms.ColumnHeader wantedCountryColumn;
+    private System.Windows.Forms.ColumnHeader wantedNumberColumn;
+    private System.Windows.Forms.ColumnHeader wantedNotesColumn;
+    private System.Windows.Forms.Panel wantedPanel;
+    private System.Windows.Forms.Label countryLabel;
+    private System.Windows.Forms.TextBox countryBox;
+    private System.Windows.Forms.Label numberLabel;
+    private System.Windows.Forms.TextBox numberBox;
+    private System.Windows.Forms.Label notesLabel;
+    private System.Windows.Forms.TextBox notesBox;
+    private System.Windows.Forms.Button addWantedButton;
+    private System.Windows.Forms.Button removeWantedButton;
+    private System.Windows.Forms.TabPage sitesTab;
+    private System.Windows.Forms.ListView sitesList;
+    private System.Windows.Forms.ColumnHeader siteNameColumn;
+    private System.Windows.Forms.ColumnHeader siteStatusColumn;
+    private System.Windows.Forms.Label sitesHintLabel;
+    private System.Windows.Forms.Panel sitesPanel;
+    private System.Windows.Forms.Button addSiteButton;
+    private System.Windows.Forms.Button editSiteButton;
+    private System.Windows.Forms.Button removeSiteButton;
+    private System.Windows.Forms.SplitContainer rightSplit;
+    private System.Windows.Forms.DataGridView resultsGrid;
+    private System.Windows.Forms.DataGridViewTextBoxColumn newColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn stampColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn siteColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn titleColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn priceColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn firstSeenColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn urlColumn;
+    private System.Windows.Forms.Label emptyLabel;
+    private System.Windows.Forms.TextBox logBox;
+}

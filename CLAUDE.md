@@ -1,0 +1,72 @@
+# StampFinder
+
+Windows desktop app (WinForms, .NET 6) that searches configurable websites for wanted stamps by
+Scott catalogue number and tracks what is listed: each search drops listings that are no longer
+returned and highlights listings that appeared for the first time.
+
+## Global Rules
+
+`boilerplate.md` in this folder holds the global development rules. Read it before making changes
+and follow it. When a task-specific instruction conflicts with `boilerplate.md`, ask for
+clarification unless the task-specific instruction is clearly more restrictive and safer.
+Report completed work in the boilerplate's section 20 session format.
+
+`boilerplate.md` is a copy of the shared file and is not edited here unless explicitly asked.
+
+## Layout
+
+| Path | Role |
+|---|---|
+| `src/StampFinder.Core/` | All logic, no UI. Class library, unit-tested. |
+| `src/StampFinder.App/` | WinForms front end. Layout is in the `*.Designer.cs` files using Dock and Anchor only. |
+| `tests/StampFinder.Tests/` | xUnit tests. No network: sites are faked through `IPageFetcher`. |
+| `nuget.config` | Points restore at nuget.org (this machine has no global NuGet source). |
+| `README.md` | User-facing instructions and known limitations. |
+
+Core files, each the single owner of its concern:
+
+| File | Owns |
+|---|---|
+| `Models.cs` | Config and result shapes. `AppSettings` is the only place defaults are defined. |
+| `ConfigValidator.cs` | Every rule about what configuration is acceptable. UI and storage both call it. |
+| `DataStore.cs` | Data folder and JSON files; atomic save (temp, read-back, swap, `.bak`). |
+| `ScottNumber.cs` | Scott number validity and the "title mentions this number" test. |
+| `SearchUrlBuilder.cs` | `{query}` / `{page}` / `{country}` / `{number}` substitution. |
+| `PageFetcher.cs` | `IPageFetcher` and the HTTP implementation (timeout, size cap). |
+| `ListingExtractor.cs` | Results page -> listings (key, title, price); bot-check page detection. |
+| `SearchRunner.cs` | Runs sites x wanted stamps sequentially with a delay; produces `PairOutcome`s. |
+| `ResultMerger.cs` | Previous results + outcomes -> new results (removed / new / carried over). |
+| `SiteResearcher.cs` | "Research" for a website name: robots.txt, search address discovery, listing link pattern, instructions. |
+| `LinkShape.cs`, `RobotsRules.cs` | Helpers for research. |
+
+## Commands
+
+```
+dotnet build
+dotnet test
+dotnet run --project src/StampFinder.App
+```
+
+Only the .NET 6 SDK is installed on the owner's PC, so projects target `net6.0` / `net6.0-windows`.
+
+## Data
+
+Stored in `%APPDATA%\StampFinder` (override with the `STAMPFINDER_HOME` environment variable;
+use that for any manual testing so real data is untouched):
+
+- `config.json` - settings, wanted stamps, websites. Settings have no UI; edit the file.
+- `results.json` - current listings and each website's last search status.
+- `stampfinder.log` - activity log, one rotated backup.
+
+## Behaviour that must not regress
+
+- A listing is identified by website + wanted stamp + item key (host and the part of the address
+  the item link pattern matched), never by title or full URL.
+- A search that fails (HTTP error, timeout, bot-check page) is never treated as "nothing for sale":
+  the earlier listings for that website/stamp are kept and the website shows FAILED.
+- A cancelled search changes nothing on disk.
+- Research never enables a website; the user ticks Enabled after reading the instructions.
+- Research does not fetch a search address that the site's robots.txt disallows.
+- A website cannot be enabled without a search URL template and an item link pattern.
+- All network work is awaited off the UI thread; all control updates happen on the UI thread.
+  Config editing is disabled while a search runs.

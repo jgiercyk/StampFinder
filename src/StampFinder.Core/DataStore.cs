@@ -1,0 +1,91 @@
+using System.Text.Json;
+
+namespace StampFinder.Core;
+
+/// <summary>Owns the data folder and the JSON files in it.</summary>
+public sealed class DataStore
+{
+    public const string HomeEnvironmentVariable = "STAMPFINDER_HOME";
+    private const string AppFolderName = "StampFinder";
+    private const string ConfigFileName = "config.json";
+    private const string ResultsFileName = "results.json";
+    private const string LogFileName = "stampfinder.log";
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+    };
+
+    public DataStore(string? home = null)
+    {
+        Home = home
+            ?? Environment.GetEnvironmentVariable(HomeEnvironmentVariable)
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppFolderName);
+        Directory.CreateDirectory(Home);
+    }
+
+    public string Home { get; }
+    public string ConfigPath => Path.Combine(Home, ConfigFileName);
+    public string ResultsPath => Path.Combine(Home, ResultsFileName);
+    public string LogPath => Path.Combine(Home, LogFileName);
+
+    /// <summary>Returns defaults when the file does not exist; throws when it exists but is unusable.</summary>
+    public AppConfig LoadConfig()
+    {
+        var config = Load<AppConfig>(ConfigPath) ?? new AppConfig();
+        if (config.SchemaVersion > AppConfig.CurrentSchemaVersion)
+            throw new InvalidDataException(
+                $"{ConfigPath} was written by a newer StampFinder (schema {config.SchemaVersion}).");
+        var errors = ConfigValidator.Validate(config);
+        if (errors.Count > 0)
+            throw new InvalidDataException($"{ConfigPath} is not valid:\n- " + string.Join("\n- ", errors));
+        return config;
+    }
+
+    public void SaveConfig(AppConfig config)
+    {
+        var errors = ConfigValidator.Validate(config);
+        if (errors.Count > 0)
+            throw new InvalidDataException("Configuration not saved:\n- " + string.Join("\n- ", errors));
+        Save(ConfigPath, config);
+    }
+
+    public ResultsFile LoadResults()
+    {
+        var results = Load<ResultsFile>(ResultsPath) ?? new ResultsFile();
+        if (results.SchemaVersion > ResultsFile.CurrentSchemaVersion)
+            throw new InvalidDataException(
+                $"{ResultsPath} was written by a newer StampFinder (schema {results.SchemaVersion}).");
+        results.SiteStatus = new Dictionary<string, SiteStatus>(results.SiteStatus, StringComparer.OrdinalIgnoreCase);
+        return results;
+    }
+
+    public void SaveResults(ResultsFile results) => Save(ResultsPath, results);
+
+    private static T? Load<T>(string path) where T : class
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            return JsonSerializer.Deserialize<T>(File.ReadAllText(path), JsonOptions)
+                ?? throw new InvalidDataException($"{path} is empty.");
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException($"{path} is not valid JSON: {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>Temp file, read-back check, then swap; the previous version is kept as .bak.</summary>
+    private static void Save<T>(string path, T value) where T : class
+    {
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(value, JsonOptions));
+        if (JsonSerializer.Deserialize<T>(File.ReadAllText(temp), JsonOptions) is null)
+            throw new InvalidDataException($"Could not verify {temp}; {path} was left unchanged.");
+
+        if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
+        else File.Move(temp, path);
+    }
+}

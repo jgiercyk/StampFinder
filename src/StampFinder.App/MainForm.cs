@@ -1,0 +1,461 @@
+using System.Diagnostics;
+using StampFinder.Core;
+
+namespace StampFinder.App;
+
+/// <summary>
+/// Main window. Everything here runs on the UI thread; the only background work is the
+/// network I/O awaited inside <see cref="SearchRunner"/> and <see cref="SiteForm"/>.
+/// </summary>
+public partial class MainForm : Form
+{
+    private const string TimeFormat = "yyyy-MM-dd HH:mm";
+    private const string NewMarker = "NEW";
+    private const int LogTrimSlack = 50;
+
+    private readonly DataStore _store;
+    private readonly HttpPageFetcher _fetcher;
+    private readonly FileLog _fileLog;
+    private readonly Color _newColor;
+    private readonly Font _newFont;
+    private AppConfig _config;
+    private ResultsFile _results;
+    private CancellationTokenSource? _searchCancel;
+    private bool _closeAfterSearch;
+    private bool _refreshingSites;
+
+    public MainForm(DataStore store, AppConfig config, ResultsFile results)
+    {
+        InitializeComponent();
+        _store = store;
+        _config = config;
+        _results = results;
+        _fetcher = new HttpPageFetcher(config.Settings);
+        _fileLog = new FileLog(store.LogPath, config.Settings.MaxLogFileBytes);
+        _newColor = ColorTranslator.FromHtml(config.Settings.NewResultColor);
+        _newFont = new Font(resultsGrid.Font, FontStyle.Bold);
+
+        countryBox.Text = config.Settings.DefaultCountry;
+        RefreshWanted();
+        RefreshSites();
+        RefreshResults();
+        SetSearching(false);
+        Log($"Data folder: {store.Home}");
+    }
+
+    // ---- wanted stamps -------------------------------------------------------------
+
+    private void addWantedButton_Click(object sender, EventArgs e)
+    {
+        var stamp = new WantedStamp
+        {
+            Country = countryBox.Text.Trim(),
+            Number = numberBox.Text.Trim(),
+            Notes = notesBox.Text.Trim(),
+        };
+        var errors = ConfigValidator.ValidateWanted(stamp);
+        if (_config.Wanted.Any(w => w.Key == stamp.Key)) errors.Add($"{stamp.Key} is already on the list.");
+        if (errors.Count > 0)
+        {
+            ShowProblem(string.Join("\n", errors));
+            return;
+        }
+
+        if (!ChangeConfig(c => c.Wanted.Add(stamp))) return;
+        numberBox.Clear();
+        notesBox.Clear();
+        numberBox.Focus();
+        Log($"Added wanted stamp {stamp.Key}.");
+    }
+
+    private void numberBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.KeyCode != Keys.Enter) return;
+        e.SuppressKeyPress = true;
+        addWantedButton_Click(sender, e);
+    }
+
+    private void removeWantedButton_Click(object sender, EventArgs e)
+    {
+        var keys = wantedList.SelectedItems.Cast<ListViewItem>().Select(i => ((WantedStamp)i.Tag).Key).ToHashSet();
+        if (keys.Count == 0) return;
+        if (ChangeConfig(c => c.Wanted.RemoveAll(w => keys.Contains(w.Key))))
+            Log($"Removed wanted stamp(s): {string.Join(", ", keys)}.");
+    }
+
+    private void RefreshWanted()
+    {
+        wantedList.BeginUpdate();
+        wantedList.Items.Clear();
+        foreach (var stamp in _config.Wanted.OrderBy(w => w.Country).ThenBy(w => w.Number, new NaturalComparer()))
+            wantedList.Items.Add(new ListViewItem(new[] { stamp.Country, stamp.Number, stamp.Notes }) { Tag = stamp });
+        wantedList.EndUpdate();
+    }
+
+    // ---- websites ------------------------------------------------------------------
+
+    private void addSiteButton_Click(object sender, EventArgs e)
+    {
+        using var dialog = NewSiteForm(new SiteConfig { QueryFormat = _config.Settings.DefaultQueryFormat }, null);
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        if (ChangeConfig(c => c.Sites.Add(dialog.Result)))
+            Log($"Added website {dialog.Result.Name} ({(dialog.Result.Enabled ? "enabled" : "disabled")}).");
+    }
+
+    private void editSiteButton_Click(object sender, EventArgs e)
+    {
+        if (SelectedSite() is not { } original) return;
+        using var dialog = NewSiteForm(original.Clone(), original.Name);
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+        var index = _config.Sites.IndexOf(original);
+        var renamed = !string.Equals(original.Name, dialog.Result.Name, StringComparison.OrdinalIgnoreCase);
+        if (renamed) RenameInResults(original.Name, dialog.Result.Name);
+        if (ChangeConfig(c => c.Sites[index] = dialog.Result))
+            Log($"Updated website {dialog.Result.Name}.");
+    }
+
+    private void removeSiteButton_Click(object sender, EventArgs e)
+    {
+        if (SelectedSite() is not { } site) return;
+        var answer = MessageBox.Show(this,
+            $"Remove {site.Name} and its saved listings?", Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
+        if (answer != DialogResult.OK) return;
+        if (ChangeConfig(c => c.Sites.Remove(site)))
+            Log($"Removed website {site.Name}.");
+    }
+
+    private void sitesList_ItemCheck(object sender, ItemCheckEventArgs e)
+    {
+        if (_refreshingSites) return;
+        var site = (SiteConfig)sitesList.Items[e.Index].Tag;
+        var enable = e.NewValue == CheckState.Checked;
+        // The list re-announces existing ticks when its window handle is created; only act on real changes.
+        if (enable == site.Enabled) return;
+        if (enable && !site.IsSearchable)
+        {
+            e.NewValue = CheckState.Unchecked;
+            ShowProblem($"{site.Name} cannot be enabled yet: it has no search address or item link pattern. Use Edit... and Research.");
+            return;
+        }
+
+        site.Enabled = enable;
+        try
+        {
+            _store.SaveConfig(_config);
+            Log($"{site.Name} {(enable ? "enabled" : "disabled")}.");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            site.Enabled = !enable;
+            e.NewValue = e.CurrentValue;
+            ShowProblem(ex.Message);
+        }
+    }
+
+    private void sitesList_DoubleClick(object sender, EventArgs e) => editSiteButton_Click(sender, e);
+
+    private SiteForm NewSiteForm(SiteConfig site, string? originalName)
+    {
+        var otherNames = _config.Sites.Select(s => s.Name)
+            .Where(n => !string.Equals(n, originalName, StringComparison.OrdinalIgnoreCase));
+        return new SiteForm(site, _config.Settings, SampleStamp(), _fetcher, otherNames);
+    }
+
+    private WantedStamp SampleStamp() =>
+        _config.Wanted.FirstOrDefault()
+        ?? new WantedStamp { Country = _config.Settings.DefaultCountry, Number = _config.Settings.ResearchSampleNumber };
+
+    private SiteConfig? SelectedSite() =>
+        sitesList.SelectedItems.Count == 1 ? (SiteConfig)sitesList.SelectedItems[0].Tag : null;
+
+    private void RenameInResults(string oldName, string newName)
+    {
+        foreach (var listing in _results.Listings.Where(l => string.Equals(l.Site, oldName, StringComparison.OrdinalIgnoreCase)))
+            listing.Site = newName;
+        if (_results.SiteStatus.Remove(oldName, out var status)) _results.SiteStatus[newName] = status;
+    }
+
+    private void RefreshSites()
+    {
+        _refreshingSites = true;
+        sitesList.BeginUpdate();
+        sitesList.Items.Clear();
+        foreach (var site in _config.Sites.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            var status = !site.IsSearchable ? "Not set up - use Edit..."
+                : _results.SiteStatus.TryGetValue(site.Name, out var last)
+                    ? $"{last.LastSearchUtc.ToLocalTime().ToString(TimeFormat)}  {last.Message}"
+                    : "Not searched yet";
+            sitesList.Items.Add(new ListViewItem(new[] { site.Name, status }) { Tag = site, Checked = site.Enabled });
+        }
+        sitesList.EndUpdate();
+        _refreshingSites = false;
+    }
+
+    // ---- configuration changes -----------------------------------------------------
+
+    /// <summary>
+    /// Applies a change, saves it, and drops saved listings the change orphaned.
+    /// If the save fails the in-memory configuration is reloaded from disk so memory and file agree.
+    /// </summary>
+    private bool ChangeConfig(Action<AppConfig> change)
+    {
+        try
+        {
+            change(_config);
+            _store.SaveConfig(_config);
+            ResultMerger.Prune(_results, _config);
+            _store.SaveResults(_results);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            ShowProblem(ex.Message);
+            ReloadFromDisk();
+            return false;
+        }
+        finally
+        {
+            RefreshWanted();
+            RefreshSites();
+            RefreshResults();
+        }
+    }
+
+    private void ReloadFromDisk()
+    {
+        try
+        {
+            _config = _store.LoadConfig();
+            _results = _store.LoadResults();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Log("Could not reload saved data: " + ex.Message);
+        }
+    }
+
+    // ---- searching -----------------------------------------------------------------
+
+    private async void searchNow_Click(object sender, EventArgs e)
+    {
+        if (_searchCancel is not null) return;
+
+        var sites = _config.Sites.Where(s => s.Enabled && s.IsSearchable).Select(s => s.Clone()).ToList();
+        var wanted = _config.Wanted.ToList();
+        if (wanted.Count == 0 || sites.Count == 0)
+        {
+            ShowProblem(wanted.Count == 0
+                ? "There are no wanted stamps yet. Add at least one Scott number on the Wanted Stamps tab."
+                : "No website is enabled. Add one on the Websites tab, research it, and tick it.");
+            return;
+        }
+
+        _searchCancel = new CancellationTokenSource();
+        SetSearching(true);
+        Log($"Search started: {wanted.Count} stamp(s) on {sites.Count} website(s).");
+        var progress = new Progress<SearchProgress>(OnSearchProgress);
+
+        try
+        {
+            var runner = new SearchRunner(_fetcher, _config.Settings);
+            var outcomes = await runner.RunAsync(sites, wanted, progress, _searchCancel.Token);
+            var merge = ResultMerger.Merge(_results, outcomes, _config, DateTime.UtcNow);
+            _store.SaveResults(merge.Results);
+            _results = merge.Results;
+
+            var failed = outcomes.Count(o => !o.Success);
+            Log($"Search finished: {merge.Added} new, {merge.Removed} removed, {merge.Unchanged} unchanged." +
+                (failed > 0 ? $" {failed} search(es) FAILED; {merge.CarriedOver} earlier listing(s) kept as they were." : ""));
+        }
+        catch (OperationCanceledException)
+        {
+            Log("Search cancelled. Saved results were not changed.");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Log("Search results could NOT be saved: " + ex.Message);
+            ReloadFromDisk();
+        }
+        finally
+        {
+            _searchCancel.Dispose();
+            _searchCancel = null;
+            if (_closeAfterSearch) Close();
+            else
+            {
+                SetSearching(false);
+                RefreshSites();
+                RefreshResults();
+            }
+        }
+    }
+
+    private void OnSearchProgress(SearchProgress progress)
+    {
+        if (IsDisposed || _searchCancel is null) return;
+        progressBar.Maximum = Math.Max(1, progress.Total);
+        progressBar.Value = Math.Min(progress.Done, progressBar.Maximum);
+        statusLabel.Text = progress.Message;
+        if (!progress.Message.EndsWith("...")) Log(progress.Message);
+    }
+
+    private void cancelSearch_Click(object sender, EventArgs e)
+    {
+        if (_searchCancel is null) return;
+        _searchCancel.Cancel();
+        statusLabel.Text = "Cancelling...";
+    }
+
+    private void SetSearching(bool searching)
+    {
+        searchButton.Enabled = searchNowItem.Enabled = !searching;
+        cancelButton.Enabled = cancelItem.Enabled = searching;
+        leftTabs.Enabled = !searching;
+        progressBar.Visible = searching;
+        if (!searching) progressBar.Value = 0;
+    }
+
+    // ---- results -------------------------------------------------------------------
+
+    private void RefreshResults()
+    {
+        var all = _results.Listings;
+        var shown = all
+            .Where(l => !newOnlyButton.Checked || l.IsNew)
+            .OrderByDescending(l => l.IsNew)
+            .ThenBy(l => l.WantedKey, new NaturalComparer())
+            .ThenBy(l => l.Site, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(l => l.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        resultsGrid.SuspendLayout();
+        resultsGrid.Rows.Clear();
+        foreach (var listing in shown)
+        {
+            var index = resultsGrid.Rows.Add(
+                listing.IsNew ? NewMarker : "", listing.WantedKey, listing.Site, listing.Title, listing.Price,
+                listing.FirstSeenUtc.ToLocalTime().ToString(TimeFormat), listing.Url);
+            var row = resultsGrid.Rows[index];
+            row.Tag = listing;
+            if (!listing.IsNew) continue;
+            row.DefaultCellStyle.BackColor = _newColor;
+            row.DefaultCellStyle.Font = _newFont;
+        }
+        resultsGrid.ResumeLayout();
+        resultsGrid.ClearSelection();
+
+        emptyLabel.Text = EmptyMessage(all.Count);
+        emptyLabel.Visible = shown.Count == 0;
+        resultsGrid.Visible = shown.Count > 0;
+
+        if (_searchCancel is null)
+        {
+            var last = _results.LastSearchUtc is { } when
+                ? "Last search: " + when.ToLocalTime().ToString(TimeFormat)
+                : "No search has been run yet";
+            statusLabel.Text = $"{all.Count} listing(s), {all.Count(l => l.IsNew)} new.  {last}.";
+        }
+    }
+
+    private string EmptyMessage(int totalListings)
+    {
+        if (_config.Wanted.Count == 0) return "No wanted stamps yet.\nAdd Scott numbers on the Wanted Stamps tab.";
+        if (_config.Sites.Count == 0) return "No websites yet.\nOn the Websites tab click Add..., type the site's name, and click Research.";
+        if (!_config.Sites.Any(s => s.Enabled)) return "No website is enabled.\nTick a website on the Websites tab (use Edit... if it is not set up).";
+        if (_results.LastSearchUtc is null) return "Ready.\nClick Search Now.";
+        if (totalListings > 0) return "The last search found nothing new.\nTurn off 'Show new only' to see every listing.";
+        return "The last search found no listings for your wanted stamps.";
+    }
+
+    private void newOnlyButton_CheckedChanged(object sender, EventArgs e) => RefreshResults();
+
+    private void resultsGrid_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+    {
+        if (e.RowIndex < 0 || resultsGrid.Rows[e.RowIndex].Tag is not Listing listing) return;
+        if (!SearchUrlBuilder.IsHttpUrl(listing.Url, out var uri))
+        {
+            ShowProblem("This listing's address is not a web address, so it was not opened.");
+            return;
+        }
+        OpenWithShell(uri.AbsoluteUri);
+    }
+
+    // ---- misc ----------------------------------------------------------------------
+
+    private void openDataFolderItem_Click(object sender, EventArgs e) => OpenWithShell(_store.Home);
+
+    private void exitItem_Click(object sender, EventArgs e) => Close();
+
+    private void OpenWithShell(string target)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            ShowProblem($"Could not open {target}: {ex.Message}");
+        }
+    }
+
+    private void ShowProblem(string message)
+    {
+        Log(message.Replace("\n", " "));
+        MessageBox.Show(this, message, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void Log(string message)
+    {
+        var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {message}";
+        try
+        {
+            _fileLog.Append(line);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            line += $"  [log file not written: {ex.Message}]";
+        }
+
+        if (IsDisposed) return;
+        logBox.AppendText(line + Environment.NewLine);
+        var max = _config.Settings.MaxLogLines;
+        if (logBox.Lines.Length > max + LogTrimSlack)
+        {
+            logBox.Lines = logBox.Lines[^max..];
+            logBox.SelectionStart = logBox.TextLength;
+            logBox.ScrollToCaret();
+        }
+    }
+
+    private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
+    {
+        if (_searchCancel is null) return;
+        // Let the running search unwind before the window (and its HttpClient) goes away.
+        e.Cancel = true;
+        _closeAfterSearch = true;
+        _searchCancel.Cancel();
+        statusLabel.Text = "Stopping the search before closing...";
+    }
+
+    private void MainForm_FormClosed(object sender, FormClosedEventArgs e)
+    {
+        _fetcher.Dispose();
+        _newFont.Dispose();
+    }
+
+    // The grid selects its first row when first shown, which would paint over the "new" highlight.
+    private void MainForm_Shown(object sender, EventArgs e) => resultsGrid.ClearSelection();
+
+    /// <summary>Orders Scott numbers the way a catalogue does: 9 before 65 before 100.</summary>
+    private sealed class NaturalComparer : IComparer<string>
+    {
+        public int Compare(string? x, string? y)
+        {
+            [System.Runtime.InteropServices.DllImport("shlwapi.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+            static extern int StrCmpLogicalW(string a, string b);
+            return StrCmpLogicalW(x ?? "", y ?? "");
+        }
+    }
+}

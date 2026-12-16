@@ -1,0 +1,102 @@
+using System.Text.RegularExpressions;
+
+namespace StampFinder.Core;
+
+/// <summary>The single place that decides whether configuration values are acceptable.</summary>
+public static class ConfigValidator
+{
+    public static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+    public const int MaxPagesLimit = 20;
+
+    private static readonly Regex HtmlColor = new("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
+
+    public static Regex CompileItemPattern(string pattern) =>
+        new(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
+
+    public static List<string> Validate(AppConfig config)
+    {
+        var errors = new List<string>();
+        errors.AddRange(ValidateSettings(config.Settings));
+
+        var wantedKeys = new HashSet<string>();
+        foreach (var stamp in config.Wanted)
+        {
+            errors.AddRange(ValidateWanted(stamp));
+            if (!wantedKeys.Add(stamp.Key)) errors.Add($"Wanted stamp '{stamp.Key}' is listed more than once.");
+        }
+
+        var siteNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var site in config.Sites)
+        {
+            errors.AddRange(ValidateSite(site));
+            if (!siteNames.Add(site.Name.Trim())) errors.Add($"Website '{site.Name}' is listed more than once.");
+        }
+        return errors;
+    }
+
+    public static List<string> ValidateSettings(AppSettings s)
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(s.UserAgent)) errors.Add("Settings.UserAgent must not be empty.");
+        if (s.RequestTimeoutSeconds is < 1 or > 300) errors.Add("Settings.RequestTimeoutSeconds must be 1-300.");
+        if (s.DelayBetweenRequestsMs is < 0 or > 600_000) errors.Add("Settings.DelayBetweenRequestsMs must be 0-600000.");
+        if (s.MaxResponseBytes < 10_000) errors.Add("Settings.MaxResponseBytes must be at least 10000.");
+        if (s.MaxFailuresPerSite < 1) errors.Add("Settings.MaxFailuresPerSite must be at least 1.");
+        if (s.MaxLogLines < 10) errors.Add("Settings.MaxLogLines must be at least 10.");
+        if (s.MaxLogFileBytes < 10_000) errors.Add("Settings.MaxLogFileBytes must be at least 10000.");
+        if (!HtmlColor.IsMatch(s.NewResultColor ?? "")) errors.Add("Settings.NewResultColor must look like #RRGGBB.");
+        if (!ScottNumber.IsValid(s.ResearchSampleNumber)) errors.Add("Settings.ResearchSampleNumber is not a valid Scott number.");
+        if (string.IsNullOrWhiteSpace(s.DefaultQueryFormat) ||
+            !s.DefaultQueryFormat.Contains(SearchUrlBuilder.NumberToken, StringComparison.OrdinalIgnoreCase))
+            errors.Add("Settings.DefaultQueryFormat must contain {number}.");
+        return errors;
+    }
+
+    public static List<string> ValidateWanted(WantedStamp stamp)
+    {
+        var errors = new List<string>();
+        if (!ScottNumber.IsValid(stamp.Number))
+            errors.Add($"'{stamp.Number}' is not a valid Scott number (letters, digits, '-' or '.', at least one digit, up to {ScottNumber.MaxLength} characters).");
+        if (stamp.Country.Trim().Length > 40) errors.Add("Country must be 40 characters or fewer.");
+        return errors;
+    }
+
+    /// <summary>A site may be saved half-configured, but it can only be enabled when it is searchable.</summary>
+    public static List<string> ValidateSite(SiteConfig site)
+    {
+        var errors = new List<string>();
+        var label = string.IsNullOrWhiteSpace(site.Name) ? "(unnamed website)" : site.Name;
+
+        if (string.IsNullOrWhiteSpace(site.Name)) errors.Add("Website name must not be empty.");
+        if (site.MaxPages is < 1 or > MaxPagesLimit) errors.Add($"{label}: Max pages must be 1-{MaxPagesLimit}.");
+
+        if (!string.IsNullOrWhiteSpace(site.SearchUrlTemplate))
+        {
+            if (!site.SearchUrlTemplate.Contains(SearchUrlBuilder.QueryToken, StringComparison.OrdinalIgnoreCase))
+                errors.Add($"{label}: Search URL template must contain {{query}}.");
+            var probe = site.SearchUrlTemplate
+                .Replace(SearchUrlBuilder.QueryToken, "x", StringComparison.OrdinalIgnoreCase)
+                .Replace(SearchUrlBuilder.PageToken, "1", StringComparison.OrdinalIgnoreCase);
+            if (!SearchUrlBuilder.IsHttpUrl(probe, out _))
+                errors.Add($"{label}: Search URL template must be a full http:// or https:// address.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(site.ItemLinkPattern))
+        {
+            try { CompileItemPattern(site.ItemLinkPattern); }
+            catch (ArgumentException ex) { errors.Add($"{label}: Item link pattern is not a valid regular expression ({ex.Message})."); }
+        }
+
+        if (site.IsSearchable || site.Enabled)
+        {
+            if (string.IsNullOrWhiteSpace(site.QueryFormat) ||
+                !site.QueryFormat.Contains(SearchUrlBuilder.NumberToken, StringComparison.OrdinalIgnoreCase))
+                errors.Add($"{label}: Query format must contain {{number}}.");
+        }
+
+        if (site.Enabled && !site.IsSearchable)
+            errors.Add($"{label}: cannot be enabled until it has a Search URL template and an Item link pattern.");
+
+        return errors;
+    }
+}

@@ -1,0 +1,130 @@
+using System.Text.RegularExpressions;
+using AngleSharp.Dom;
+using AngleSharp.Html.Dom;
+using AngleSharp.Html.Parser;
+
+namespace StampFinder.Core;
+
+public sealed record FoundItem(string ItemKey, string Url, string Title, string Price);
+
+/// <summary>Pulls listings out of a search results page using a site's item link pattern.</summary>
+public static class ListingExtractor
+{
+    private const int MaxTitleLength = 300;
+    private const int MaxContainerDepth = 8;
+
+    private static readonly Regex Whitespace = new(@"\s+", RegexOptions.CultureInvariant);
+    private static readonly Regex PricePattern = new(
+        @"(?:US\s*|C\s*|AU\s*)?[$€£]\s?\d[\d,]*(?:\.\d{1,2})?|\b\d[\d,]*(?:\.\d{2})?\s?(?:USD|EUR|GBP|CAD|AUD)\b",
+        RegexOptions.CultureInvariant);
+
+    // Phrases that only appear on bot-check / refusal pages, never on an ordinary "no results" page.
+    private static readonly string[] ChallengeMarkers =
+    {
+        "verify you are human", "verify you are a human", "are you a robot", "pardon our interruption",
+        "access denied", "unusual traffic", "px-captcha",
+        "enable javascript and cookies to continue",
+    };
+
+    public static IHtmlDocument Parse(string html) => new HtmlParser().ParseDocument(html);
+
+    public static bool LooksLikeChallengePage(string html) =>
+        ChallengeMarkers.Any(m => html.Contains(m, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Identity of a listing: host plus the part of the address the pattern matched, so
+    /// tracking parameters never make one listing look like two. A named group "id" narrows
+    /// the identity to one query parameter.
+    /// </summary>
+    public static string? ItemKeyFor(Uri uri, Regex itemLinkPattern)
+    {
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return null;
+        var match = itemLinkPattern.Match(uri.PathAndQuery);
+        if (!match.Success || match.Length == 0) return null;
+        var host = uri.Host.ToLowerInvariant();
+        var id = match.Groups["id"];
+        return id.Success ? $"{host}{uri.AbsolutePath}?{id.Value}" : host + match.Value;
+    }
+
+    public static bool TryResolve(Uri pageUri, string? href, out Uri resolved)
+    {
+        resolved = null!;
+        if (string.IsNullOrWhiteSpace(href)) return false;
+        if (!Uri.TryCreate(pageUri, href.Trim(), out var uri)) return false;
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return false;
+        resolved = uri;
+        return true;
+    }
+
+    public static string AnchorText(IElement anchor)
+    {
+        var text = Clean(anchor.TextContent);
+        if (text.Length > 0) return text;
+        var alt = anchor.QuerySelector("img[alt]")?.GetAttribute("alt");
+        if (!string.IsNullOrWhiteSpace(alt)) return Clean(alt);
+        return Clean(anchor.GetAttribute("title") ?? "");
+    }
+
+    public static IReadOnlyList<FoundItem> Extract(string html, Uri pageUri, Regex itemLinkPattern) =>
+        Extract(Parse(html), pageUri, itemLinkPattern);
+
+    public static IReadOnlyList<FoundItem> Extract(IHtmlDocument document, Uri pageUri, Regex itemLinkPattern)
+    {
+        var anchorKeys = new Dictionary<IElement, string>();
+        var best = new Dictionary<string, (Uri Url, string Title, IElement Anchor)>();
+        var order = new List<string>();
+
+        foreach (var anchor in document.QuerySelectorAll("a[href]"))
+        {
+            if (!TryResolve(pageUri, anchor.GetAttribute("href"), out var uri)) continue;
+            var key = ItemKeyFor(uri, itemLinkPattern);
+            if (key is null) continue;
+
+            anchorKeys[anchor] = key;
+            var title = AnchorText(anchor);
+            if (!best.TryGetValue(key, out var current))
+            {
+                best[key] = (uri, title, anchor);
+                order.Add(key);
+            }
+            else if (title.Length > current.Title.Length)
+            {
+                best[key] = (current.Url, title, anchor);
+            }
+        }
+
+        var items = new List<FoundItem>(order.Count);
+        foreach (var key in order)
+        {
+            var (url, title, anchor) = best[key];
+            var container = ContainerOf(anchor, key, anchorKeys);
+            if (title.Length == 0)
+                title = Clean(container.QuerySelector("h1,h2,h3,h4,h5,h6")?.TextContent ?? "");
+            var price = PricePattern.Match(container.TextContent);
+            items.Add(new FoundItem(key, url.AbsoluteUri, title, price.Success ? Clean(price.Value) : ""));
+        }
+        return items;
+    }
+
+    /// <summary>The largest enclosing element that still belongs to this one listing.</summary>
+    private static IElement ContainerOf(IElement anchor, string key, Dictionary<IElement, string> anchorKeys)
+    {
+        var container = anchor;
+        var candidate = anchor.ParentElement;
+        for (var depth = 0; candidate is not null && depth < MaxContainerDepth; depth++)
+        {
+            var foreign = candidate.QuerySelectorAll("a[href]")
+                .Any(a => anchorKeys.TryGetValue(a, out var other) && other != key);
+            if (foreign) break;
+            container = candidate;
+            candidate = candidate.ParentElement;
+        }
+        return container;
+    }
+
+    private static string Clean(string text)
+    {
+        var clean = Whitespace.Replace(text, " ").Trim();
+        return clean.Length <= MaxTitleLength ? clean : clean[..MaxTitleLength];
+    }
+}
