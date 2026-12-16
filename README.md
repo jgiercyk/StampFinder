@@ -26,8 +26,11 @@ dotnet test
      saved listings stay as they were until it is ticked and searched again.
    - **Edit**: click a stamp's row, change the boxes below, click **Save Changes**. Changing the
      country or number makes it a different stamp, so listings saved for the old one are dropped.
-   - **Picture**: click the Scott number to open a pop-up of pictures of that stamp. The pictures
-     come from an image search, so they are other people's photos, not a catalogue image.
+   - **Picture**: click the Scott number to open a pop-up with the stamp's catalogue picture from
+     mysticstamp.com, with a link to that stamp's page there. The first look-up of a stamp takes a
+     few seconds; after that the picture is remembered. Mystic sells United States stamps and has
+     one picture per catalogue number, so for other countries, or a number Mystic does not picture,
+     the pop-up shows an image search instead and says so (those are other people's photos).
 2. **Websites tab** - click **Add...**, type the website's name or address, and click **Research**.
    StampFinder works out how the site can be searched, runs one test search, and writes what it
    found and what you should do next. When the sample listings look right, tick **Enabled** and
@@ -129,10 +132,19 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `EbayTokenUrl`, `EbaySearchUrl`, `EbayScope` | eBay production values | eBay API addresses |
 | `EbayDefaultMarketplaceId` | `EBAY_US` | Marketplace used when an eBay address is not recognised |
 | `EbayPageSize` | `200` | Listings requested per eBay page (eBay's maximum is 200) |
-| `StampPictureUrlTemplate` | `https://www.bing.com/images/search?q={query}` | Page opened when a Scott number is clicked |
-| `StampPictureQueryFormat` | `{country} Scott {number} stamp` | Search words used for the picture page |
+| `CatalogPictureSiteName` | `mysticstamp.com` | Name shown for the dealer catalogue the stamp picture comes from |
+| `CatalogPictureSearchUrlTemplate` | `https://www.mysticstamp.com/shop/?search_query={query}` | Catalogue search page read (through the built-in browser) when a Scott number is clicked |
+| `CatalogPictureQueryFormat` | `{number}` | Search words sent to the catalogue |
+| `CatalogPictureCountries` | `US`, `USA`, `United States` | Countries the catalogue covers; other stamps go straight to the image search |
+| `StampPictureUrlTemplate` | `https://www.bing.com/images/search?q={query}` | Image search shown when the catalogue has no picture of the stamp |
+| `StampPictureQueryFormat` | `{country} Scott {number} stamp` | Search words used for that image search |
 
 ## Known limitations
+
+- **The stamp picture is Mystic's one catalogue picture for that number.** Mystic does not publish
+  separate mint and used photos; the picture is whichever example they photographed (usually an
+  unused one). The stamp is found by the caption Mystic puts on its pictures ("65 - 1861-62 3c
+  Washington..."), so if Mystic changes that convention the pop-up falls back to the image search.
 
 - **The eBay connector has not been run against eBay itself.** It was built from eBay's published
   API specification and tested against a stand-in; the first real test needs your keys.

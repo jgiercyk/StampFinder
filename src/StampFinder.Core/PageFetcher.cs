@@ -88,6 +88,35 @@ public sealed class HttpPageFetcher : IPageFetcher, IDisposable
         }
     }
 
+    /// <summary>Downloads a file (a picture) with the same timeout and size cap; null plus a reason on failure.</summary>
+    public async Task<(byte[]? Bytes, string Error)> GetBytesAsync(Uri uri, CancellationToken ct)
+    {
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return (null, $"Unsupported address scheme '{uri.Scheme}'.");
+        try
+        {
+            using var response = await _client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return (null, $"HTTP {(int)response.StatusCode}");
+            await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[81920];
+            int read;
+            while ((read = await stream.ReadAsync(chunk, ct).ConfigureAwait(false)) > 0)
+            {
+                buffer.Write(chunk, 0, read);
+                if (buffer.Length > _maxBytes) return (null, $"larger than {_maxBytes} bytes");
+            }
+            return (buffer.ToArray(), "");
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return (null, "timed out");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        {
+            return (null, "network error: " + (ex.InnerException?.Message ?? ex.Message));
+        }
+    }
+
     private static string Decode(byte[] bytes, string? charset)
     {
         var encoding = Encoding.UTF8;

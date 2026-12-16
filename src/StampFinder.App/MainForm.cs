@@ -31,6 +31,7 @@ public partial class MainForm : Form
     private bool _refreshingWanted;
     private bool _refreshingFilter;
     private StampPictureForm? _pictureForm;
+    private int _pictureRequest;
 
     public MainForm(DataStore store, AppConfig config, ResultsFile results)
     {
@@ -81,6 +82,7 @@ public partial class MainForm : Form
         var oldKey = original.Key;
         var changed = ChangeConfig(_ =>
         {
+            if (original.Key != edited.Key) (original.PictureTitle, original.PictureImageUrl, original.PicturePageUrl) = ("", "", "");
             original.Country = edited.Country;
             original.Number = edited.Number;
             original.Notes = edited.Notes;
@@ -157,25 +159,98 @@ public partial class MainForm : Form
     {
         if (e.RowIndex < 0 || e.ColumnIndex != wantedNumberColumn.Index) return;
         if (wantedGrid.Rows[e.RowIndex].Tag is not WantedStamp stamp) return;
+        var request = ++_pictureRequest;
         try
         {
             var settings = _config.Settings;
-            var address = SearchUrlBuilder.Build(settings.StampPictureUrlTemplate, settings.StampPictureQueryFormat, stamp);
-            var words = SearchUrlBuilder.BuildQuery(settings.StampPictureQueryFormat, stamp);
-            var environment = await _browser.EnvironmentAsync();
-
             if (_pictureForm is null || _pictureForm.IsDisposed)
             {
                 _pictureForm = new StampPictureForm();
                 _pictureForm.Show(this);
             }
-            await _pictureForm.ShowStampAsync(stamp.Key, words, address, environment);
-            _pictureForm.Activate();
+            var form = _pictureForm;
+            form.Activate();
+
+            string reason;
+            if (!CatalogPictureFinder.Covers(settings, stamp))
+            {
+                reason = $"{settings.CatalogPictureSiteName} is not set up to cover {stamp.Country} stamps.";
+            }
+            else
+            {
+                form.ShowLooking(stamp.Key, settings.CatalogPictureSiteName);
+                var (picture, problem) = await FindCatalogPictureAsync(stamp);
+                if (request != _pictureRequest || form.IsDisposed) return;   // another stamp was clicked, or the window was closed
+                if (picture is not null)
+                {
+                    var browserEnvironment = await _browser.EnvironmentAsync();
+                    if (request != _pictureRequest || form.IsDisposed) return;
+                    await form.ShowPictureAsync(stamp.Key, picture, settings.CatalogPictureSiteName, browserEnvironment);
+                    return;
+                }
+                reason = problem;
+                Log($"Picture of {stamp.Key}: {reason}");
+            }
+
+            var address = SearchUrlBuilder.Build(settings.StampPictureUrlTemplate, settings.StampPictureQueryFormat, stamp);
+            var words = SearchUrlBuilder.BuildQuery(settings.StampPictureQueryFormat, stamp);
+            var environment = await _browser.EnvironmentAsync();
+            if (request != _pictureRequest || form.IsDisposed) return;
+            await form.ShowImageSearchAsync(stamp.Key, reason, words, address, environment);
         }
         catch (Exception ex)
         {
             // Boundary catch: WebView2 start-up can fail in several ways (runtime missing, profile locked).
             ShowProblem("The picture window could not open: " + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// The stamp's catalogue picture: the one remembered from an earlier look-up, otherwise a fresh
+    /// search of the catalogue through the built-in browser (its results are drawn by script).
+    /// </summary>
+    private async Task<(StampPicture? Picture, string Problem)> FindCatalogPictureAsync(WantedStamp stamp)
+    {
+        var settings = _config.Settings;
+        var site = settings.CatalogPictureSiteName;
+
+        if (SearchUrlBuilder.IsHttpUrl(stamp.PictureImageUrl, out var remembered))
+        {
+            // Downloading it proves the remembered address still serves a picture before it is shown.
+            var (bytes, _) = await _fetcher.GetBytesAsync(remembered, CancellationToken.None);
+            if (bytes is not null) return (new StampPicture(stamp.PictureTitle, stamp.PictureImageUrl, stamp.PicturePageUrl), "");
+            // The remembered address no longer works (the dealer re-shot the stamp): look it up again.
+        }
+
+        var searchUri = SearchUrlBuilder.Build(settings.CatalogPictureSearchUrlTemplate, settings.CatalogPictureQueryFormat, stamp);
+        var page = await _browser.GetAsync(searchUri, CancellationToken.None);
+        if (page.Error is not null) return (null, $"{site} could not be read ({page.Error}).");
+        if (page.Status is < 200 or >= 300) return (null, $"{site} answered HTTP {page.Status}.");
+
+        var found = CatalogPictureFinder.Find(page.Html, page.FinalUri, stamp.Number);
+        if (found is null) return (null, $"{site} has no picture captioned exactly \"{stamp.Number}\".");
+
+        var (image, error) = await _fetcher.GetBytesAsync(new Uri(found.ImageUrl), CancellationToken.None);
+        if (image is null) return (null, $"The picture on {site} could not be downloaded ({error}).");
+
+        RememberPicture(stamp, found);
+        return (found, "");
+    }
+
+    private void RememberPicture(WantedStamp stamp, StampPicture found)
+    {
+        if (!_config.Wanted.Contains(stamp)) return;   // removed while the look-up ran
+        var before = (stamp.PictureTitle, stamp.PictureImageUrl, stamp.PicturePageUrl);
+        (stamp.PictureTitle, stamp.PictureImageUrl, stamp.PicturePageUrl) = (found.Title, found.ImageUrl, found.PageUrl);
+        try
+        {
+            _store.SaveConfig(_config);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            // Not remembering only costs a repeat look-up next time; the picture is still shown.
+            (stamp.PictureTitle, stamp.PictureImageUrl, stamp.PicturePageUrl) = before;
+            Log($"Could not remember the picture of {stamp.Key}: {ex.Message}");
         }
     }
 

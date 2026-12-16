@@ -27,7 +27,15 @@ public sealed class AppSettings
     public string EbayDefaultMarketplaceId { get; set; } = "EBAY_US";
     public int EbayPageSize { get; set; } = 200;
 
-    /// <summary>Page shown when a Scott number is clicked; {query} is replaced by the picture search words.</summary>
+    /// <summary>Dealer catalogue searched for a stamp's picture; its results show "number - description" pictures.</summary>
+    public string CatalogPictureSiteName { get; set; } = "mysticstamp.com";
+    public string CatalogPictureSearchUrlTemplate { get; set; } = "https://www.mysticstamp.com/shop/?search_query={query}";
+    public string CatalogPictureQueryFormat { get; set; } = "{number}";
+
+    /// <summary>Countries (as typed on the want list) the catalogue covers; others go straight to the image search.</summary>
+    public List<string> CatalogPictureCountries { get; set; } = new() { "US", "USA", "United States" };
+
+    /// <summary>Image search used when the catalogue has no picture; {query} is replaced by the search words.</summary>
     public string StampPictureUrlTemplate { get; set; } = "https://www.bing.com/images/search?q={query}";
     public string StampPictureQueryFormat { get; set; } = "{country} Scott {number} stamp";
 }
@@ -53,6 +61,11 @@ public sealed class WantedStamp
 
     /// <summary>False leaves the stamp on the list but out of searches; its saved listings stay as they were.</summary>
     public bool Include { get; set; } = true;
+
+    /// <summary>Catalogue picture found for this stamp, remembered so it is looked up only once.</summary>
+    public string PictureTitle { get; set; } = "";
+    public string PictureImageUrl { get; set; } = "";
+    public string PicturePageUrl { get; set; } = "";
 
     public string Key => (Country.Trim() + " " + Number.Trim()).Trim().ToUpperInvariant();
 }

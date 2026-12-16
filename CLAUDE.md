@@ -42,6 +42,7 @@ Core files, each the single owner of its concern:
 | `ResultMerger.cs` | Previous results + outcomes -> new results (removed / new / carried over). |
 | `SiteResearcher.cs` | "Research" for a website name: eBay -> API instructions; otherwise plain pass, then browser pass if refused/empty; robots.txt, search address discovery, listing link pattern, instructions. |
 | `LinkShape.cs`, `RobotsRules.cs` | Helpers for research. |
+| `CatalogPictureFinder.cs` | Stamp picture from a dealer catalogue's search page (Mystic): the image whose caption starts with exactly "`<number> - `". Mystic's results are script-rendered, so the page must be read through the built-in browser. |
 
 App files beyond the forms:
 
@@ -50,7 +51,7 @@ App files beyond the forms:
 | `BrowserFetcher.cs` / `BrowserForm.cs` | `IPageFetcher` over WebView2. All WebView2 calls on the UI thread; `GetAsync` posts to it; one page at a time. Profile in `<data>/browser`. |
 | `CredentialStore.cs` | eBay keys in `credentials.json`; secret DPAPI-encrypted (CurrentUser). **Never log, print or commit the secret.** |
 | `EbayKeysForm.cs` | Enter/replace/remove the keys. |
-| `StampPictureForm.cs` | Pop-up that loads the configured picture page (image search) for one stamp in WebView2, sharing the browser profile. |
+| `StampPictureForm.cs` | Pop-up for one stamp, drawn in WebView2 (sharing the browser profile): the catalogue picture found by `CatalogPictureFinder` (Core), or the configured image search when the catalogue has none. WebView2, not a PictureBox, because the picture host serves some files as WebP. |
 
 ## Commands
 
@@ -89,6 +90,10 @@ use that for any manual testing so real data is untouched):
   (eBay API sites: without a marketplace).
 - Every stored listing has an http(s) link to its own page on the website (`Listing.Url`);
   `ResultMerger` drops anything without one and the grid shows it as a clickable link.
+- The stamp picture is only ever the catalogue image captioned with exactly the wanted number
+  (never a variety such as 65b, never the "coming soon" placeholder); otherwise the pop-up shows the
+  image search and says why. A found picture is remembered on the wanted stamp and forgotten when
+  its country or number is edited.
 - eBay addresses are never fetched as web pages; they go to the API.
 - The eBay secret never appears in logs, errors, or the UI after entry.
 - All network work is awaited off the UI thread; all control updates happen on the UI thread.

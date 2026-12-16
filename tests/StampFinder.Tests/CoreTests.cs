@@ -762,4 +762,66 @@ public class WantedIncludeTests
         Assert.Equal("https://www.bing.com/images/search?q=US%20Scott%20C3a%20stamp", address.AbsoluteUri);
         Assert.Empty(ConfigValidator.ValidateSettings(settings));
     }
+
+    private const string CatalogPage = @"
+        <html><body><ul class=""productGrid"">
+          <li class=""product""><article class=""card"">
+            <figure class=""card-figure""><a href=""/65b-1861-3c-washington-laid-paper/"" class=""card-figure__link"">
+              <img src=""https://cdn.example/images/stencil/640w/new-image-coming-soon.jpg"" alt=""65 - placeholder only""></a></figure></article></li>
+          <li class=""product""><article class=""card"">
+            <figure class=""card-figure""><a href=""/65-e15h-essay/""><img src=""https://cdn.example/640w/essay.jpg"" alt=""65-E15h - 1861 3c Essay""></a></figure></article></li>
+          <li class=""product""><article class=""card"">
+            <figure class=""card-figure""><a href=""/765-farley/""><img src=""https://cdn.example/640w/765.jpg"" alt=""765 - 1935 Farley""></a></figure></article></li>
+          <li class=""product""><article class=""card"">
+            <figure class=""card-figure""><a href=""/65-1861-62-3c-washington-rose-perf-12/"">
+              <img src=""https://cdn.example/640w/products/519/340546.jpg"" alt=""65 - 1861-62 3c Washington, Rose, Perf. 12""></a></figure>
+            <h3 class=""card-title""><a href=""/65-1861-62-3c-washington-rose-perf-12/"">65 - 1861-62 3c Washington</a></h3></article></li>
+          <li class=""product""><article class=""card"">
+            <div class=""wrap""><img data-src=""/img/c3a.jpg"" src=""data:image/gif;base64,AAAA"" alt=""c3a - Inverted Jenny""></div>
+            <a href=""/c3a-jenny/"">details</a></article></li>
+        </ul></body></html>
+        ";
+
+    private static readonly Uri CatalogUri = new("https://catalog.example/shop/?search_query=65");
+
+    [Fact]
+    public void Catalog_picture_is_the_one_captioned_with_exactly_the_wanted_number()
+    {
+        var found = CatalogPictureFinder.Find(CatalogPage, CatalogUri, "65");
+        Assert.NotNull(found);
+        Assert.Equal("65 - 1861-62 3c Washington, Rose, Perf. 12", found!.Title);
+        Assert.Equal("https://cdn.example/640w/products/519/340546.jpg", found.ImageUrl);
+        Assert.Equal("https://catalog.example/65-1861-62-3c-washington-rose-perf-12/", found.PageUrl);
+    }
+
+    [Fact]
+    public void Catalog_picture_ignores_case_uses_lazy_sources_and_finds_a_link_beside_the_picture()
+    {
+        var found = CatalogPictureFinder.Find(CatalogPage, CatalogUri, "C3a");
+        Assert.NotNull(found);
+        Assert.Equal("https://catalog.example/img/c3a.jpg", found!.ImageUrl);
+        Assert.Equal("https://catalog.example/c3a-jenny/", found.PageUrl);
+    }
+
+    [Fact]
+    public void Catalog_picture_is_not_found_for_varieties_placeholders_or_missing_numbers()
+    {
+        Assert.Null(CatalogPictureFinder.Find(CatalogPage, CatalogUri, "65b"));
+        Assert.Null(CatalogPictureFinder.Find(CatalogPage, CatalogUri, "5"));
+        Assert.Null(CatalogPictureFinder.Find(CatalogPage, CatalogUri, "66"));
+        Assert.Null(CatalogPictureFinder.Find("<html><body>Nothing here</body></html>", CatalogUri, "65"));
+    }
+
+    [Fact]
+    public void Catalog_picture_covers_only_the_configured_countries()
+    {
+        var settings = new AppSettings();
+        Assert.True(CatalogPictureFinder.Covers(settings, new WantedStamp { Country = "us", Number = "65" }));
+        Assert.False(CatalogPictureFinder.Covers(settings, new WantedStamp { Country = "Canada", Number = "65" }));
+        var address = SearchUrlBuilder.Build(settings.CatalogPictureSearchUrlTemplate, settings.CatalogPictureQueryFormat, Make.Stamp("C3a"));
+        Assert.Equal("https://www.mysticstamp.com/shop/?search_query=C3a", address.AbsoluteUri);
+
+        settings.CatalogPictureSearchUrlTemplate = "https://www.mysticstamp.com/shop/";
+        Assert.Contains(ConfigValidator.ValidateSettings(settings), e => e.Contains("CatalogPictureSearchUrlTemplate"));
+    }
 }

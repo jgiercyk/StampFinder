@@ -62,6 +62,13 @@ public static class ConfigValidator
         if (!(s.StampPictureUrlTemplate ?? "").Contains(SearchUrlBuilder.QueryToken, StringComparison.OrdinalIgnoreCase) ||
             !SearchUrlBuilder.IsHttpUrl((s.StampPictureUrlTemplate ?? "").Replace(SearchUrlBuilder.QueryToken, "x", StringComparison.OrdinalIgnoreCase), out _))
             errors.Add("Settings.StampPictureUrlTemplate must be a web address containing {query}.");
+        if (!(s.CatalogPictureSearchUrlTemplate ?? "").Contains(SearchUrlBuilder.QueryToken, StringComparison.OrdinalIgnoreCase) ||
+            !SearchUrlBuilder.IsHttpUrl((s.CatalogPictureSearchUrlTemplate ?? "").Replace(SearchUrlBuilder.QueryToken, "x", StringComparison.OrdinalIgnoreCase), out _))
+            errors.Add("Settings.CatalogPictureSearchUrlTemplate must be a web address containing {query}.");
+        if (!(s.CatalogPictureQueryFormat ?? "").Contains(SearchUrlBuilder.NumberToken, StringComparison.OrdinalIgnoreCase))
+            errors.Add("Settings.CatalogPictureQueryFormat must contain {number}.");
+        if (string.IsNullOrWhiteSpace(s.CatalogPictureSiteName)) errors.Add("Settings.CatalogPictureSiteName must not be empty.");
+        if (s.CatalogPictureCountries is null) errors.Add("Settings.CatalogPictureCountries must be a list (it may be empty).");
         if (!(s.StampPictureQueryFormat ?? "").Contains(SearchUrlBuilder.NumberToken, StringComparison.OrdinalIgnoreCase))
             errors.Add("Settings.StampPictureQueryFormat must contain {number}.");
         if (s.EbayPageSize is < 1 or > EbayMaxPageSize) errors.Add($"Settings.EbayPageSize must be 1-{EbayMaxPageSize}.");
