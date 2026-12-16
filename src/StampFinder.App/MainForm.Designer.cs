@@ -35,6 +35,11 @@ partial class MainForm
         this.cancelButton = new System.Windows.Forms.ToolStripButton();
         this.toolSeparator = new System.Windows.Forms.ToolStripSeparator();
         this.newOnlyButton = new System.Windows.Forms.ToolStripButton();
+        this.filterSeparator = new System.Windows.Forms.ToolStripSeparator();
+        this.stampFilterLabel = new System.Windows.Forms.ToolStripLabel();
+        this.stampFilterBox = new System.Windows.Forms.ToolStripComboBox();
+        this.clearSeparator = new System.Windows.Forms.ToolStripSeparator();
+        this.clearResultsButton = new System.Windows.Forms.ToolStripButton();
         this.statusStrip = new System.Windows.Forms.StatusStrip();
         this.statusLabel = new System.Windows.Forms.ToolStripStatusLabel();
         this.progressBar = new System.Windows.Forms.ToolStripProgressBar();
@@ -186,7 +191,12 @@ partial class MainForm
             this.searchButton,
             this.cancelButton,
             this.toolSeparator,
-            this.newOnlyButton});
+            this.newOnlyButton,
+            this.filterSeparator,
+            this.stampFilterLabel,
+            this.stampFilterBox,
+            this.clearSeparator,
+            this.clearResultsButton});
         this.toolStrip.Location = new System.Drawing.Point(0, 24);
         this.toolStrip.Name = "toolStrip";
         this.toolStrip.Padding = new System.Windows.Forms.Padding(6, 2, 6, 2);
@@ -225,6 +235,24 @@ partial class MainForm
         this.newOnlyButton.Size = new System.Drawing.Size(92, 20);
         this.newOnlyButton.Text = "Show new only";
         this.newOnlyButton.CheckedChanged += new System.EventHandler(this.newOnlyButton_CheckedChanged);
+        this.filterSeparator.Name = "filterSeparator";
+        this.filterSeparator.Size = new System.Drawing.Size(6, 23);
+        this.stampFilterLabel.Name = "stampFilterLabel";
+        this.stampFilterLabel.Size = new System.Drawing.Size(73, 20);
+        this.stampFilterLabel.Text = "Show stamp:";
+        this.stampFilterBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+        this.stampFilterBox.Name = "stampFilterBox";
+        this.stampFilterBox.Size = new System.Drawing.Size(120, 23);
+        this.stampFilterBox.ToolTipText = "Show only the listings for one Scott number";
+        this.stampFilterBox.SelectedIndexChanged += new System.EventHandler(this.stampFilterBox_SelectedIndexChanged);
+        this.clearSeparator.Name = "clearSeparator";
+        this.clearSeparator.Size = new System.Drawing.Size(6, 23);
+        this.clearResultsButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+        this.clearResultsButton.Name = "clearResultsButton";
+        this.clearResultsButton.Size = new System.Drawing.Size(80, 20);
+        this.clearResultsButton.Text = "Clear Results";
+        this.clearResultsButton.ToolTipText = "Remove all saved listings and empty the log; the next search starts fresh";
+        this.clearResultsButton.Click += new System.EventHandler(this.clearResultsButton_Click);
         //
         // statusStrip
         //
@@ -724,6 +752,11 @@ partial class MainForm
     private System.Windows.Forms.ToolStripButton cancelButton;
     private System.Windows.Forms.ToolStripSeparator toolSeparator;
     private System.Windows.Forms.ToolStripButton newOnlyButton;
+    private System.Windows.Forms.ToolStripSeparator filterSeparator;
+    private System.Windows.Forms.ToolStripLabel stampFilterLabel;
+    private System.Windows.Forms.ToolStripComboBox stampFilterBox;
+    private System.Windows.Forms.ToolStripSeparator clearSeparator;
+    private System.Windows.Forms.ToolStripButton clearResultsButton;
     private System.Windows.Forms.StatusStrip statusStrip;
     private System.Windows.Forms.ToolStripStatusLabel statusLabel;
     private System.Windows.Forms.ToolStripProgressBar progressBar;

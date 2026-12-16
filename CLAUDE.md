@@ -78,7 +78,9 @@ use that for any manual testing so real data is untouched):
   the item link pattern matched), never by title or full URL.
 - A search that fails (HTTP error, timeout, bot-check page) is never treated as "nothing for sale":
   the earlier listings for that website/stamp are kept and the website shows FAILED.
-- A cancelled search changes nothing on disk.
+- A cancelled search changes nothing on disk. Starting a search blanks the results window and log
+  on screen only; saved listings are still needed to work out what is new or removed.
+- Clear Results is the only thing that deletes all saved listings, and it asks first.
 - A wanted stamp with `Include` false is not searched; its saved listings are carried over, not removed.
   Stamps saved before `Include` existed load as included.
 - Research never enables a website; the user ticks Enabled after reading the instructions.

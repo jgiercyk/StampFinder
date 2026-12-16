@@ -12,6 +12,7 @@ public partial class MainForm : Form
     private const string TimeFormat = "yyyy-MM-dd HH:mm";
     private const string NewMarker = "NEW";
     private const int LogTrimSlack = 50;
+    private const string AllStampsChoice = "All stamps";
 
     private readonly DataStore _store;
     private readonly HttpPageFetcher _fetcher;
@@ -28,6 +29,7 @@ public partial class MainForm : Form
     private bool _closeAfterSearch;
     private bool _refreshingSites;
     private bool _refreshingWanted;
+    private bool _refreshingFilter;
     private StampPictureForm? _pictureForm;
 
     public MainForm(DataStore store, AppConfig config, ResultsFile results)
@@ -374,6 +376,9 @@ public partial class MainForm : Form
 
         _searchCancel = new CancellationTokenSource();
         SetSearching(true);
+        // A new search starts with an empty window; the saved listings are untouched until it finishes.
+        logBox.Clear();
+        RefreshResults();
         Log($"Search started: {wanted.Count} stamp(s) on {sites.Count} website(s).");
         var progress = new Progress<SearchProgress>(OnSearchProgress);
 
@@ -433,6 +438,7 @@ public partial class MainForm : Form
         searchButton.Enabled = searchNowItem.Enabled = !searching;
         cancelButton.Enabled = cancelItem.Enabled = searching;
         ebayKeysItem.Enabled = !searching;
+        clearResultsButton.Enabled = !searching;
         leftTabs.Enabled = !searching;
         progressBar.Visible = searching;
         if (!searching) progressBar.Value = 0;
@@ -442,8 +448,19 @@ public partial class MainForm : Form
 
     private void RefreshResults()
     {
+        if (_searchCancel is not null)
+        {
+            resultsGrid.Rows.Clear();
+            resultsGrid.Visible = false;
+            emptyLabel.Text = "Searching...\nResults appear here when the search finishes.";
+            emptyLabel.Visible = true;
+            return;
+        }
+
         var all = _results.Listings;
+        var stamp = RefreshStampFilter();
         var shown = all
+            .Where(l => stamp is null || l.WantedKey == stamp)
             .Where(l => !newOnlyButton.Checked || l.IsNew)
             .OrderByDescending(l => l.IsNew)
             .ThenBy(l => l.WantedKey, new NaturalComparer())
@@ -467,7 +484,9 @@ public partial class MainForm : Form
         resultsGrid.ResumeLayout();
         resultsGrid.ClearSelection();
 
-        emptyLabel.Text = EmptyMessage(all.Count);
+        emptyLabel.Text = stamp is not null && all.Count > 0 && !newOnlyButton.Checked
+            ? $"No listings for {stamp}.\nChoose '{AllStampsChoice}' to see every listing."
+            : EmptyMessage(all.Count);
         emptyLabel.Visible = shown.Count == 0;
         resultsGrid.Visible = shown.Count > 0;
 
@@ -491,6 +510,59 @@ public partial class MainForm : Form
     }
 
     private void newOnlyButton_CheckedChanged(object sender, EventArgs e) => RefreshResults();
+
+    /// <summary>
+    /// Rebuilds the stamp drop-down from the want list and the saved listings, keeping the current
+    /// choice when it still exists. Returns the stamp to show, or null for all.
+    /// </summary>
+    private string? RefreshStampFilter()
+    {
+        var chosen = stampFilterBox.SelectedIndex > 0 ? (string)stampFilterBox.SelectedItem : null;
+        var keys = _config.Wanted.Select(w => w.Key)
+            .Union(_results.Listings.Select(l => l.WantedKey))
+            .OrderBy(k => k, new NaturalComparer())
+            .ToList();
+
+        _refreshingFilter = true;
+        stampFilterBox.Items.Clear();
+        stampFilterBox.Items.Add(AllStampsChoice);
+        stampFilterBox.Items.AddRange(keys.Cast<object>().ToArray());
+        stampFilterBox.SelectedIndex = chosen is null ? 0 : Math.Max(0, keys.IndexOf(chosen) + 1);
+        _refreshingFilter = false;
+        return stampFilterBox.SelectedIndex > 0 ? (string)stampFilterBox.SelectedItem : null;
+    }
+
+    private void stampFilterBox_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        if (!_refreshingFilter) RefreshResults();
+    }
+
+    private void clearResultsButton_Click(object sender, EventArgs e)
+    {
+        if (_searchCancel is not null) return;
+        if (_results.Listings.Count > 0)
+        {
+            var answer = MessageBox.Show(this,
+                $"Remove all {_results.Listings.Count} saved listing(s)?\n\nThe next search will show everything it finds as NEW.",
+                Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
+            if (answer != DialogResult.OK) return;
+        }
+
+        var removed = _results.Listings.Count;
+        try
+        {
+            _results.Listings.Clear();
+            _store.SaveResults(_results);
+            logBox.Clear();
+            Log($"Results cleared: {removed} saved listing(s) removed.");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            ShowProblem("The results could NOT be cleared: " + ex.Message);
+            ReloadFromDisk();
+        }
+        RefreshResults();
+    }
 
     private void resultsGrid_CellContentClick(object sender, DataGridViewCellEventArgs e)
     {

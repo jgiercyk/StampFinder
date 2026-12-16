@@ -38,6 +38,13 @@ dotnet test
    click the link (or double-click the row) to open it in your browser, or right-click to copy it.
    A listing without such a link is never stored.
 
+   - **Show stamp** drop-down: show only the listings for one Scott number, or "All stamps".
+   - **Show new only**: show only listings that first appeared in the last search.
+   - **Clear Results**: removes every saved listing and empties the log (it asks first). The next
+     search then shows everything it finds as NEW.
+   - Starting a search empties the results window and the log; the results reappear when the
+     search finishes. The saved listings are only replaced then, so cancelling brings them back.
+
 ### How a website is read
 
 Research picks one of three methods; you can change it under **How to read the site**.
