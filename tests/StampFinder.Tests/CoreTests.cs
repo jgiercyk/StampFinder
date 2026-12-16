@@ -837,6 +837,12 @@ public class WantedIncludeTests
     [InlineData("US Scott #1230-1260 Complete Set of 35, MNH", ListingType.Collection)]
     [InlineData("Lot 126 United States SC#65 3c Rose", ListingType.Individual)]
     [InlineData("LOT #36 US Scott 65 used", ListingType.Individual)]
+    [InlineData("MOstamps - US #1173 Mint OG NH Grade 100 with PSE Cert - Lot # MO-5146 SMQ $160", ListingType.Individual)]
+    [InlineData("MOstamps - US Scott #1173 XF-Sup Mint OG NH - Lot # HS-E152", ListingType.Individual)]
+    [InlineData("US Scott 65 used Lot: A12", ListingType.Individual)]
+    [InlineData("US Scott 65 used, lot no. 44", ListingType.Individual)]
+    [InlineData("Lot of  8 - 4 cent Echo 1 stamps Scott #1173 MNH 1960", ListingType.Collection)]
+    [InlineData("US 65 nice lot, used", ListingType.Collection)]
     [InlineData("US Scott 65 3c rose Washington used F-VF", ListingType.Individual)]
     [InlineData("US 65 used, Lothrop Mass. cancel, collectible", ListingType.Individual)]
     [InlineData("1260 Amateur Radio, F/VF NH, STOCK PHOTO", ListingType.Individual)]
@@ -899,7 +905,8 @@ public class WantedIncludeTests
     }
 
     [Theory]
-    [InlineData("STAMP US SCOTT 1260 Amateur Radio 5 CENT 1964", "", "Collections, Lots > Stamps > United States", ListingType.Collection)]
+    [InlineData("STAMP US SCOTT 1260 Amateur Radio 5 CENT 1964", "", "Collections, Lots > Stamps > United States", ListingType.Individual)]
+    [InlineData("US SCOTT 1260 lot of 5", "", "1941-Now: Unused > Stamps > United States", ListingType.Collection)]
     [InlineData("US Scott 1260 Amateur Radio", "", "Plate Blocks/Multiples > Stamps > United States", ListingType.PlateBlock)]
     [InlineData("US Scott 1260 Amateur Radio", "", "1981-90 > Stamps > United States > Covers > FDCs (1951-Now)", ListingType.FirstDayCover)]
     [InlineData("US Scott 1260 Amateur Radio", "First Day Cover", "", ListingType.FirstDayCover)]

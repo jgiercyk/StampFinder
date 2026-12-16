@@ -93,7 +93,9 @@ use that for any manual testing so real data is untouched):
 - Condition (New / Used / Unspecified) and type (Individual, PlateBlock, Sheet, Collection,
   FirstDayCover, Other) are worked out at display time by `ListingClassifier`, never stored: from
   the title first, then from what the website said (`Listing.SourceCondition` / `SourceFormat`).
-  Nothing said = Individual, Unspecified. A plate block is never a Collection. Type order: first day
+  Nothing said = Individual, Unspecified. A plate block is never a Collection. Collection is only
+  ever taken from the title, never from the website's category (eBay sellers file singles under
+  "Collections, Lots"). "Lot" followed by a number or reference ("Lot # MO-5146") is a label. Type order: first day
   cover, number range covering the wanted stamp (Collection), plate block, sheet, other multiple,
   "single", group word (Collection).
 - Only a Collection that is not a number range is red (`GroupResultColor`); new rows keep the bold font.

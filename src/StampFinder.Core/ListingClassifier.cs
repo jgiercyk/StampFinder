@@ -35,8 +35,9 @@ public readonly record struct ListingTraits(StampCondition Condition, ListingTyp
 /// Type, first match wins: first day cover; a run of catalogue numbers covering the wanted number
 /// (a collection); plate block; sheet; another multiple (pair, strip, block); "single"; a group
 /// word (collection, lot, set). A plate block is never a collection. A group word from the
-/// "numbered label" list directly followed by a number is an auction label, not a group:
-/// "Lot 126 United States #65" is one stamp, "Lot of 12" is a group.
+/// "numbered label" list followed by a number or reference is a dealer's label, not a group:
+/// "Lot 126 United States #65" and "Lot # MO-5146" are one stamp, "Lot of 12" is a group.
+/// "Collection" is only ever taken from the title, never from the website's category.
 ///
 /// All words come from settings and match as whole words, singular or plural.
 /// </summary>
@@ -45,7 +46,8 @@ public sealed class ListingClassifier
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
     private const string NotInsideAWord = @"(?![\p{L}\p{N}])";
     private const string NotAfterAWord = @"(?<![\p{L}\p{N}])";
-    private const string NotANumberedLabel = @"(?!\s*(?:#|no\.?|number)?\s*\d)";
+    // "Lot 126", "LOT #97149", "Lot # MO-5146", "Lot: 12", "Lot HS-E152" are a dealer's reference, not a group.
+    private const string NotANumberedLabel = @"(?!\s*(?:[#:]|no\.?(?![\p{L}])|number(?![\p{L}]))|\s*[A-Za-z]{0,4}-?\d)";
     private const int MinAbbreviatedDigits = 2;
     private const string CatalogNumber = @"[A-Za-z]{0,3}\d+(?:[A-Za-z]{1,2}\d+)?[A-Za-z]?";
 
@@ -105,7 +107,9 @@ public sealed class ListingClassifier
             var type = isRange && !Has(_firstDay, title)
                 ? ListingType.Collection
                 // The site's condition can also say what the item is ("First Day Cover").
-                : TypeIn(title) ?? TypeIn(sourceFormat + " | " + sourceCondition) ?? ListingType.Individual;
+                // The site's word is not taken for "collection": sellers file single stamps under
+                // catch-all categories such as eBay's "Collections, Lots". Only the title can say that.
+                : TypeIn(title, groupsToo: true) ?? TypeIn(sourceFormat + " | " + sourceCondition, groupsToo: false) ?? ListingType.Individual;
             return new ListingTraits(condition, type, isRange && type == ListingType.Collection);
         }
         catch (RegexMatchTimeoutException)
@@ -124,14 +128,14 @@ public sealed class ListingClassifier
         return isNew ? StampCondition.New : StampCondition.Used;
     }
 
-    private ListingType? TypeIn(string? text)
+    private ListingType? TypeIn(string? text, bool groupsToo)
     {
         if (Has(_firstDay, text)) return ListingType.FirstDayCover;
         if (Has(_plateBlock, text)) return ListingType.PlateBlock;
         if (Has(_sheet, text)) return ListingType.Sheet;
         if (Has(_multiple, text)) return ListingType.Other;
         if (Has(_single, text)) return ListingType.Individual;
-        if (Has(_group, text)) return ListingType.Collection;
+        if (groupsToo && Has(_group, text)) return ListingType.Collection;
         return null;
     }
 
