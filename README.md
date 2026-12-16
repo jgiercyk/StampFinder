@@ -23,7 +23,7 @@ dotnet test
 1. **Wanted Stamps tab** - type a country (default `US`) and a Scott number (`65`, `C3a`, `RW1`),
    optionally a note, and click **Add New**.
    - **Search** tick box: untick a stamp to leave it on the list but skip it in searches. Its
-     listings disappear from the results while it is unticked and come back when it is ticked again.
+     listings are not shown, and the next finished search removes them for good.
    - **Edit**: click a stamp's row, change the boxes below, click **Save Changes**. Changing the
      country or number makes it a different stamp, so listings saved for the old one are dropped.
    - **Picture**: click the Scott number to open a pop-up with the stamp's catalogue picture from
@@ -43,16 +43,16 @@ dotnet test
 
    - **Show stamp** drop-down: show only the listings for one Scott number, or "All stamps".
      It lists only the stamps ticked in the Search column.
-   - **Red rows** are listings whose title says they are more than one stamp: a multiple of one
-     stamp (pair, block, plate block, strip) or a group (collection, accumulation, batch, lot,
-     set and similar words). New ones are still bold. The word lists are in the settings
-     (`MultipleListingWords`, `GroupListingWords`).
+   - **Red rows** are listings whose title says they are a mix of stamps: a collection,
+     accumulation, batch, lot, set and similar words (`GroupListingWords` in the settings). New ones
+     are still bold.
+   - **Multiples of the one stamp** (pair, block, plate block, strip) and **number ranges** such as
+     "Scott #1242-1260" that cover your stamp are listed in the normal colour, never red.
    - **Never shown**: listings whose title has an unwanted word - sheets and baseball cards by
      default (`ExcludedListingWords` in the settings). For eBay, also put `260` (Stamps) in the
      website's **eBay category** box so non-stamp items are not returned in the first place.
-   - **Number ranges** such as "Scott #1242-1260" that cover your stamp are listed but never red.
-   - **All listings / Individual stamps only / Not individual stamps** drop-down: show everything,
-     only single stamps, or only the multiples, groups and number ranges.
+   - **All listings / Single stamps / Multiples / Collections, lots, ranges** drop-down: show one
+     kind of listing.
    - **Show new only**: show only listings that first appeared in the last search.
    - **Clear Results**: removes every saved listing and empties the log (it asks first). The next
      search then shows everything it finds as NEW.
@@ -141,7 +141,7 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `GroupResultColor` | `#FF9E9E` | Highlight colour for listings that are a group of stamps (collection, lot, set...) |
 | `GroupListingWords` | `collection`, `accumulation`, `batch`, `lot`, `group`, `set`, ... | Title words that mark a listing as a group of stamps. Whole words only; plurals match too. Add or remove words to taste |
 | `ExcludedListingWords` | `sheet`, `sheetlet`, `baseball`, `topps`, `trading card`, ... | Title words for listings you do not want; they are never shown or counted |
-| `MultipleListingWords` | `pair`, `block`, `strip`, `pane`, ... | Title words that mark a listing as several copies of one stamp (also shown red) |
+| `MultipleListingWords` | `pair`, `block`, `strip`, `pane`, ... | Title words that mark a listing as several copies of the one stamp (not red; they win over the group words) |
 | `ScottRangeSeparators` | `-`, `/`, `to`, `thru`, ... | What joins the two numbers of a catalogue-number range in a title |
 | `GroupNumberedLabelWords` | `lot` | Words that are just a label when a number follows, so "Lot 126" is not treated as a group but "Lot of 12" is |
 | `BrowserSettleMs` | `2500` | How long the built-in browser lets a page's scripts run before reading it |

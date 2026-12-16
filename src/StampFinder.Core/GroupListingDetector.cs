@@ -9,14 +9,18 @@ public enum ListingKind
     Single,
     /// <summary>A run of catalogue numbers that includes the wanted one ("#1230-1260").</summary>
     Range,
-    /// <summary>Several stamps: a multiple of one stamp (pair, block, sheet) or a collection, lot, set...</summary>
+    /// <summary>Several copies of the one stamp: a pair, a block, a plate block, a strip.</summary>
+    Multiple,
+    /// <summary>A mix of stamps: a collection, an accumulation, a lot, a set...</summary>
     Group,
 }
 
 /// <summary>
 /// Classifies a listing title. A title naming a run of catalogue numbers that covers the wanted
-/// number is a Range, whatever else it says. Otherwise a title containing one of the configured
-/// group or multiple words (whole words, singular or plural) is a Group. A word from the
+/// number is a Range, whatever else it says. Otherwise a title with one of the configured multiple
+/// words (pair, block...) is a Multiple - a plate block is not a collection, and a collection of
+/// one stamp is rare, so this wins over the group words. Otherwise a title with a group word is a
+/// Group. Words match whole, singular or plural. A word from the
 /// "numbered label" list directly followed by a number is an auction label, not a group:
 /// "Lot 126 United States #65" is one stamp, "Lot of 12" is a group. Separately, IsExcluded says
 /// whether a title is something the user does not want listed at all.
@@ -34,12 +38,14 @@ public sealed class GroupListingDetector
 
     private readonly Regex? _words;
     private readonly Regex? _excluded;
+    private readonly Regex? _multiples;
     private readonly Regex? _range;
 
     public GroupListingDetector(AppSettings settings)
     {
         var labels = new HashSet<string>(Clean(settings.GroupNumberedLabelWords), StringComparer.OrdinalIgnoreCase);
-        _words = WordPattern(Clean(settings.GroupListingWords).Concat(Clean(settings.MultipleListingWords)), labels);
+        _words = WordPattern(Clean(settings.GroupListingWords), labels);
+        _multiples = WordPattern(Clean(settings.MultipleListingWords), labels);
         _excluded = WordPattern(Clean(settings.ExcludedListingWords), new HashSet<string>());
 
         var separators = Clean(settings.ScottRangeSeparators)
@@ -92,6 +98,7 @@ public sealed class GroupListingDetector
         try
         {
             if (CoversWanted(title, wantedNumber)) return ListingKind.Range;
+            if (_multiples is not null && _multiples.IsMatch(title)) return ListingKind.Multiple;
             return _words is not null && _words.IsMatch(title) ? ListingKind.Group : ListingKind.Single;
         }
         catch (RegexMatchTimeoutException)

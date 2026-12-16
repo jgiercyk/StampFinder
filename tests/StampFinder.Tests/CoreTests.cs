@@ -716,7 +716,7 @@ public class CardExtractionTests
 public class WantedIncludeTests
 {
     [Fact]
-    public async Task Excluded_stamps_are_not_searched_and_their_saved_listings_stay()
+    public async Task Excluded_stamps_are_not_searched_and_a_finished_search_drops_their_listings()
     {
         var config = Make.Config("65", "73");
         var before = ResultMerger.Merge(new ResultsFile(),
@@ -730,7 +730,7 @@ public class WantedIncludeTests
         Assert.Single(fetcher.Requested);
 
         var after = ResultMerger.Merge(before, outcomes, config, Make.T2).Results;
-        Assert.Equal(new[] { "US 65", "US 73" }, after.Listings.Select(l => l.WantedKey).OrderBy(k => k));
+        Assert.Equal("US 65", Assert.Single(after.Listings).WantedKey);
     }
 
     [Fact]
@@ -859,9 +859,11 @@ public class WantedIncludeTests
     private static bool Kind(GroupListingDetector detector, string title) => detector.Classify(title, "65") == ListingKind.Group;
 
     [Theory]
-    [InlineData("US Scott 1260 pair MNH", "1260", ListingKind.Group)]
-    [InlineData("#1260 5c Amateur Radio Plate Block of 4", "1260", ListingKind.Group)]
-    [InlineData("US 1260 strip of 3 used", "1260", ListingKind.Group)]
+    [InlineData("US Scott 1260 pair MNH", "1260", ListingKind.Multiple)]
+    [InlineData("#1260 5c Amateur Radio Plate Block of 4", "1260", ListingKind.Multiple)]
+    [InlineData("Album Treasures U S Scott # 1260 5c Amateur Radio Plate Block Mint NH", "1260", ListingKind.Multiple)]
+    [InlineData("US Scott 1260 collection of 40 used", "1260", ListingKind.Group)]
+    [InlineData("US 1260 strip of 3 used", "1260", ListingKind.Multiple)]
     [InlineData("US Stamp Scott #1230-1260, Commemoratives 1963-1964, Complete Set of 35", "1260", ListingKind.Range)]
     [InlineData("U.S. PLATE BLOCKS - 1964 - SCOTT #1242/1260 - LOT OF 16 MNH", "1260", ListingKind.Range)]
     [InlineData("US Scott 1242 - 1265 year set", "1260", ListingKind.Range)]

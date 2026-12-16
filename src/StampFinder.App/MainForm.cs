@@ -13,8 +13,8 @@ public partial class MainForm : Form
     private const string NewMarker = "NEW";
     private const int LogTrimSlack = 50;
     private const string AllStampsChoice = "All stamps";
-    private const int KindAll = 0, KindIndividual = 1, KindNotIndividual = 2;
-    private static readonly string[] KindChoices = { "All listings", "Individual stamps only", "Not individual stamps" };
+    private const int KindAll = 0;
+    private static readonly string[] KindChoices = { "All listings", "Single stamps", "Multiples (pairs, blocks)", "Collections, lots, ranges" };
 
     private readonly DataStore _store;
     private readonly HttpPageFetcher _fetcher;
@@ -553,7 +553,7 @@ public partial class MainForm : Form
         var kind = kindFilterBox.SelectedIndex;
         var shown = all
             .Where(l => stamp is null || l.WantedKey == stamp)
-            .Where(l => kind == KindAll || (kinds[l] == ListingKind.Single) == (kind == KindIndividual))
+            .Where(l => kind == KindAll || KindChoiceOf(kinds[l]) == kind)
             .Where(l => !newOnlyButton.Checked || l.IsNew)
             .OrderByDescending(l => l.IsNew)
             .ThenBy(l => l.WantedKey, new NaturalComparer())
@@ -571,7 +571,7 @@ public partial class MainForm : Form
             var row = resultsGrid.Rows[index];
             row.Tag = listing;
             // A group of stamps (collection, lot of 20...) is red whether new or not; new stays bold.
-            // A range of catalogue numbers is listed but not coloured.
+            // Only a mix of stamps is red; multiples of the one stamp and number ranges are not.
             var group = kinds[listing] == ListingKind.Group;
             if (group) row.DefaultCellStyle.BackColor = _groupColor;
             if (!listing.IsNew) continue;
@@ -633,6 +633,14 @@ public partial class MainForm : Form
     /// <summary>The Scott number a listing was found for; for a stamp since removed, the end of its key ("US 65").</summary>
     private static string WantedNumberOf(Listing listing, IReadOnlyDictionary<string, string> numbers) =>
         numbers.TryGetValue(listing.WantedKey, out var number) ? number : listing.WantedKey[(listing.WantedKey.LastIndexOf(' ') + 1)..];
+
+    /// <summary>Which drop-down choice (index into KindChoices) shows a listing of this kind.</summary>
+    private static int KindChoiceOf(ListingKind kind) => kind switch
+    {
+        ListingKind.Single => 1,
+        ListingKind.Multiple => 2,
+        _ => 3,
+    };
 
     private void kindFilterBox_SelectedIndexChanged(object sender, EventArgs e)
     {

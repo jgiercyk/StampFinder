@@ -30,7 +30,8 @@ public static class ResultMerger
     public static MergeResult Merge(ResultsFile previous, IReadOnlyCollection<PairOutcome> outcomes, AppConfig config, DateTime nowUtc)
     {
         var siteNames = new HashSet<string>(config.Sites.Select(s => s.Name), StringComparer.OrdinalIgnoreCase);
-        var wantedKeys = new HashSet<string>(config.Wanted.Select(w => w.Key));
+        // Only stamps ticked for searching keep results: a finished search leaves nothing behind for the others.
+        var wantedKeys = new HashSet<string>(config.Wanted.Where(w => w.Include).Select(w => w.Key));
         var succeeded = outcomes.Where(o => o.Success).ToDictionary(o => PairKey(o.Site, o.WantedKey), StringComparer.OrdinalIgnoreCase);
 
         var merged = new List<Listing>();
@@ -51,7 +52,7 @@ public static class ResultMerger
                 continue;
             }
 
-            // A failed or skipped search proves nothing about these listings, so they stay;
+            // A failed search (or a website not searched) proves nothing about these listings, so they stay;
             // they are no longer "new" because they did not first appear in this search.
             foreach (var listing in oldListings)
             {

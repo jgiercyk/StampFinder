@@ -249,8 +249,8 @@ partial class MainForm
         this.stampFilterBox.SelectedIndexChanged += new System.EventHandler(this.stampFilterBox_SelectedIndexChanged);
         this.kindFilterBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
         this.kindFilterBox.Name = "kindFilterBox";
-        this.kindFilterBox.Size = new System.Drawing.Size(160, 23);
-        this.kindFilterBox.ToolTipText = "Show every listing, only single stamps, or only listings that are not a single stamp (multiples, groups, number ranges)";
+        this.kindFilterBox.Size = new System.Drawing.Size(180, 23);
+        this.kindFilterBox.ToolTipText = "Show every listing, only single stamps, only multiples of one stamp, or only collections, lots and number ranges";
         this.kindFilterBox.SelectedIndexChanged += new System.EventHandler(this.kindFilterBox_SelectedIndexChanged);
         this.clearSeparator.Name = "clearSeparator";
         this.clearSeparator.Size = new System.Drawing.Size(6, 23);

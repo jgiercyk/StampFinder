@@ -42,7 +42,7 @@ Core files, each the single owner of its concern:
 | `ResultMerger.cs` | Previous results + outcomes -> new results (removed / new / carried over). |
 | `SiteResearcher.cs` | "Research" for a website name: eBay -> API instructions; otherwise plain pass, then browser pass if refused/empty; robots.txt, search address discovery, listing link pattern, instructions. |
 | `LinkShape.cs`, `RobotsRules.cs` | Helpers for research. |
-| `GroupListingDetector.cs` | Classifies a listing title as Single, Range (catalogue-number run covering the wanted number) or Group (whole-word match on `GroupListingWords` + `MultipleListingWords`; "Lot 126" is a label, not a group). Decided at display time from the title, never stored. |
+| `GroupListingDetector.cs` | Classifies a listing title as Single, Range (catalogue-number run covering the wanted number), Multiple (`MultipleListingWords`) or Group (`GroupListingWords`; "Lot 126" is a label, not a group). Decided at display time from the title, never stored. |
 | `CatalogPictureFinder.cs` | Stamp picture from a dealer catalogue's search page (Mystic): the image whose caption starts with exactly "`<number> - `". Mystic's results are script-rendered, so the page must be read through the built-in browser. |
 
 App files beyond the forms:
@@ -83,15 +83,17 @@ use that for any manual testing so real data is untouched):
 - A cancelled search changes nothing on disk. Starting a search blanks the results window and log
   on screen only; saved listings are still needed to work out what is new or removed.
 - Clear Results is the only thing that deletes all saved listings, and it asks first.
-- A wanted stamp with `Include` false is not searched and its listings are not shown or counted;
-  they are carried over in `results.json`, not removed, and reappear when it is ticked again.
+- A wanted stamp with `Include` false is not searched and its listings are never shown or counted.
+  A finished search removes them from `results.json` (results are only ever for the ticked stamps).
+  The app never ticks or unticks a stamp itself; that is the user's choice alone.
   Stamps saved before `Include` existed load as included.
 - Listings whose title matches `ExcludedListingWords` (sheets, baseball cards) are hidden and not
   counted, at display time; they stay in `results.json` so removing a word brings them back.
-- Listings are classified at display time as Single, Range or Group (`GroupListingDetector.Classify`).
-  Group (multiples of one stamp and collections/lots/sets) is shown red (`GroupResultColor`) whether
-  new or not; new ones keep the bold font. Range (catalogue numbers "from-to" covering the wanted
-  number) wins over Group and is listed but never red. The kind drop-down filters on Single vs not.
+- Listings are classified at display time as Single, Range, Multiple or Group
+  (`GroupListingDetector.Classify`), in that order of precedence after Single: a catalogue-number
+  run covering the wanted number is a Range; else a pair/block/strip word makes it a Multiple (a
+  plate block is not a collection); else a collection/lot/set word makes it a Group. Only Group is
+  red (`GroupResultColor`), whether new or not; new ones keep the bold font.
 - The "Show stamp" drop-down lists only wanted stamps ticked for searching (`Include` true).
 - Research never enables a website; the user ticks Enabled after reading the instructions.
 - Research does not fetch a search address that the site's robots.txt disallows.

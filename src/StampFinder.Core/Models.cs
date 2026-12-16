@@ -15,7 +15,7 @@ public sealed class AppSettings
     public int MaxLogFileBytes { get; set; } = 1_000_000;
     public string NewResultColor { get; set; } = "#FFF2A8";
 
-    /// <summary>Highlight for listings that are several stamps (a multiple, a collection, a lot...) rather than one.</summary>
+    /// <summary>Highlight for listings that are a mix of stamps (a collection, a lot, a set...) rather than the one stamp.</summary>
     public string GroupResultColor { get; set; } = "#FF9E9E";
 
     /// <summary>Title words (singular; plurals match too) that mean a group of stamps.</summary>
