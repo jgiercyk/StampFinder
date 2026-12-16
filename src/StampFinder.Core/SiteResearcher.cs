@@ -28,7 +28,6 @@ public sealed class SiteResearcher
     private const int MinLinksWithoutMention = 3;
     private const int MentionWeight = 5;
     private const int MinTextForRenderedPage = 400;
-    private const string EbayKeysPage = "https://developer.ebay.com/my/keys";
 
     private static readonly Regex SearchFieldName = new(
         @"^(q|s|k|kw|st|term|text|query|keywords?|_nkw|search.*|.*search(term|text|query)?)$",
@@ -137,8 +136,8 @@ public sealed class SiteResearcher
         if (_access.Ebay is null || !_access.Ebay.HasCredentials)
         {
             found.Add("No eBay API keys are stored in StampFinder yet, so I could not run a test search.");
-            steps.Add("Create a free developer account at https://developer.ebay.com (this is separate from your eBay buying account).");
-            steps.Add($"On the Application Keys page ({EbayKeysPage}) create a Production keyset.");
+            steps.Add($"Create a free developer account at {_settings.EbayDeveloperSiteUrl} (this is separate from your eBay buying account).");
+            steps.Add($"On the Application Keys page ({_settings.EbayKeysPageUrl}) create a Production keyset.");
             steps.Add("eBay only activates a production keyset after you subscribe to, or opt out of, 'Marketplace Account Deletion' notifications: click Notifications next to your App ID. StampFinder keeps only public listing titles, prices and links, no eBay user data, so the opt-out ('Not persisting eBay data', then the exemption form) is the fitting choice.");
             steps.Add("Click OK here to keep this website in the list (it stays disabled for now).");
             steps.Add("On the main window choose File > eBay API Keys... and paste the App ID (Client ID) and Cert ID (Client Secret). The secret is stored encrypted for your Windows account.");
@@ -152,7 +151,7 @@ public sealed class SiteResearcher
         {
             found.Add($"A test search for \"{query}\" FAILED: {result.Error}");
             steps.Add("Check the keys under File > eBay API Keys... (they must be the Production App ID and Cert ID, not Sandbox).");
-            steps.Add($"Check on {EbayKeysPage} that the production keyset is active (see the Marketplace Account Deletion notice there).");
+            steps.Add($"Check on {_settings.EbayKeysPageUrl} that the production keyset is active (see the Marketplace Account Deletion notice there).");
             steps.Add("Then click Test Search.");
             return Report(proposal, false, found, steps);
         }

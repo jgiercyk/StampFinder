@@ -37,7 +37,7 @@ Core files, each the single owner of its concern:
 | `PageFetcher.cs` | `IPageFetcher` and the HTTP implementation (timeout, size cap). |
 | `ListingExtractor.cs` | Results page -> listings (key, title, price); bot-check page detection. |
 | `SiteAccess.cs` | The available ways to read a site: plain HTTP, built-in browser, eBay API (`AccessMode` on each site picks one). |
-| `EbayClient.cs` | eBay Browse API (`item_summary/search`) with client-credentials token; verified against eBay's OpenAPI spec, not yet against live eBay. |
+| `EbayClient.cs` | eBay Browse API (`item_summary/search`) with client-credentials token; verified against eBay's OpenAPI spec and live eBay (2026-12-16). Also returns seller and category names. |
 | `SearchRunner.cs` | Runs sites x wanted stamps sequentially with a delay; routes by `AccessMode`; produces `PairOutcome`s. |
 | `ResultMerger.cs` | Previous results + outcomes -> new results (removed / new / carried over). |
 | `SiteResearcher.cs` | "Research" for a website name: eBay -> API instructions; otherwise plain pass, then browser pass if refused/empty; robots.txt, search address discovery, listing link pattern, instructions. |

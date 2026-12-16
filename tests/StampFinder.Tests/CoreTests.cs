@@ -787,7 +787,7 @@ public class WantedIncludeTests
     [Fact]
     public void Catalog_picture_is_the_one_captioned_with_exactly_the_wanted_number()
     {
-        var found = CatalogPictureFinder.Find(CatalogPage, CatalogUri, "65");
+        var found = CatalogPictureFinder.Find(CatalogPage, CatalogUri, "65", new AppSettings());
         Assert.NotNull(found);
         Assert.Equal("65 - 1861-62 3c Washington, Rose, Perf. 12", found!.Title);
         Assert.Equal("https://cdn.example/640w/products/519/340546.jpg", found.ImageUrl);
@@ -797,7 +797,7 @@ public class WantedIncludeTests
     [Fact]
     public void Catalog_picture_ignores_case_uses_lazy_sources_and_finds_a_link_beside_the_picture()
     {
-        var found = CatalogPictureFinder.Find(CatalogPage, CatalogUri, "C3a");
+        var found = CatalogPictureFinder.Find(CatalogPage, CatalogUri, "C3a", new AppSettings());
         Assert.NotNull(found);
         Assert.Equal("https://catalog.example/img/c3a.jpg", found!.ImageUrl);
         Assert.Equal("https://catalog.example/c3a-jenny/", found.PageUrl);
@@ -806,10 +806,14 @@ public class WantedIncludeTests
     [Fact]
     public void Catalog_picture_is_not_found_for_varieties_placeholders_or_missing_numbers()
     {
-        Assert.Null(CatalogPictureFinder.Find(CatalogPage, CatalogUri, "65b"));
-        Assert.Null(CatalogPictureFinder.Find(CatalogPage, CatalogUri, "5"));
-        Assert.Null(CatalogPictureFinder.Find(CatalogPage, CatalogUri, "66"));
-        Assert.Null(CatalogPictureFinder.Find("<html><body>Nothing here</body></html>", CatalogUri, "65"));
+        Assert.Null(CatalogPictureFinder.Find(CatalogPage, CatalogUri, "65b", new AppSettings()));
+        Assert.Null(CatalogPictureFinder.Find(CatalogPage, CatalogUri, "5", new AppSettings()));
+        Assert.Null(CatalogPictureFinder.Find(CatalogPage, CatalogUri, "66", new AppSettings()));
+        Assert.Null(CatalogPictureFinder.Find("<html><body>Nothing here</body></html>", CatalogUri, "65", new AppSettings()));
+
+        // With no placeholder markers configured, the stand-in picture is accepted like any other.
+        var lax = new AppSettings { CatalogPicturePlaceholderMarkers = new() };
+        Assert.Contains("coming-soon", CatalogPictureFinder.Find(CatalogPage, CatalogUri, "65", lax)!.ImageUrl);
     }
 
     [Fact]
@@ -944,6 +948,12 @@ public class WantedIncludeTests
         Assert.Equal(ListingType.Individual, classifier.Classify("US 65 collection", "65").Type);
         Assert.Equal(ListingType.Individual, classifier.Classify("US 65 plate block", "65").Type);
         Assert.Empty(ConfigValidator.ValidateSettings(settings));
+
+        settings.PageDataRoots = new() { "alert(1)" };
+        settings.EbayKeysPageUrl = "not a url";
+        var errors = ConfigValidator.ValidateSettings(settings);
+        Assert.Contains(errors, e => e.Contains("PageDataRoots"));
+        Assert.Contains(errors, e => e.Contains("EbayKeysPageUrl"));
     }
 
     [Fact]

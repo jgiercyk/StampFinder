@@ -14,13 +14,19 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
 {
     private const string ReadPageScript = "document.documentElement.outerHTML";
     private const int ChallengePollMs = 1000;
+    private const int HttpOk = 200;
 
-    // Sites built on Nuxt or Next keep the data behind their result cards in the page. This walks it
-    // for objects that have a "url" and returns [{url, seller, condition, format}] for the fields
+    // Limits on the walk through a page's own data, so a huge or cyclic page cannot stall the browser.
+    private const int PageDataMaxNodes = 300000;
+    private const int PageDataMaxDepth = 14;
+    private const int PageDataMaxListings = 1000;
+
+    // Sites built on Nuxt or Next keep the data behind their result cards in a page variable (the
+    // names are in settings). This walks it for objects that have a "url" and returns [{url, seller, condition, format}] for the fields
     // whose names match the hints (exactly, or ending in "_" + hint), also looking in "details".
-    private const string PageDataScript = @"(function (hints) {
+    private const string PageDataScript = @"(function (hints, limits, roots) {
   try {
-    var out = [], seen = new Set(), budget = 300000;
+    var out = [], seen = new Set(), budget = limits.nodes;
     function pick(o, keys) {
       for (var k in o) {
         var v = o[k];
@@ -37,18 +43,19 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
       return pick(o, keys) || (o.details && typeof o.details === 'object' ? pick(o.details, keys) : '');
     }
     function walk(n, depth) {
-      if (!n || typeof n !== 'object' || depth > 14 || seen.has(n) || budget-- <= 0) return;
+      if (!n || typeof n !== 'object' || depth > limits.depth || seen.has(n) || budget-- <= 0) return;
       seen.add(n);
       if (Array.isArray(n)) { for (var i = 0; i < n.length; i++) walk(n[i], depth + 1); return; }
-      if (typeof n.url === 'string' && n.url && out.length < 1000) {
+      if (typeof n.url === 'string' && n.url && out.length < limits.listings) {
         var s = field(n, hints.seller), c = field(n, hints.condition), f = field(n, hints.format);
         if (s || c || f) out.push({ url: n.url, seller: s, condition: c, format: f });
       }
+      // A property that throws when read (a getter on a framework object) is skipped; the rest is still walked.
       for (var k in n) { try { walk(n[k], depth + 1); } catch (e) { } }
     }
-    [window.__NUXT__, window.__NEXT_DATA__].forEach(function (root) { walk(root, 0); });
+    roots.forEach(function (name) { walk(window[name], 0); });
     return out;
-  } catch (e) { return []; }
+  } catch (e) { return []; }   // no readable data: the listings are still classified from their titles
 })";
 
     private readonly SynchronizationContext _ui;
@@ -190,7 +197,7 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
             {
                 FinalUri = Uri.TryCreate(core.Source, UriKind.Absolute, out var final) ? final : uri,
                 // The status belongs to the first response; once a check has cleared, the page now shown is the real one.
-                Status = cleared || result.HttpStatusCode == 0 ? 200 : result.HttpStatusCode,
+                Status = cleared || result.HttpStatusCode == 0 ? HttpOk : result.HttpStatusCode,
                 Html = html + await ReadPageDataAsync(),
             };
         }
@@ -218,7 +225,9 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
             condition = _settings.PageDataConditionKeys ?? new List<string>(),
             format = _settings.PageDataFormatKeys ?? new List<string>(),
         });
-        var json = await _form.WebView.ExecuteScriptAsync(PageDataScript + "(" + hints + ")");
+        var limits = JsonSerializer.Serialize(new { nodes = PageDataMaxNodes, depth = PageDataMaxDepth, listings = PageDataMaxListings });
+        var roots = JsonSerializer.Serialize(_settings.PageDataRoots ?? new List<string>());
+        var json = await _form.WebView.ExecuteScriptAsync($"{PageDataScript}({hints}, {limits}, {roots})");
         if (string.IsNullOrWhiteSpace(json) || !json.TrimStart().StartsWith('[') || json.Trim() == "[]") return "";
         return $"<script type=\"application/json\" id=\"{ListingExtractor.PageDataElementId}\">{json.Replace("<", "\\u003c")}</script>";
     }

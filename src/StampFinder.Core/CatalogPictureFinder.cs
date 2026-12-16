@@ -12,16 +12,14 @@ public sealed record StampPicture(string Title, string ImageUrl, string PageUrl)
 /// </summary>
 public static class CatalogPictureFinder
 {
-    private const string CaptionSeparator = " - ";
-    private const string PlaceholderMarker = "coming-soon";
     private const int MaxAncestorsToLink = 6;
 
     public static bool Covers(AppSettings settings, WantedStamp stamp) =>
         settings.CatalogPictureCountries.Any(c => string.Equals(c.Trim(), stamp.Country.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    public static StampPicture? Find(string html, Uri pageUri, string number)
+    public static StampPicture? Find(string html, Uri pageUri, string number, AppSettings settings)
     {
-        var prefix = number.Trim() + CaptionSeparator;
+        var prefix = number.Trim() + settings.CatalogPictureCaptionSeparator;
         foreach (var image in ListingExtractor.Parse(html).QuerySelectorAll("img[alt]"))
         {
             var caption = (image.GetAttribute("alt") ?? "").Trim();
@@ -31,7 +29,7 @@ public static class CatalogPictureFinder
             if (string.IsNullOrWhiteSpace(source) || source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
                 source = image.GetAttribute("data-src");
             if (!ListingExtractor.TryResolve(pageUri, source, out var imageUri)) continue;
-            if (imageUri.AbsoluteUri.Contains(PlaceholderMarker, StringComparison.OrdinalIgnoreCase)) continue;
+            if (settings.CatalogPicturePlaceholderMarkers.Any(m => m.Length > 0 && imageUri.AbsoluteUri.Contains(m, StringComparison.OrdinalIgnoreCase))) continue;
 
             return new StampPicture(caption, imageUri.AbsoluteUri, ProductPageFor(image, pageUri));
         }

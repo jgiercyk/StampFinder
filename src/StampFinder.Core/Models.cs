@@ -71,6 +71,8 @@ public sealed class AppSettings
     /// browser), to find each listing's seller, condition and format. A name matches a field
     /// called exactly that, or ending in "_" + that.
     /// </summary>
+    /// <summary>Names of the page variables (on window) that hold a site's listing data: Nuxt and Next sites.</summary>
+    public List<string> PageDataRoots { get; set; } = new() { "__NUXT__", "__NEXT_DATA__" };
     public List<string> PageDataSellerKeys { get; set; } = new() { "username", "seller", "seller_name", "store_name", "storeName", "sellerName" };
     public List<string> PageDataConditionKeys { get; set; } = new() { "condition" };
     public List<string> PageDataFormatKeys { get; set; } = new() { "stamp_format", "format" };
@@ -93,6 +95,10 @@ public sealed class AppSettings
     public string EbayTokenUrl { get; set; } = "https://api.ebay.com/identity/v1/oauth2/token";
     public string EbaySearchUrl { get; set; } = "https://api.ebay.com/buy/browse/v1/item_summary/search";
     public string EbayScope { get; set; } = "https://api.ebay.com/oauth/api_scope";
+
+    /// <summary>Pages the research instructions send the user to for eBay API keys.</summary>
+    public string EbayDeveloperSiteUrl { get; set; } = "https://developer.ebay.com";
+    public string EbayKeysPageUrl { get; set; } = "https://developer.ebay.com/my/keys";
     public string EbayDefaultMarketplaceId { get; set; } = "EBAY_US";
     public int EbayPageSize { get; set; } = 200;
 
@@ -100,6 +106,12 @@ public sealed class AppSettings
     public string CatalogPictureSiteName { get; set; } = "mysticstamp.com";
     public string CatalogPictureSearchUrlTemplate { get; set; } = "https://www.mysticstamp.com/shop/?search_query={query}";
     public string CatalogPictureQueryFormat { get; set; } = "{number}";
+
+    /// <summary>What separates the catalogue number from the description in the catalogue's picture captions ("65 - 1861-62 3c...").</summary>
+    public string CatalogPictureCaptionSeparator { get; set; } = " - ";
+
+    /// <summary>A picture whose address contains one of these is the catalogue's "no picture yet" stand-in, not the stamp.</summary>
+    public List<string> CatalogPicturePlaceholderMarkers { get; set; } = new() { "coming-soon" };
 
     /// <summary>Countries (as typed on the want list) the catalogue covers; others go straight to the image search.</summary>
     public List<string> CatalogPictureCountries { get; set; } = new() { "US", "USA", "United States" };

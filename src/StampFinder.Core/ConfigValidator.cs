@@ -6,6 +6,7 @@ namespace StampFinder.Core;
 public static class ConfigValidator
 {
     public static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+    private static readonly Regex PageVariable = new(@"^[A-Za-z_$][A-Za-z0-9_$]*$", RegexOptions.CultureInvariant, RegexTimeout);
     public const int MaxPagesLimit = 20;
 
     public const int EbayMaxPageSize = 200;
@@ -51,6 +52,11 @@ public static class ConfigValidator
         if (!HtmlColor.IsMatch(s.NewResultColor ?? "")) errors.Add("Settings.NewResultColor must look like #RRGGBB.");
         if (!HtmlColor.IsMatch(s.GroupResultColor ?? "")) errors.Add("Settings.GroupResultColor must look like #RRGGBB.");
         if (s.GroupListingWords is null) errors.Add("Settings.GroupListingWords must be a list (it may be empty).");
+        if (!SearchUrlBuilder.IsHttpUrl(s.EbayDeveloperSiteUrl ?? "", out _)) errors.Add("Settings.EbayDeveloperSiteUrl must be a web address.");
+        if (!SearchUrlBuilder.IsHttpUrl(s.EbayKeysPageUrl ?? "", out _)) errors.Add("Settings.EbayKeysPageUrl must be a web address.");
+        if (string.IsNullOrEmpty(s.CatalogPictureCaptionSeparator)) errors.Add("Settings.CatalogPictureCaptionSeparator must not be empty.");
+        if (s.CatalogPicturePlaceholderMarkers is null) errors.Add("Settings.CatalogPicturePlaceholderMarkers must be a list (it may be empty).");
+        if (s.PageDataRoots is null || s.PageDataRoots.Any(r => !PageVariable.IsMatch(r ?? ""))) errors.Add("Settings.PageDataRoots must be a list of plain variable names such as __NUXT__.");
         if (s.MaxScottRangeSpan < 1) errors.Add("Settings.MaxScottRangeSpan must be at least 1.");
         if (s.ExcludedListingWords is null) errors.Add("Settings.ExcludedListingWords must be a list (it may be empty).");
         if (s.MultipleListingWords is null) errors.Add("Settings.MultipleListingWords must be a list (it may be empty).");

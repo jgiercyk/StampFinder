@@ -154,6 +154,9 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `NewConditionWords`, `UsedConditionWords` | `mint`, `mnh`, `unused`, `og`, ... / `used`, `cancelled`, `cto`, ... | Words for condition. A listing with both, or neither, is Unspecified |
 | `ExcludedListingWords` | `baseball`, `topps`, `trading card`, ... | Words for listings you never want shown |
 | `ScottRangeSeparators`, `MaxScottRangeSpan` | `-`, `/`, `to`, `thru` / `200` | How a run of catalogue numbers is recognised; a wider "run" is taken as a number beside a year |
+| `PageDataRoots` | `__NUXT__`, `__NEXT_DATA__` | Page variables searched for a site's own listing data (built-in browser only) |
+| `CatalogPictureCaptionSeparator`, `CatalogPicturePlaceholderMarkers` | ` - ` / `coming-soon` | How the catalogue captions its pictures, and what marks its "no picture yet" stand-in |
+| `EbayDeveloperSiteUrl`, `EbayKeysPageUrl` | `https://developer.ebay.com`, `.../my/keys` | Links shown in the eBay research instructions |
 | `PageDataSellerKeys`, `PageDataConditionKeys`, `PageDataFormatKeys` | `username`, `seller` / `condition` / `stamp_format`, `format` | Field names looked for in a page's own listing data (built-in browser only) |
 | `BrowserSettleMs` | `2500` | How long the built-in browser lets a page's scripts run before reading it |
 | `BrowserChallengeWaitSeconds` | `15` | How long it waits for a bot-check page to clear by itself |
@@ -174,8 +177,11 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
   unused one). The stamp is found by the caption Mystic puts on its pictures ("65 - 1861-62 3c
   Washington..."), so if Mystic changes that convention the pop-up falls back to the image search.
 
-- **The eBay connector has not been run against eBay itself.** It was built from eBay's published
-  API specification and tested against a stand-in; the first real test needs your keys.
+- eBay only issues tokens for a Production keyset once its Marketplace Account Deletion notice has
+  been answered (the exemption fits: StampFinder stores no eBay user data). Until then every eBay
+  search fails with "eBay rejected the API keys (HTTP 401)".
+- The built-in browser's profile folder (`browser/`: cookies and cache) is managed by the WebView2
+  runtime and has no size limit set by StampFinder. It can be deleted while StampFinder is closed.
 - The built-in browser was verified on HipStamp (December 2026). Other sites that refused a plain
   request have not each been tried; a site can still block the browser or demand a check, in which
   case Research says so and points you to View > Browser Window.

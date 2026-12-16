@@ -13,6 +13,7 @@ public partial class MainForm : Form
     private const string NewMarker = "NEW";
     private const int LogTrimSlack = 50;
     private const string AllStampsChoice = "All stamps";
+    private static readonly Padding FilterBoxMargin = new(3, 3, 10, 1);   // room between one tick box and the next
     private static readonly (StampCondition Value, string Label)[] ConditionChoices =
     {
         (StampCondition.New, "New (mint / unused)"), (StampCondition.Used, "Used"), (StampCondition.Unspecified, "Unspecified"),
@@ -243,10 +244,9 @@ public partial class MainForm : Form
 
         var searchUri = SearchUrlBuilder.Build(settings.CatalogPictureSearchUrlTemplate, settings.CatalogPictureQueryFormat, stamp);
         var page = await _browser.GetAsync(searchUri, CancellationToken.None);
-        if (page.Error is not null) return (null, $"{site} could not be read ({page.Error}).");
-        if (page.Status is < 200 or >= 300) return (null, $"{site} answered HTTP {page.Status}.");
+        if (!page.Ok) return (null, $"{site} could not be read ({page.Describe()}).");
 
-        var found = CatalogPictureFinder.Find(page.Html, page.FinalUri, stamp.Number);
+        var found = CatalogPictureFinder.Find(page.Html, page.FinalUri, stamp.Number, settings);
         if (found is null) return (null, $"{site} has no picture captioned exactly \"{stamp.Number}\".");
 
         var (image, error) = await _fetcher.GetBytesAsync(new Uri(found.ImageUrl), CancellationToken.None);
@@ -655,7 +655,7 @@ public partial class MainForm : Form
 
     private void AddFilterBox(FlowLayoutPanel flow, string label, object value, bool ticked)
     {
-        var box = new CheckBox { Text = label, Tag = value, Checked = ticked, AutoSize = true, Margin = new Padding(3, 3, 10, 1) };
+        var box = new CheckBox { Text = label, Tag = value, Checked = ticked, AutoSize = true, Margin = FilterBoxMargin };
         box.CheckedChanged += filterBox_CheckedChanged;
         flow.Controls.Add(box);
     }

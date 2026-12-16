@@ -45,7 +45,6 @@ public readonly record struct ListingTraits(StampCondition Condition, ListingTyp
 /// </summary>
 public sealed class ListingClassifier
 {
-    private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
     private const string NotInsideAWord = @"(?![\p{L}\p{N}])";
     private const string NotAfterAWord = @"(?<![\p{L}\p{N}])";
     // "Lot 126", "LOT #97149", "Lot # MO-5146", "Lot: 12", "Lot HS-E152" are a dealer's reference, not a group.
@@ -54,7 +53,7 @@ public sealed class ListingClassifier
     private const string CatalogNumber = @"[A-Za-z]{0,3}\d+(?:[A-Za-z]{1,2}\d+)?[A-Za-z]?";
 
     private static readonly Regex NumberParts = new(@"^(?<prefix>.*?)(?<digits>\d+)(?<suffix>[A-Za-z]*)$",
-        RegexOptions.CultureInvariant, MatchTimeout);
+        RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
 
     private readonly long _maxRangeSpan;
     private readonly Regex? _excluded, _newWords, _usedWords, _firstDay, _yearSet, _plateBlock, _sheet, _multiple, _single, _group, _range;
@@ -82,7 +81,7 @@ public sealed class ListingClassifier
             .ToList();
         if (separators.Count > 0)
             _range = new Regex(@"(?<![\p{L}\p{N}.$])(?<from>" + CatalogNumber + ")(?:" + string.Join("|", separators) + @")#?(?<to>" + CatalogNumber + @")(?![\p{L}\p{N}])",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
     }
 
     /// <summary>True when the title has one of the configured unwanted words (baseball cards...); never shown.</summary>
@@ -199,7 +198,7 @@ public sealed class ListingClassifier
         return alternatives.Count == 0
             ? null
             : new Regex(NotAfterAWord + "(?:" + string.Join("|", alternatives) + ")",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
     }
 
     private static IEnumerable<string> Clean(IEnumerable<string>? words) =>
