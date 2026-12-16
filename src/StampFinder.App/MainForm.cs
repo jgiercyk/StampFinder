@@ -619,6 +619,10 @@ public partial class MainForm : Form
         _refreshingWanted = true;
         wantedGrid.ClearSelection();
         _refreshingWanted = false;
+        // The grid selected its first row while the window opened and copied it into the boxes; start blank instead.
+        countryBox.Text = _config.Settings.DefaultCountry;
+        numberBox.Clear();
+        notesBox.Clear();
     }
 
     /// <summary>Orders Scott numbers the way a catalogue does: 9 before 65 before 100.</summary>

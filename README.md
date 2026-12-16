@@ -21,7 +21,13 @@ dotnet test
 ## Using it
 
 1. **Wanted Stamps tab** - type a country (default `US`) and a Scott number (`65`, `C3a`, `RW1`),
-   optionally a note, and click **Add**.
+   optionally a note, and click **Add New**.
+   - **Search** tick box: untick a stamp to leave it on the list but skip it in searches. Its
+     saved listings stay as they were until it is ticked and searched again.
+   - **Edit**: click a stamp's row, change the boxes below, click **Save Changes**. Changing the
+     country or number makes it a different stamp, so listings saved for the old one are dropped.
+   - **Picture**: click the Scott number to open a pop-up of pictures of that stamp. The pictures
+     come from an image search, so they are other people's photos, not a catalogue image.
 2. **Websites tab** - click **Add...**, type the website's name or address, and click **Research**.
    StampFinder works out how the site can be searched, runs one test search, and writes what it
    found and what you should do next. When the sample listings look right, tick **Enabled** and
@@ -116,6 +122,8 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `EbayTokenUrl`, `EbaySearchUrl`, `EbayScope` | eBay production values | eBay API addresses |
 | `EbayDefaultMarketplaceId` | `EBAY_US` | Marketplace used when an eBay address is not recognised |
 | `EbayPageSize` | `200` | Listings requested per eBay page (eBay's maximum is 200) |
+| `StampPictureUrlTemplate` | `https://www.bing.com/images/search?q={query}` | Page opened when a Scott number is clicked |
+| `StampPictureQueryFormat` | `{country} Scott {number} stamp` | Search words used for the picture page |
 
 ## Known limitations
 

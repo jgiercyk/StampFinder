@@ -50,6 +50,7 @@ App files beyond the forms:
 | `BrowserFetcher.cs` / `BrowserForm.cs` | `IPageFetcher` over WebView2. All WebView2 calls on the UI thread; `GetAsync` posts to it; one page at a time. Profile in `<data>/browser`. |
 | `CredentialStore.cs` | eBay keys in `credentials.json`; secret DPAPI-encrypted (CurrentUser). **Never log, print or commit the secret.** |
 | `EbayKeysForm.cs` | Enter/replace/remove the keys. |
+| `StampPictureForm.cs` | Pop-up that loads the configured picture page (image search) for one stamp in WebView2, sharing the browser profile. |
 
 ## Commands
 
@@ -78,6 +79,8 @@ use that for any manual testing so real data is untouched):
 - A search that fails (HTTP error, timeout, bot-check page) is never treated as "nothing for sale":
   the earlier listings for that website/stamp are kept and the website shows FAILED.
 - A cancelled search changes nothing on disk.
+- A wanted stamp with `Include` false is not searched; its saved listings are carried over, not removed.
+  Stamps saved before `Include` existed load as included.
 - Research never enables a website; the user ticks Enabled after reading the instructions.
 - Research does not fetch a search address that the site's robots.txt disallows.
 - A website cannot be enabled without a search URL template and an item link pattern
