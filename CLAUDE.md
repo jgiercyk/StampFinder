@@ -84,6 +84,7 @@ use that for any manual testing so real data is untouched):
 - Clear Results is the only thing that deletes all saved listings, and it asks first.
 - A wanted stamp with `Include` false is not searched; its saved listings are carried over, not removed.
   Stamps saved before `Include` existed load as included.
+- The "Show stamp" drop-down lists only wanted stamps ticked for searching (`Include` true).
 - Research never enables a website; the user ticks Enabled after reading the instructions.
 - Research does not fetch a search address that the site's robots.txt disallows.
 - A website cannot be enabled without a search URL template and an item link pattern

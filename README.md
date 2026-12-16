@@ -42,6 +42,7 @@ dotnet test
    A listing without such a link is never stored.
 
    - **Show stamp** drop-down: show only the listings for one Scott number, or "All stamps".
+     It lists only the stamps ticked in the Search column.
    - **Show new only**: show only listings that first appeared in the last search.
    - **Clear Results**: removes every saved listing and empties the log (it asks first). The next
      search then shows everything it finds as NEW.

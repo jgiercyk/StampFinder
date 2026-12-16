@@ -146,6 +146,7 @@ public partial class MainForm : Form
         {
             _store.SaveConfig(_config);
             Log($"{stamp.Key} {(include ? "included in" : "excluded from")} searches.");
+            RefreshResults();   // the "Show stamp" list offers only the ticked stamps
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -587,14 +588,13 @@ public partial class MainForm : Form
     private void newOnlyButton_CheckedChanged(object sender, EventArgs e) => RefreshResults();
 
     /// <summary>
-    /// Rebuilds the stamp drop-down from the want list and the saved listings, keeping the current
-    /// choice when it still exists. Returns the stamp to show, or null for all.
+    /// Rebuilds the stamp drop-down from the wanted stamps ticked for searching, keeping the current
+    /// choice when it is still ticked. Returns the stamp to show, or null for all.
     /// </summary>
     private string? RefreshStampFilter()
     {
         var chosen = stampFilterBox.SelectedIndex > 0 ? (string)stampFilterBox.SelectedItem : null;
-        var keys = _config.Wanted.Select(w => w.Key)
-            .Union(_results.Listings.Select(l => l.WantedKey))
+        var keys = _config.Wanted.Where(w => w.Include).Select(w => w.Key)
             .OrderBy(k => k, new NaturalComparer())
             .ToList();
 
