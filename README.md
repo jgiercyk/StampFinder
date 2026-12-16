@@ -52,6 +52,17 @@ dotnet test
    - **Condition and Type tick boxes** above the results: tick the kinds you want to see. Several
      can be ticked at once. They are remembered between searches and when StampFinder is restarted.
      Sheet and Year set start unticked. The status bar says how many listings the boxes are hiding.
+   - **Website tick boxes**: one per website; untick one to hide its listings. A website added
+     later starts ticked.
+   - **Listed** drop-down: Any time, Today, This week (the last 7 days), This month (the last 30
+     days) or Custom dates (pick the first and last day). It uses the day the website says the
+     item was listed (the **Listed** column); when the website does not say, the day StampFinder
+     first saw it. All of these choices are remembered like the Condition and Type boxes.
+   - **ID column**: StampFinder's own number for each listing. A listing keeps its number for as
+     long as it stays listed; numbers are not reused. Behind it StampFinder keeps a business key
+     (website + the site's item number + listing day). After each search, saved listings the
+     search no longer returned are removed; an item that comes back listed on a later day counts
+     as a new listing with a new ID.
    - **Red rows** are collections: a title with collection, accumulation, batch, lot, set or a
      similar word (`GroupListingWords` in the settings). New ones are still bold. A run of catalogue
      numbers such as "Scott #1242-1260" that covers your stamp is also a collection, but not red.
@@ -121,7 +132,7 @@ Everything is stored as JSON in `%APPDATA%\StampFinder` (**File > Open Data Fold
 
 - `config.json` - settings, wanted stamps, websites
 - `results.json` - current listings and each website's last search status
-- `view.json` - which Condition and Type boxes are ticked
+- `view.json` - the filter choices above the results (Condition, Type, Website, Listed)
 - `stampfinder.log` - activity log
 - `credentials.json` - eBay keys (secret encrypted for your Windows account)
 - `browser/` - the built-in browser's profile (cookies, sign-ins)
@@ -157,7 +168,8 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `PageDataRoots` | `__NUXT__`, `__NEXT_DATA__` | Page variables searched for a site's own listing data (built-in browser only) |
 | `CatalogPictureCaptionSeparator`, `CatalogPicturePlaceholderMarkers` | ` - ` / `coming-soon` | How the catalogue captions its pictures, and what marks its "no picture yet" stand-in |
 | `EbayDeveloperSiteUrl`, `EbayKeysPageUrl` | `https://developer.ebay.com`, `.../my/keys` | Links shown in the eBay research instructions |
-| `PageDataSellerKeys`, `PageDataConditionKeys`, `PageDataFormatKeys` | `username`, `seller` / `condition` / `stamp_format`, `format` | Field names looked for in a page's own listing data (built-in browser only) |
+| `ListedThisWeekDays`, `ListedThisMonthDays` | `7`, `30` | How many days back, counting today, "This week" and "This month" reach |
+| `PageDataSellerKeys`, `PageDataConditionKeys`, `PageDataFormatKeys`, `PageDataListedKeys` | `username`, `seller` / `condition` / `stamp_format`, `format` / `start_time`, `created_at` | Field names looked for in a page's own listing data (built-in browser only) |
 | `BrowserSettleMs` | `2500` | How long the built-in browser lets a page's scripts run before reading it |
 | `BrowserChallengeWaitSeconds` | `15` | How long it waits for a bot-check page to clear by itself |
 | `EbayTokenUrl`, `EbaySearchUrl`, `EbayScope` | eBay production values | eBay API addresses |

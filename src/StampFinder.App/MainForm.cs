@@ -13,6 +13,12 @@ public partial class MainForm : Form
     private const string NewMarker = "NEW";
     private const int LogTrimSlack = 50;
     private const string AllStampsChoice = "All stamps";
+    private const string DateFormat = "yyyy-MM-dd";
+    private static readonly (ListedWithin Value, string Label)[] ListedChoices =
+    {
+        (ListedWithin.All, "Any time"), (ListedWithin.Today, "Today"), (ListedWithin.ThisWeek, "This week"),
+        (ListedWithin.ThisMonth, "This month"), (ListedWithin.Custom, "Custom dates..."),
+    };
     private static readonly Padding FilterBoxMargin = new(3, 3, 10, 1);   // room between one tick box and the next
     private static readonly (StampCondition Value, string Label)[] ConditionChoices =
     {
@@ -66,6 +72,13 @@ public partial class MainForm : Form
         _view = store.LoadView();
         foreach (var (value, label) in ConditionChoices) AddFilterBox(conditionFlow, label, value, _view.Conditions.Contains(value));
         foreach (var (value, label) in TypeChoices) AddFilterBox(typeFlow, label, value, _view.Types.Contains(value));
+        _refreshingFilter = true;
+        listedBox.Items.AddRange(ListedChoices.Select(c => (object)c.Label).ToArray());
+        listedBox.SelectedIndex = Math.Max(0, Array.FindIndex(ListedChoices, c => c.Value == _view.Listed));
+        listedFromPicker.Value = InPickerRange(_view.CustomFrom ?? DateTime.Today);
+        listedToPicker.Value = InPickerRange(_view.CustomTo ?? DateTime.Today);
+        ShowCustomDates();
+        _refreshingFilter = false;
         _newFont = new Font(resultsGrid.Font, FontStyle.Bold);
 
         countryBox.Text = config.Settings.DefaultCountry;
@@ -407,6 +420,7 @@ public partial class MainForm : Form
         }
         sitesList.EndUpdate();
         _refreshingSites = false;
+        RefreshSiteFilter();
     }
 
     // ---- configuration changes -----------------------------------------------------
@@ -485,7 +499,8 @@ public partial class MainForm : Form
             _results = merge.Results;
 
             var failed = outcomes.Count(o => !o.Success);
-            Log($"Search finished: {merge.Added} new, {merge.Removed} removed, {merge.Unchanged} unchanged." +
+            Log($"Search finished: {merge.Added} new" + (merge.Relisted > 0 ? $" ({merge.Relisted} relisted)" : "") +
+                $", {merge.Removed} no longer listed and removed, {merge.Unchanged} unchanged." +
                 (failed > 0 ? $" {failed} search(es) FAILED; {merge.CarriedOver} earlier listing(s) kept as they were." : ""));
         }
         catch (OperationCanceledException)
@@ -558,8 +573,11 @@ public partial class MainForm : Form
         var stamp = RefreshStampFilter();
         var numbers = _config.Wanted.GroupBy(w => w.Key).ToDictionary(g => g.Key, g => g.First().Number);
         var traits = all.ToDictionary(l => l, l => _classifier.Classify(l, WantedNumberOf(l, numbers)));
+        var hiddenSites = new HashSet<string>(_view.HiddenSites, StringComparer.OrdinalIgnoreCase);
+        var listedRange = ListedFilter.Range(_view.Listed, DateTime.Today, _config.Settings, _view.CustomFrom, _view.CustomTo);
         var matching = all
             .Where(l => _view.Conditions.Contains(traits[l].Condition) && _view.Types.Contains(traits[l].Type))
+            .Where(l => !hiddenSites.Contains(l.Site) && ListedFilter.Shows(listedRange, l))
             .ToList();
         var shown = matching
             .Where(l => stamp is null || l.WantedKey == stamp)
@@ -575,8 +593,9 @@ public partial class MainForm : Form
         foreach (var listing in shown)
         {
             var index = resultsGrid.Rows.Add(
-                listing.IsNew ? NewMarker : "", listing.WantedKey, listing.Site, listing.Seller,
+                listing.IsNew ? NewMarker : "", listing.Id, listing.WantedKey, listing.Site, listing.Seller,
                 LabelOf(ConditionChoices, traits[listing].Condition), LabelOf(TypeChoices, traits[listing].Type), listing.Title, listing.Price,
+                listing.ListedUtc?.ToLocalTime().ToString(DateFormat) ?? "",
                 listing.FirstSeenUtc.ToLocalTime().ToString(TimeFormat), listing.Url);
             var row = resultsGrid.Rows[index];
             row.Tag = listing;
@@ -591,7 +610,7 @@ public partial class MainForm : Form
         resultsGrid.ClearSelection();
 
         emptyLabel.Text = all.Count > 0 && matching.Count == 0
-            ? $"None of the {all.Count} listing(s) match the Condition and Type boxes ticked above.\nTick more boxes to see them."
+            ? $"None of the {all.Count} listing(s) match the Condition, Type, Website and Listed choices above.\nWiden them to see the listings."
             : stamp is not null && all.Count > 0 && !newOnlyButton.Checked
             ? $"No listings for {stamp}.\nChoose '{AllStampsChoice}' to see every listing."
             : EmptyMessage(all.Count);
@@ -605,7 +624,7 @@ public partial class MainForm : Form
                 : "No search has been run yet";
             var hidden = all.Count - matching.Count;
             statusLabel.Text = $"{matching.Count} listing(s), {matching.Count(l => l.IsNew)} new"
-                + (hidden > 0 ? $" ({hidden} more hidden by the Condition/Type boxes)" : "") + $".  {last}.";
+                + (hidden > 0 ? $" ({hidden} more hidden by the filters above the list)" : "") + $".  {last}.";
         }
     }
 
@@ -660,18 +679,52 @@ public partial class MainForm : Form
         flow.Controls.Add(box);
     }
 
-    /// <summary>Applies the ticked condition/type boxes and remembers them for the next search and the next start.</summary>
+    /// <summary>One tick box per configured website, ticked unless the user hid that website. Rebuilt when the website list changes.</summary>
+    private void RefreshSiteFilter()
+    {
+        var hidden = new HashSet<string>(_view.HiddenSites, StringComparer.OrdinalIgnoreCase);
+        _refreshingFilter = true;
+        foreach (var old in websiteFlow.Controls.OfType<CheckBox>().ToList())
+        {
+            websiteFlow.Controls.Remove(old);
+            old.Dispose();
+        }
+        foreach (var site in _config.Sites.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase))
+            AddFilterBox(websiteFlow, site.Name, site.Name, !hidden.Contains(site.Name));
+        _refreshingFilter = false;
+        websiteGroup.Visible = _config.Sites.Count > 0;
+    }
+
+    private DateTime InPickerRange(DateTime day) =>
+        day < listedFromPicker.MinDate ? listedFromPicker.MinDate : day > listedFromPicker.MaxDate ? listedFromPicker.MaxDate : day.Date;
+
+    private void ShowCustomDates() =>
+        listedFromPicker.Visible = listedToLabel.Visible = listedToPicker.Visible = ListedChoices[listedBox.SelectedIndex].Value == ListedWithin.Custom;
+
+    private void listedFilter_Changed(object? sender, EventArgs e)
+    {
+        if (_refreshingFilter || listedBox.SelectedIndex < 0) return;
+        ShowCustomDates();
+        filterBox_CheckedChanged(sender, e);
+    }
+
+    /// <summary>Applies the filters above the results and remembers them for the next search and the next start.</summary>
     private void filterBox_CheckedChanged(object? sender, EventArgs e)
     {
+        if (_refreshingFilter) return;
         _view.Conditions = conditionFlow.Controls.OfType<CheckBox>().Where(b => b.Checked).Select(b => (StampCondition)b.Tag).ToList();
         _view.Types = typeFlow.Controls.OfType<CheckBox>().Where(b => b.Checked).Select(b => (ListingType)b.Tag).ToList();
+        _view.HiddenSites = websiteFlow.Controls.OfType<CheckBox>().Where(b => !b.Checked).Select(b => (string)b.Tag).ToList();
+        _view.Listed = ListedChoices[Math.Max(0, listedBox.SelectedIndex)].Value;
+        _view.CustomFrom = listedFromPicker.Value.Date;
+        _view.CustomTo = listedToPicker.Value.Date;
         try
         {
             _store.SaveView(_view);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            Log("The ticked Condition/Type boxes could not be remembered: " + ex.Message);
+            Log("The filter choices could not be remembered: " + ex.Message);
         }
         RefreshResults();
     }

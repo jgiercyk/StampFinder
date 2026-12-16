@@ -22,22 +22,29 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
     private const int PageDataMaxListings = 1000;
 
     // Sites built on Nuxt or Next keep the data behind their result cards in a page variable (the
-    // names are in settings). This walks it for objects that have a "url" and returns [{url, seller, condition, format}] for the fields
+    // names are in settings). This walks it for objects that have a "url" and returns [{url, seller, condition, format, listed}] for the fields
     // whose names match the hints (exactly, or ending in "_" + hint), also looking in "details".
     private const string PageDataScript = @"(function (hints, limits, roots) {
   try {
     var out = [], seen = new Set(), budget = limits.nodes;
     function pick(o, keys) {
-      for (var k in o) {
-        var v = o[k];
-        if (typeof v !== 'string' || !v) continue;
-        var name = k.toLowerCase();
-        for (var i = 0; i < keys.length; i++) {
-          var hint = keys[i].toLowerCase();
+      for (var i = 0; i < keys.length; i++) {
+        var hint = keys[i].toLowerCase();
+        for (var k in o) {
+          var v = o[k];
+          if (typeof v === 'number' && isFinite(v) && v > 0) v = String(v);
+          if (typeof v !== 'string' || !v) continue;
+          var name = k.toLowerCase();
           if (name === hint || name.endsWith('_' + hint)) return v;
         }
       }
       return '';
+    }
+    // A listing time given as seconds or milliseconds since 1970 becomes an ISO date; text is passed on as it is.
+    function when(v) {
+      if (!/^\d{9,13}$/.test(v)) return v;
+      var n = Number(v);
+      return new Date(n < 1e11 ? n * 1000 : n).toISOString();
     }
     function field(o, keys) {
       return pick(o, keys) || (o.details && typeof o.details === 'object' ? pick(o.details, keys) : '');
@@ -47,8 +54,8 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
       seen.add(n);
       if (Array.isArray(n)) { for (var i = 0; i < n.length; i++) walk(n[i], depth + 1); return; }
       if (typeof n.url === 'string' && n.url && out.length < limits.listings) {
-        var s = field(n, hints.seller), c = field(n, hints.condition), f = field(n, hints.format);
-        if (s || c || f) out.push({ url: n.url, seller: s, condition: c, format: f });
+        var s = field(n, hints.seller), c = field(n, hints.condition), f = field(n, hints.format), d = when(field(n, hints.listed));
+        if (s || c || f || d) out.push({ url: n.url, seller: s, condition: c, format: f, listed: d });
       }
       // A property that throws when read (a getter on a framework object) is skipped; the rest is still walked.
       for (var k in n) { try { walk(n[k], depth + 1); } catch (e) { } }
@@ -224,6 +231,7 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
             seller = _settings.PageDataSellerKeys ?? new List<string>(),
             condition = _settings.PageDataConditionKeys ?? new List<string>(),
             format = _settings.PageDataFormatKeys ?? new List<string>(),
+            listed = _settings.PageDataListedKeys ?? new List<string>(),
         });
         var limits = JsonSerializer.Serialize(new { nodes = PageDataMaxNodes, depth = PageDataMaxDepth, listings = PageDataMaxListings });
         var roots = JsonSerializer.Serialize(_settings.PageDataRoots ?? new List<string>());

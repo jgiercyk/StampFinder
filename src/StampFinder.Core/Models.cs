@@ -76,6 +76,11 @@ public sealed class AppSettings
     public List<string> PageDataSellerKeys { get; set; } = new() { "username", "seller", "seller_name", "store_name", "storeName", "sellerName" };
     public List<string> PageDataConditionKeys { get; set; } = new() { "condition" };
     public List<string> PageDataFormatKeys { get; set; } = new() { "stamp_format", "format" };
+    public List<string> PageDataListedKeys { get; set; } = new() { "start_time", "created_at", "listed_at", "start_date", "date_listed" };
+
+    /// <summary>How many days back, counting today, the "This week" and "This month" choices reach.</summary>
+    public int ListedThisWeekDays { get; set; } = 7;
+    public int ListedThisMonthDays { get; set; } = 30;
 
     /// <summary>What joins the two numbers of a catalogue-number range in a title ("1230-1260", "1242/1260").</summary>
     public List<string> ScottRangeSeparators { get; set; } = new() { "-", "\u2013", "\u2014", "/", "to", "thru", "through" };
@@ -197,6 +202,18 @@ public sealed class AppConfig
 /// <summary>One listing currently offered on a site for one wanted stamp.</summary>
 public sealed class Listing
 {
+    /// <summary>The application's own number for this listing; never reused while results are kept.</summary>
+    public long Id { get; set; }
+
+    /// <summary>
+    /// Website + the site's item identity + the day it was listed. The same item listed again on
+    /// a later day has a different business key and is a new listing.
+    /// </summary>
+    public string BusinessKey { get; set; } = "";
+
+    /// <summary>When the website says the item was listed; null when it does not say.</summary>
+    public DateTime? ListedUtc { get; set; }
+
     public string Site { get; set; } = "";
     public string WantedKey { get; set; } = "";
     public string ItemKey { get; set; } = "";
@@ -206,7 +223,6 @@ public sealed class Listing
     /// <summary>Address of the listing's own page on the website. Every stored listing has one.</summary>
     public string Url { get; set; } = "";
     public DateTime FirstSeenUtc { get; set; }
-    public DateTime LastSeenUtc { get; set; }
 
     /// <summary>True when the listing first appeared in the most recent search.</summary>
     public bool IsNew { get; set; }
@@ -228,15 +244,18 @@ public sealed class SiteStatus
 
 public sealed class ResultsFile
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+
+    /// <summary>The Id the next new listing gets.</summary>
+    public long NextListingId { get; set; } = 1;
     public DateTime? LastSearchUtc { get; set; }
     public List<Listing> Listings { get; set; } = new();
     public Dictionary<string, SiteStatus> SiteStatus { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
-/// <summary>Which condition and type boxes are ticked above the results; remembered between runs.</summary>
+/// <summary>The filter boxes above the results as last set; remembered between runs.</summary>
 public sealed class ViewState
 {
     public List<StampCondition> Conditions { get; set; } = new() { StampCondition.New, StampCondition.Used, StampCondition.Unspecified };
@@ -246,4 +265,13 @@ public sealed class ViewState
     {
         ListingType.Individual, ListingType.PlateBlock, ListingType.Collection, ListingType.FirstDayCover, ListingType.Other,
     };
+
+    /// <summary>Websites unticked in the Website boxes. Stored as the hidden ones so a newly added website shows.</summary>
+    public List<string> HiddenSites { get; set; } = new();
+
+    public ListedWithin Listed { get; set; } = ListedWithin.All;
+
+    /// <summary>First and last day (local) for the Custom choice.</summary>
+    public DateTime? CustomFrom { get; set; }
+    public DateTime? CustomTo { get; set; }
 }

@@ -84,6 +84,16 @@ partial class MainForm
         this.conditionFlow = new System.Windows.Forms.FlowLayoutPanel();
         this.typeGroup = new System.Windows.Forms.GroupBox();
         this.typeFlow = new System.Windows.Forms.FlowLayoutPanel();
+        this.websiteGroup = new System.Windows.Forms.GroupBox();
+        this.websiteFlow = new System.Windows.Forms.FlowLayoutPanel();
+        this.listedGroup = new System.Windows.Forms.GroupBox();
+        this.listedFlow = new System.Windows.Forms.FlowLayoutPanel();
+        this.listedBox = new System.Windows.Forms.ComboBox();
+        this.listedFromPicker = new System.Windows.Forms.DateTimePicker();
+        this.listedToLabel = new System.Windows.Forms.Label();
+        this.listedToPicker = new System.Windows.Forms.DateTimePicker();
+        this.idColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.listedColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.titleColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.priceColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.firstSeenColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -606,6 +616,7 @@ partial class MainForm
         this.resultsGrid.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
         this.resultsGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
             this.newColumn,
+            this.idColumn,
             this.stampColumn,
             this.siteColumn,
             this.sellerColumn,
@@ -613,6 +624,7 @@ partial class MainForm
             this.typeColumn,
             this.titleColumn,
             this.priceColumn,
+            this.listedColumn,
             this.firstSeenColumn,
             this.urlColumn});
         this.resultsGrid.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -637,6 +649,14 @@ partial class MainForm
         this.newColumn.Name = "newColumn";
         this.newColumn.ReadOnly = true;
         this.newColumn.Width = 44;
+        //
+        // idColumn
+        //
+        this.idColumn.HeaderText = "ID";
+        this.idColumn.Name = "idColumn";
+        this.idColumn.ReadOnly = true;
+        this.idColumn.ToolTipText = "StampFinder's own number for the listing";
+        this.idColumn.Width = 50;
         //
         // stampColumn
         //
@@ -679,11 +699,14 @@ partial class MainForm
         this.filterPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         this.filterPanel.Controls.Add(this.conditionGroup);
         this.filterPanel.Controls.Add(this.typeGroup);
+        this.filterPanel.Controls.Add(this.websiteGroup);
+        this.filterPanel.Controls.Add(this.listedGroup);
         this.filterPanel.Dock = System.Windows.Forms.DockStyle.Top;
         this.filterPanel.Location = new System.Drawing.Point(0, 0);
         this.filterPanel.Name = "filterPanel";
         this.filterPanel.Padding = new System.Windows.Forms.Padding(2, 0, 2, 2);
         this.filterPanel.Size = new System.Drawing.Size(820, 56);
+        this.filterPanel.WrapContents = true;
         this.filterPanel.TabIndex = 2;
         //
         // conditionGroup
@@ -732,6 +755,96 @@ partial class MainForm
         this.typeFlow.TabIndex = 0;
         this.typeFlow.WrapContents = false;
         //
+        // websiteGroup
+        //
+        this.websiteGroup.AutoSize = true;
+        this.websiteGroup.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        this.websiteGroup.Controls.Add(this.websiteFlow);
+        this.websiteGroup.Location = new System.Drawing.Point(417, 3);
+        this.websiteGroup.Name = "websiteGroup";
+        this.websiteGroup.Padding = new System.Windows.Forms.Padding(6, 2, 6, 2);
+        this.websiteGroup.Size = new System.Drawing.Size(200, 48);
+        this.websiteGroup.TabIndex = 2;
+        this.websiteGroup.TabStop = false;
+        this.websiteGroup.Text = "Website (tick to show)";
+        //
+        // websiteFlow
+        //
+        this.websiteFlow.AutoSize = true;
+        this.websiteFlow.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        this.websiteFlow.Location = new System.Drawing.Point(6, 18);
+        this.websiteFlow.Name = "websiteFlow";
+        this.websiteFlow.Size = new System.Drawing.Size(100, 25);
+        this.websiteFlow.TabIndex = 0;
+        this.websiteFlow.WrapContents = false;
+        //
+        // listedGroup
+        //
+        this.listedGroup.AutoSize = true;
+        this.listedGroup.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        this.listedGroup.Controls.Add(this.listedFlow);
+        this.listedGroup.Location = new System.Drawing.Point(623, 3);
+        this.listedGroup.Name = "listedGroup";
+        this.listedGroup.Padding = new System.Windows.Forms.Padding(6, 2, 6, 2);
+        this.listedGroup.Size = new System.Drawing.Size(200, 48);
+        this.listedGroup.TabIndex = 3;
+        this.listedGroup.TabStop = false;
+        this.listedGroup.Text = "Listed";
+        //
+        // listedFlow
+        //
+        this.listedFlow.AutoSize = true;
+        this.listedFlow.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        this.listedFlow.Controls.Add(this.listedBox);
+        this.listedFlow.Controls.Add(this.listedFromPicker);
+        this.listedFlow.Controls.Add(this.listedToLabel);
+        this.listedFlow.Controls.Add(this.listedToPicker);
+        this.listedFlow.Location = new System.Drawing.Point(6, 18);
+        this.listedFlow.Name = "listedFlow";
+        this.listedFlow.Size = new System.Drawing.Size(100, 29);
+        this.listedFlow.TabIndex = 0;
+        this.listedFlow.WrapContents = false;
+        //
+        // listedBox
+        //
+        this.listedBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+        this.listedBox.Location = new System.Drawing.Point(3, 3);
+        this.listedBox.Name = "listedBox";
+        this.listedBox.Size = new System.Drawing.Size(150, 23);
+        this.listedBox.TabIndex = 0;
+        this.listedBox.SelectedIndexChanged += new System.EventHandler(this.listedFilter_Changed);
+        //
+        // listedFromPicker
+        //
+        this.listedFromPicker.Format = System.Windows.Forms.DateTimePickerFormat.Short;
+        this.listedFromPicker.Location = new System.Drawing.Point(159, 3);
+        this.listedFromPicker.Name = "listedFromPicker";
+        this.listedFromPicker.Size = new System.Drawing.Size(100, 23);
+        this.listedFromPicker.TabIndex = 1;
+        this.listedFromPicker.Visible = false;
+        this.listedFromPicker.ValueChanged += new System.EventHandler(this.listedFilter_Changed);
+        //
+        // listedToLabel
+        //
+        this.listedToLabel.AutoSize = true;
+        this.listedToLabel.Location = new System.Drawing.Point(265, 7);
+        this.listedToLabel.Margin = new System.Windows.Forms.Padding(3, 7, 3, 0);
+        this.listedToLabel.Name = "listedToLabel";
+        this.listedToLabel.Size = new System.Drawing.Size(18, 15);
+        this.listedToLabel.TabIndex = 2;
+        this.listedToLabel.Text = "to";
+        this.listedToLabel.Visible = false;
+        //
+        // listedToPicker
+        //
+        this.listedToPicker.Format = System.Windows.Forms.DateTimePickerFormat.Short;
+        this.listedToPicker.Location = new System.Drawing.Point(289, 3);
+        this.listedToPicker.Name = "listedToPicker";
+        this.listedToPicker.Size = new System.Drawing.Size(100, 23);
+        this.listedToPicker.TabIndex = 3;
+        this.listedToPicker.Visible = false;
+        this.listedToPicker.ValueChanged += new System.EventHandler(this.listedFilter_Changed);
+        //
         // titleColumn
         //
         this.titleColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
@@ -753,6 +866,14 @@ partial class MainForm
         this.firstSeenColumn.Name = "firstSeenColumn";
         this.firstSeenColumn.ReadOnly = true;
         this.firstSeenColumn.Width = 110;
+        //
+        // listedColumn
+        //
+        this.listedColumn.HeaderText = "Listed";
+        this.listedColumn.Name = "listedColumn";
+        this.listedColumn.ReadOnly = true;
+        this.listedColumn.ToolTipText = "The day the website says the item was listed; blank when it does not say";
+        this.listedColumn.Width = 80;
         //
         // urlColumn
         //
@@ -893,6 +1014,16 @@ partial class MainForm
     private System.Windows.Forms.FlowLayoutPanel conditionFlow;
     private System.Windows.Forms.GroupBox typeGroup;
     private System.Windows.Forms.FlowLayoutPanel typeFlow;
+    private System.Windows.Forms.GroupBox websiteGroup;
+    private System.Windows.Forms.FlowLayoutPanel websiteFlow;
+    private System.Windows.Forms.GroupBox listedGroup;
+    private System.Windows.Forms.FlowLayoutPanel listedFlow;
+    private System.Windows.Forms.ComboBox listedBox;
+    private System.Windows.Forms.DateTimePicker listedFromPicker;
+    private System.Windows.Forms.Label listedToLabel;
+    private System.Windows.Forms.DateTimePicker listedToPicker;
+    private System.Windows.Forms.DataGridViewTextBoxColumn idColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn listedColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn titleColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn priceColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn firstSeenColumn;

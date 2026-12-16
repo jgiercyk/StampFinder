@@ -195,7 +195,10 @@ public sealed class EbayClient : IDisposable
             category = string.Join(" > ", categories.EnumerateArray().Select(c => Text(c, "categoryName")).Where(n => n.Length > 0).Reverse());
         var condition = string.Join(" | ", new[] { Text(summary, "condition"), category }.Where(s => s.Length > 0));
 
-        return new FoundItem("ebay/" + id, url, Text(summary, "title"), price, seller, condition, category);
+        // itemCreationDate is when this listing started; itemOriginDate (the first of a relisted series) is the fallback.
+        var listed = ListingExtractor.ParseListed(Text(summary, "itemCreationDate")) ?? ListingExtractor.ParseListed(Text(summary, "itemOriginDate"));
+
+        return new FoundItem("ebay/" + id, url, Text(summary, "title"), price, seller, condition, category, listed);
     }
 
     private static string Text(JsonElement element, string name) =>

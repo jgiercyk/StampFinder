@@ -57,6 +57,7 @@ public static class ConfigValidator
         if (string.IsNullOrEmpty(s.CatalogPictureCaptionSeparator)) errors.Add("Settings.CatalogPictureCaptionSeparator must not be empty.");
         if (s.CatalogPicturePlaceholderMarkers is null) errors.Add("Settings.CatalogPicturePlaceholderMarkers must be a list (it may be empty).");
         if (s.PageDataRoots is null || s.PageDataRoots.Any(r => !PageVariable.IsMatch(r ?? ""))) errors.Add("Settings.PageDataRoots must be a list of plain variable names such as __NUXT__.");
+        if (s.ListedThisWeekDays < 1 || s.ListedThisMonthDays < 1) errors.Add("Settings.ListedThisWeekDays and ListedThisMonthDays must be at least 1.");
         if (s.MaxScottRangeSpan < 1) errors.Add("Settings.MaxScottRangeSpan must be at least 1.");
         if (s.ExcludedListingWords is null) errors.Add("Settings.ExcludedListingWords must be a list (it may be empty).");
         if (s.MultipleListingWords is null) errors.Add("Settings.MultipleListingWords must be a list (it may be empty).");

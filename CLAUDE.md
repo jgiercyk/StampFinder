@@ -72,13 +72,18 @@ use that for any manual testing so real data is untouched):
 - `config.json` - settings, wanted stamps, websites. Settings have no UI; edit the file.
 - `results.json` - current listings and each website's last search status.
 - `stampfinder.log` - activity log, one rotated backup.
-- `view.json` - ticked Condition/Type boxes.
+- `view.json` - filter choices above the results.
 - `credentials.json` - eBay keys (secret encrypted). `browser/` - WebView2 profile.
 
 ## Behaviour that must not regress
 
-- A listing is identified by website + wanted stamp + item key (host and the part of the address
-  the item link pattern matched), never by title or full URL.
+- A listing is matched between searches by website + wanted stamp + item key (host and the part of
+  the address the item link pattern matched), never by title or full URL. Each stored listing has
+  an application `Id` (primary key, from `ResultsFile.NextListingId`, never reused) and a
+  `BusinessKey` (website | item key | listing day, or "undated"). Same item with a different known
+  listing day = a relisting = new listing with a new Id. A date that is merely learned later, or
+  missing in one search, does not change identity. There is no last-seen field: a listing a
+  successful search does not return is removed.
 - A search that fails (HTTP error, timeout, bot-check page) is never treated as "nothing for sale":
   the earlier listings for that website/stamp are kept and the website shows FAILED.
 - A cancelled search changes nothing on disk. Starting a search blanks the results window and log
@@ -99,8 +104,10 @@ use that for any manual testing so real data is untouched):
   cover, number range covering the wanted stamp (Collection), plate block, sheet, other multiple,
   "single", group word (Collection). Year set comes right after first day cover, before the range.
 - Only a Collection that is not a number range is red (`GroupResultColor`); new rows keep the bold font.
-- The Condition and Type tick boxes filter the results, are multi-select, and are saved to
-  `view.json` on every change so they survive searches and restarts. Sheet and Year set start unticked.
+- The Condition, Type and Website tick boxes and the Listed choice filter the results and are
+  saved to `view.json` on every change so they survive searches and restarts. Website boxes store
+  the hidden sites, so a new website shows. The Listed filter works on local calendar days of
+  `ListedUtc`, falling back to `FirstSeenUtc` (`ListedFilter`). Sheet and Year set start unticked.
 - Seller, source condition and source format come from the eBay API (seller.username, category
   names) or, for browser-read sites, from the page's own data (`window.__NUXT__` /
   `__NEXT_DATA__`) which `BrowserFetcher` appends to the HTML as a JSON block

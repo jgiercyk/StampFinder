@@ -1037,4 +1037,165 @@ public class WantedIncludeTests
         Assert.Equal(StampCondition.New, new ListingClassifier(new AppSettings()).Classify(items[0].Title, "1260", items[0].Condition, items[0].Format).Condition);
         Assert.Equal(("", "", ""), (items[1].Seller, items[1].Condition, items[1].Format));
     }
+
+    private static PairOutcome Found(params (string Key, DateTime? Listed)[] items) => new()
+    {
+        Site = "Shop", WantedKey = "US 65", Success = true,
+        Items = items.Select(i => new FoundItem(i.Key, "https://shop.test/item/" + i.Key, "Stamp " + i.Key, "$1", ListedUtc: i.Listed)).ToList(),
+    };
+
+    [Fact]
+    public void Each_listing_gets_its_own_id_and_a_business_key_and_keeps_them_while_it_stays_listed()
+    {
+        var config = Make.Config("65");
+        var day1 = new DateTime(2026, 12, 1, 15, 0, 0, DateTimeKind.Utc);
+        var first = ResultMerger.Merge(new ResultsFile(), new[] { Found(("a", day1), ("b", null)) }, config, Make.T1).Results;
+
+        Assert.Equal(new long[] { 1, 2 }, first.Listings.Select(l => l.Id));
+        Assert.Equal(3, first.NextListingId);
+        Assert.Equal("Shop|a|2026-12-01", first.Listings[0].BusinessKey);
+        Assert.Equal("Shop|b|undated", first.Listings[1].BusinessKey);
+        Assert.Equal(day1, first.Listings[0].ListedUtc);
+
+        // Second search: a is still there, b is gone, c is new. b's Id is not handed to c.
+        var second = ResultMerger.Merge(first, new[] { Found(("a", day1), ("c", null)) }, config, Make.T2);
+        Assert.Equal((1, 1, 1, 0), (second.Added, second.Removed, second.Unchanged, second.Relisted));
+        Assert.Equal(new long[] { 1, 3 }, second.Results.Listings.Select(l => l.Id).OrderBy(i => i));
+        Assert.False(second.Results.Listings.Single(l => l.ItemKey == "a").IsNew);
+    }
+
+    [Fact]
+    public void The_same_item_listed_again_on_a_later_day_is_a_new_listing_but_a_date_first_learned_is_not()
+    {
+        var config = Make.Config("65");
+        var day1 = new DateTime(2026, 12, 1, 15, 0, 0, DateTimeKind.Utc);
+        var first = ResultMerger.Merge(new ResultsFile(), new[] { Found(("a", day1), ("b", null)) }, config, Make.T1).Results;
+
+        var later = day1.AddDays(9);
+        var second = ResultMerger.Merge(first, new[] { Found(("a", later), ("b", later)) }, config, Make.T2);
+
+        var a = second.Results.Listings.Single(l => l.ItemKey == "a");
+        Assert.True(a.IsNew);
+        Assert.Equal(3, a.Id);
+        Assert.Equal(Make.T2, a.FirstSeenUtc);
+        Assert.Equal("Shop|a|2026-12-10", a.BusinessKey);
+
+        var b = second.Results.Listings.Single(l => l.ItemKey == "b");
+        Assert.False(b.IsNew);
+        Assert.Equal(2, b.Id);
+        Assert.Equal(later, b.ListedUtc);
+        Assert.Equal((1, 1, 1), (second.Added, second.Relisted, second.Unchanged));
+
+        // A site that stops giving the date does not make the listing look new, and the date is kept.
+        var third = ResultMerger.Merge(second.Results, new[] { Found(("a", null), ("b", null)) }, config, Make.T2.AddHours(1));
+        Assert.Equal((0, 2), (third.Added, third.Unchanged));
+        Assert.Equal(later, third.Results.Listings.Single(l => l.ItemKey == "a").ListedUtc);
+    }
+
+    [Fact]
+    public void Results_saved_before_listings_had_ids_get_them_on_load()
+    {
+        var home = Path.Combine(Path.GetTempPath(), "StampFinderTests_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new DataStore(home);
+            File.WriteAllText(store.ResultsPath,
+                "{\"SchemaVersion\":1,\"Listings\":[" +
+                "{\"Site\":\"Shop\",\"WantedKey\":\"US 65\",\"ItemKey\":\"a\",\"Url\":\"https://shop.test/item/a\",\"FirstSeenUtc\":\"2026-12-01T00:00:00Z\",\"LastSeenUtc\":\"2026-12-02T00:00:00Z\"}," +
+                "{\"Site\":\"Shop\",\"WantedKey\":\"US 65\",\"ItemKey\":\"b\",\"Url\":\"https://shop.test/item/b\"}]}");
+            var results = store.LoadResults();
+            Assert.Equal(new long[] { 1, 2 }, results.Listings.Select(l => l.Id));
+            Assert.Equal("Shop|a|undated", results.Listings[0].BusinessKey);
+            Assert.Equal(3, results.NextListingId);
+
+            store.SaveResults(results);
+            var again = store.LoadResults();
+            Assert.Equal(new long[] { 1, 2 }, again.Listings.Select(l => l.Id));
+            Assert.Equal(3, again.NextListingId);
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Listed_filter_spans_whole_local_days_and_falls_back_to_the_day_first_seen()
+    {
+        var settings = new AppSettings();
+        var today = new DateTime(2026, 12, 16);
+        Listing On(DateTime localDay, bool known = true) => new()
+        {
+            ListedUtc = known ? localDay.AddHours(12).ToUniversalTime() : null,
+            FirstSeenUtc = localDay.AddHours(12).ToUniversalTime(),
+        };
+        bool Shown(ListedWithin choice, Listing listing, DateTime? from = null, DateTime? to = null) =>
+            ListedFilter.Shows(ListedFilter.Range(choice, today, settings, from, to), listing);
+
+        Assert.True(Shown(ListedWithin.All, On(today.AddYears(-3))));
+        Assert.True(Shown(ListedWithin.Today, On(today)));
+        Assert.False(Shown(ListedWithin.Today, On(today.AddDays(-1))));
+        Assert.True(Shown(ListedWithin.ThisWeek, On(today.AddDays(-6))));
+        Assert.False(Shown(ListedWithin.ThisWeek, On(today.AddDays(-7))));
+        Assert.True(Shown(ListedWithin.ThisMonth, On(today.AddDays(-29))));
+        Assert.False(Shown(ListedWithin.ThisMonth, On(today.AddDays(-30))));
+        Assert.True(Shown(ListedWithin.Today, On(today, known: false)));
+
+        var from = today.AddDays(-10);
+        var to = today.AddDays(-5);
+        Assert.True(Shown(ListedWithin.Custom, On(from), from, to));
+        Assert.True(Shown(ListedWithin.Custom, On(to), from, to));
+        Assert.False(Shown(ListedWithin.Custom, On(today), from, to));
+        Assert.True(Shown(ListedWithin.Custom, On(from.AddDays(1)), to, from));   // picked the wrong way round
+
+        settings.ListedThisWeekDays = 0;
+        Assert.Contains(ConfigValidator.ValidateSettings(settings), e => e.Contains("ListedThisWeekDays"));
+    }
+
+    [Fact]
+    public async Task Listing_dates_are_read_from_ebay_and_from_page_data()
+    {
+        Assert.Equal(new DateTime(2026, 12, 6, 6, 11, 41, DateTimeKind.Utc), ListingExtractor.ParseListed("2026-12-06T01:11:41-05:00"));
+        Assert.Equal(new DateTime(2026, 12, 10, 15, 3, 22, DateTimeKind.Utc), ListingExtractor.ParseListed("2026-12-10T15:03:22.000Z"));
+        Assert.Null(ListingExtractor.ParseListed(""));
+        Assert.Null(ListingExtractor.ParseListed("soon"));
+        Assert.Null(ListingExtractor.ParseListed("1970-01-01T00:00:00Z"));
+
+        var html = Make.ResultsPage((1, "US Scott 65 used"))
+            + "<script type=\"application/json\" id=\"" + ListingExtractor.PageDataElementId + "\">"
+            + "[{\"url\":\"https://shop.test/item/1\",\"listed\":\"2026-12-06T01:11:41-05:00\"}]</script>";
+        var item = Assert.Single(ListingExtractor.Extract(html, new Uri("https://shop.test/search?q=x"), new System.Text.RegularExpressions.Regex(Make.Site().ItemLinkPattern)));
+        Assert.Equal(new DateTime(2026, 12, 6, 6, 11, 41, DateTimeKind.Utc), item.ListedUtc);
+
+        var fake = new FakeEbay();
+        fake.SearchAnswers.Enqueue((System.Net.HttpStatusCode.OK,
+            "{\"itemSummaries\":[{\"legacyItemId\":\"9\",\"title\":\"A\",\"itemWebUrl\":\"https://www.ebay.com/itm/9\",\"itemCreationDate\":\"2026-12-10T15:03:22.000Z\",\"itemOriginDate\":\"2026-11-01T00:00:00.000Z\"}," +
+            "{\"legacyItemId\":\"10\",\"title\":\"B\",\"itemWebUrl\":\"https://www.ebay.com/itm/10\",\"itemOriginDate\":\"2026-11-01T00:00:00.000Z\"}," +
+            "{\"legacyItemId\":\"11\",\"title\":\"C\",\"itemWebUrl\":\"https://www.ebay.com/itm/11\"}]}"));
+        using var client = new EbayClient(new AppSettings(), fake, fake);
+        var items = (await client.SearchAsync("x", "EBAY_US", "", 1, default)).Items;
+        Assert.Equal(new DateTime(2026, 12, 10, 15, 3, 22, DateTimeKind.Utc), items[0].ListedUtc);
+        Assert.Equal(new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc), items[1].ListedUtc);
+        Assert.Null(items[2].ListedUtc);
+    }
+
+    [Fact]
+    public void Website_and_listed_choices_are_remembered()
+    {
+        var home = Path.Combine(Path.GetTempPath(), "StampFinderTests_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new DataStore(home);
+            Assert.Equal(ListedWithin.All, store.LoadView().Listed);
+            Assert.Empty(store.LoadView().HiddenSites);
+            store.SaveView(new ViewState { HiddenSites = new() { "ebay.com" }, Listed = ListedWithin.Custom, CustomFrom = new DateTime(2026, 12, 1), CustomTo = new DateTime(2026, 12, 5) });
+            var view = store.LoadView();
+            Assert.Equal(new[] { "ebay.com" }, view.HiddenSites);
+            Assert.Equal((ListedWithin.Custom, new DateTime(2026, 12, 1), new DateTime(2026, 12, 5)), (view.Listed, view.CustomFrom!.Value, view.CustomTo!.Value));
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
 }

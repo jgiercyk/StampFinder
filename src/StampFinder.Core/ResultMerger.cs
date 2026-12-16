@@ -14,6 +14,9 @@ public sealed class MergeResult
 {
     public ResultsFile Results { get; init; } = new();
     public int Added { get; init; }
+
+    /// <summary>Of the added listings, those that are a known item listed again on a later day.</summary>
+    public int Relisted { get; init; }
     public int Removed { get; init; }
     public int Unchanged { get; init; }
 
@@ -24,9 +27,13 @@ public sealed class MergeResult
 /// <summary>
 /// Turns the previous results plus a search's outcomes into the new results:
 /// listings no longer returned are dropped, listings returned for the first time are marked new.
+/// Each listing has an application Id (primary key) and a business key (website, item, listing day).
 /// </summary>
 public static class ResultMerger
 {
+    private const string ListedDayFormat = "yyyy-MM-dd";
+    private const string UndatedMark = "undated";
+
     public static MergeResult Merge(ResultsFile previous, IReadOnlyCollection<PairOutcome> outcomes, AppConfig config, DateTime nowUtc)
     {
         var siteNames = new HashSet<string>(config.Sites.Select(s => s.Name), StringComparer.OrdinalIgnoreCase);
@@ -35,7 +42,8 @@ public static class ResultMerger
         var succeeded = outcomes.Where(o => o.Success).ToDictionary(o => PairKey(o.Site, o.WantedKey), StringComparer.OrdinalIgnoreCase);
 
         var merged = new List<Listing>();
-        int added = 0, removed = 0, unchanged = 0, carried = 0;
+        int added = 0, removed = 0, unchanged = 0, carried = 0, relisted = 0;
+        var nextId = AssignIds(previous);
 
         var previousByPair = previous.Listings
             .GroupBy(l => PairKey(l.Site, l.WantedKey), StringComparer.OrdinalIgnoreCase)
@@ -74,9 +82,18 @@ public static class ResultMerger
                 // A listing the user cannot open is useless; every stored listing links to its own page.
                 if (!SearchUrlBuilder.IsHttpUrl(item.Url, out _)) continue;
                 if (!seen.Add(item.ItemKey)) continue;
-                var isNew = !old.TryGetValue(item.ItemKey, out var existing);
+                old.TryGetValue(item.ItemKey, out var existing);
+                var listed = item.ListedUtc ?? existing?.ListedUtc;
+                var businessKey = BusinessKeyFor(outcome.Site, item.ItemKey, listed);
+                // The same item listed again on a later day is a new listing. A listing whose date
+                // was not known before keeps its identity when the date first becomes known.
+                var isRelisting = existing is not null && existing.ListedUtc is not null && existing.BusinessKey != businessKey;
+                var isNew = existing is null || isRelisting;
                 merged.Add(new Listing
                 {
+                    Id = isNew ? nextId++ : existing!.Id,
+                    BusinessKey = businessKey,
+                    ListedUtc = listed,
                     Site = outcome.Site,
                     WantedKey = outcome.WantedKey,
                     ItemKey = item.ItemKey,
@@ -87,9 +104,9 @@ public static class ResultMerger
                     Price = item.Price,
                     Url = item.Url,
                     FirstSeenUtc = isNew ? nowUtc : existing!.FirstSeenUtc,
-                    LastSeenUtc = nowUtc,
                     IsNew = isNew,
                 });
+                if (isRelisting) relisted++;
                 if (isNew) added++; else unchanged++;
             }
             removed += old.Keys.Count(k => !seen.Contains(k));
@@ -103,12 +120,32 @@ public static class ResultMerger
 
         return new MergeResult
         {
-            Results = new ResultsFile { LastSearchUtc = nowUtc, Listings = merged, SiteStatus = status },
+            Results = new ResultsFile { LastSearchUtc = nowUtc, Listings = merged, SiteStatus = status, NextListingId = nextId },
             Added = added,
+            Relisted = relisted,
             Removed = removed,
             Unchanged = unchanged,
             CarriedOver = carried,
         };
+    }
+
+    public static string BusinessKeyFor(string site, string itemKey, DateTime? listedUtc) =>
+        $"{site}|{itemKey}|{(listedUtc is { } when ? when.ToString(ListedDayFormat, System.Globalization.CultureInfo.InvariantCulture) : UndatedMark)}";
+
+    /// <summary>
+    /// Gives every stored listing an Id and a business key if it has none (results saved before
+    /// these existed) and returns the next free Id. Safe to call repeatedly.
+    /// </summary>
+    public static long AssignIds(ResultsFile results)
+    {
+        var next = Math.Max(results.NextListingId, results.Listings.Select(l => l.Id).DefaultIfEmpty(0).Max() + 1);
+        foreach (var listing in results.Listings)
+        {
+            if (listing.Id <= 0) listing.Id = next++;
+            if (listing.BusinessKey.Length == 0) listing.BusinessKey = BusinessKeyFor(listing.Site, listing.ItemKey, listing.ListedUtc);
+        }
+        results.NextListingId = next;
+        return next;
     }
 
     /// <summary>Drops listings and statuses whose website or wanted stamp is no longer configured.</summary>

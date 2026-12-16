@@ -8,7 +8,8 @@ namespace StampFinder.Core;
 
 /// <param name="Condition">What the website itself says about condition, if anything.</param>
 /// <param name="Format">What the website itself says about format (single, plate block...), if anything.</param>
-public sealed record FoundItem(string ItemKey, string Url, string Title, string Price, string Seller = "", string Condition = "", string Format = "");
+/// <param name="ListedUtc">When the website says the item was listed, if it says.</param>
+public sealed record FoundItem(string ItemKey, string Url, string Title, string Price, string Seller = "", string Condition = "", string Format = "", DateTime? ListedUtc = null);
 
 /// <summary>Pulls listings out of a search results page using a site's item link pattern.</summary>
 public static class ListingExtractor
@@ -20,10 +21,11 @@ public static class ListingExtractor
     private const string PriceClassHint = "price";
     private const string SellerClassHint = "seller";
     private const int MaxDetailLength = 120;
+    private const int EarliestListingYear = 1995;   // before online stamp selling: such a "date" is a default value, not a listing date
 
     /// <summary>
     /// Id of the block the built-in browser appends to a page: a JSON array of
-    /// {url, seller, condition, format} read from the data the page carries about its listings.
+    /// {url, seller, condition, format, listed} read from the data the page carries about its listings.
     /// </summary>
     public const string PageDataElementId = "stampfinder-page-data";
 
@@ -149,15 +151,15 @@ public static class ListingExtractor
                 title = Clean(container.QuerySelector("h1,h2,h3,h4,h5,h6")?.TextContent ?? "");
             details.TryGetValue(key, out var detail);
             var seller = detail.Seller is { Length: > 0 } named ? named : Detail(MarkedText(container, SellerClassHint));
-            items.Add(new FoundItem(key, url.AbsoluteUri, title, PriceIn(container, title), seller, detail.Condition ?? "", detail.Format ?? ""));
+            items.Add(new FoundItem(key, url.AbsoluteUri, title, PriceIn(container, title), seller, detail.Condition ?? "", detail.Format ?? "", detail.Listed));
         }
         return items;
     }
 
     /// <summary>Seller, condition and format per listing from the page-data block, keyed like the listings; empty when there is none.</summary>
-    private static Dictionary<string, (string Seller, string Condition, string Format)> PageData(IHtmlDocument document, Uri pageUri, Regex itemLinkPattern)
+    private static Dictionary<string, (string Seller, string Condition, string Format, DateTime? Listed)> PageData(IHtmlDocument document, Uri pageUri, Regex itemLinkPattern)
     {
-        var found = new Dictionary<string, (string, string, string)>();
+        var found = new Dictionary<string, (string, string, string, DateTime?)>();
         var block = document.GetElementById(PageDataElementId)?.TextContent;
         if (string.IsNullOrWhiteSpace(block)) return found;
         try
@@ -170,7 +172,7 @@ public static class ListingExtractor
                 if (!TryResolve(pageUri, Field(entry, "url"), out var uri)) continue;
                 var key = ItemKeyFor(uri, itemLinkPattern);
                 if (key is null || found.ContainsKey(key)) continue;
-                found[key] = (Detail(Field(entry, "seller")), Detail(Field(entry, "condition")), Detail(Field(entry, "format")));
+                found[key] = (Detail(Field(entry, "seller")), Detail(Field(entry, "condition")), Detail(Field(entry, "format")), ParseListed(Field(entry, "listed")));
             }
         }
         catch (JsonException)
@@ -179,6 +181,13 @@ public static class ListingExtractor
         }
         return found;
     }
+
+    /// <summary>A website's listing time as UTC; null when it is missing or not a date.</summary>
+    public static DateTime? ParseListed(string? text) =>
+        DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal, out var when) && when.Year >= EarliestListingYear
+            ? when.UtcDateTime
+            : null;
 
     private static string Field(JsonElement entry, string name) =>
         entry.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
