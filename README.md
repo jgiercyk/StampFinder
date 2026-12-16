@@ -44,9 +44,12 @@ dotnet test
    - **Show stamp** drop-down: show only the listings for one Scott number, or "All stamps".
      It lists only the stamps ticked in the Search column.
    - **Red rows** are listings whose title says they are more than one stamp: a multiple of one
-     stamp (pair, block, plate block, strip, sheet) or a group (collection, accumulation, batch, lot,
+     stamp (pair, block, plate block, strip) or a group (collection, accumulation, batch, lot,
      set and similar words). New ones are still bold. The word lists are in the settings
      (`MultipleListingWords`, `GroupListingWords`).
+   - **Never shown**: listings whose title has an unwanted word - sheets and baseball cards by
+     default (`ExcludedListingWords` in the settings). For eBay, also put `260` (Stamps) in the
+     website's **eBay category** box so non-stamp items are not returned in the first place.
    - **Number ranges** such as "Scott #1242-1260" that cover your stamp are listed but never red.
    - **All listings / Individual stamps only / Not individual stamps** drop-down: show everything,
      only single stamps, or only the multiples, groups and number ranges.
@@ -137,7 +140,8 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `NewResultColor` | `#FFF2A8` | Highlight colour for new listings |
 | `GroupResultColor` | `#FF9E9E` | Highlight colour for listings that are a group of stamps (collection, lot, set...) |
 | `GroupListingWords` | `collection`, `accumulation`, `batch`, `lot`, `group`, `set`, ... | Title words that mark a listing as a group of stamps. Whole words only; plurals match too. Add or remove words to taste |
-| `MultipleListingWords` | `pair`, `block`, `strip`, `sheet`, `pane`, ... | Title words that mark a listing as several copies of one stamp (also shown red) |
+| `ExcludedListingWords` | `sheet`, `sheetlet`, `baseball`, `topps`, `trading card`, ... | Title words for listings you do not want; they are never shown or counted |
+| `MultipleListingWords` | `pair`, `block`, `strip`, `pane`, ... | Title words that mark a listing as several copies of one stamp (also shown red) |
 | `ScottRangeSeparators` | `-`, `/`, `to`, `thru`, ... | What joins the two numbers of a catalogue-number range in a title |
 | `GroupNumberedLabelWords` | `lot` | Words that are just a label when a number follows, so "Lot 126" is not treated as a group but "Lot of 12" is |
 | `BrowserSettleMs` | `2500` | How long the built-in browser lets a page's scripts run before reading it |

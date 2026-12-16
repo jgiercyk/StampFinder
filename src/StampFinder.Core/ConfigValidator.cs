@@ -51,6 +51,7 @@ public static class ConfigValidator
         if (!HtmlColor.IsMatch(s.NewResultColor ?? "")) errors.Add("Settings.NewResultColor must look like #RRGGBB.");
         if (!HtmlColor.IsMatch(s.GroupResultColor ?? "")) errors.Add("Settings.GroupResultColor must look like #RRGGBB.");
         if (s.GroupListingWords is null) errors.Add("Settings.GroupListingWords must be a list (it may be empty).");
+        if (s.ExcludedListingWords is null) errors.Add("Settings.ExcludedListingWords must be a list (it may be empty).");
         if (s.MultipleListingWords is null) errors.Add("Settings.MultipleListingWords must be a list (it may be empty).");
         if (s.ScottRangeSeparators is null) errors.Add("Settings.ScottRangeSeparators must be a list (it may be empty).");
         if (s.GroupNumberedLabelWords is null) errors.Add("Settings.GroupNumberedLabelWords must be a list (it may be empty).");

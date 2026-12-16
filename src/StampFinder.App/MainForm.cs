@@ -543,7 +543,8 @@ public partial class MainForm : Form
             return;
         }
 
-        var all = _results.Listings;
+        // Unwanted kinds of listing (sheets, baseball cards...) are never shown or counted.
+        var all = _results.Listings.Where(l => !_groups.IsExcluded(l.Title)).ToList();
         var stamp = RefreshStampFilter();
         var numbers = _config.Wanted.GroupBy(w => w.Key).ToDictionary(g => g.Key, g => g.First().Number);
         var kinds = all.ToDictionary(l => l, l => _groups.Classify(l.Title, WantedNumberOf(l, numbers)));

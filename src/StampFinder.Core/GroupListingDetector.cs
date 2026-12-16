@@ -18,7 +18,8 @@ public enum ListingKind
 /// number is a Range, whatever else it says. Otherwise a title containing one of the configured
 /// group or multiple words (whole words, singular or plural) is a Group. A word from the
 /// "numbered label" list directly followed by a number is an auction label, not a group:
-/// "Lot 126 United States #65" is one stamp, "Lot of 12" is a group.
+/// "Lot 126 United States #65" is one stamp, "Lot of 12" is a group. Separately, IsExcluded says
+/// whether a title is something the user does not want listed at all.
 /// </summary>
 public sealed class GroupListingDetector
 {
@@ -32,23 +33,14 @@ public sealed class GroupListingDetector
         RegexOptions.CultureInvariant, MatchTimeout);
 
     private readonly Regex? _words;
+    private readonly Regex? _excluded;
     private readonly Regex? _range;
 
     public GroupListingDetector(AppSettings settings)
     {
         var labels = new HashSet<string>(Clean(settings.GroupNumberedLabelWords), StringComparer.OrdinalIgnoreCase);
-        var alternatives = Clean(settings.GroupListingWords).Concat(Clean(settings.MultipleListingWords))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(w => w.Length)
-            .Select(w => string.Join(@"\s+", w.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape))
-                         // The plural is never a label: "lots #65 #68" is still a group.
-                         + (labels.Contains(w)
-                             ? "(?:e?s" + NotInsideAWord + "|" + NotInsideAWord + NotANumberedLabel + ")"
-                             : "(?:e?s)?" + NotInsideAWord))
-            .ToList();
-        if (alternatives.Count > 0)
-            _words = new Regex(NotAfterAWord + "(?:" + string.Join("|", alternatives) + ")",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
+        _words = WordPattern(Clean(settings.GroupListingWords).Concat(Clean(settings.MultipleListingWords)), labels);
+        _excluded = WordPattern(Clean(settings.ExcludedListingWords), new HashSet<string>());
 
         var separators = Clean(settings.ScottRangeSeparators)
             .OrderByDescending(s => s.Length)
@@ -57,6 +49,40 @@ public sealed class GroupListingDetector
             .ToList();
         if (separators.Count > 0)
             _range = new Regex(@"(?<![\p{L}\p{N}.$])(?<from>" + CatalogNumber + ")(?:" + string.Join("|", separators) + @")#?(?<to>" + CatalogNumber + @")(?![\p{L}\p{N}])",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
+    }
+
+    /// <summary>
+    /// True when the title contains one of the configured unwanted words (sheets, baseball cards...);
+    /// such listings are not shown at all.
+    /// </summary>
+    public bool IsExcluded(string? title)
+    {
+        if (_excluded is null || string.IsNullOrWhiteSpace(title)) return false;
+        try
+        {
+            return _excluded.IsMatch(title);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
+    }
+
+    private static Regex? WordPattern(IEnumerable<string> words, ISet<string> labels)
+    {
+        var alternatives = words
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(w => w.Length)
+            .Select(w => string.Join(@"\s+", w.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape))
+                         // The plural is never a label: "lots #65 #68" is still a group.
+                         + (labels.Contains(w)
+                             ? "(?:e?s" + NotInsideAWord + "|" + NotInsideAWord + NotANumberedLabel + ")"
+                             : "(?:e?s)?" + NotInsideAWord))
+            .ToList();
+        return alternatives.Count == 0
+            ? null
+            : new Regex(NotAfterAWord + "(?:" + string.Join("|", alternatives) + ")",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
     }
 

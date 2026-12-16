@@ -861,7 +861,6 @@ public class WantedIncludeTests
     [Theory]
     [InlineData("US Scott 1260 pair MNH", "1260", ListingKind.Group)]
     [InlineData("#1260 5c Amateur Radio Plate Block of 4", "1260", ListingKind.Group)]
-    [InlineData("United States Scott #1260 5c Amateur Radio Sheet Mint NH", "1260", ListingKind.Group)]
     [InlineData("US 1260 strip of 3 used", "1260", ListingKind.Group)]
     [InlineData("US Stamp Scott #1230-1260, Commemoratives 1963-1964, Complete Set of 35", "1260", ListingKind.Range)]
     [InlineData("U.S. PLATE BLOCKS - 1964 - SCOTT #1242/1260 - LOT OF 16 MNH", "1260", ListingKind.Range)]
@@ -877,5 +876,18 @@ public class WantedIncludeTests
     public void Listings_are_classified_as_single_range_or_group(string title, string wanted, ListingKind expected)
     {
         Assert.Equal(expected, new GroupListingDetector(new AppSettings()).Classify(title, wanted));
+    }
+
+    [Theory]
+    [InlineData("United States Scott #1260 5c Amateur Radio Sheet Mint NH", true)]
+    [InlineData("5 SHEETS US MINT SHEET SCOTT#1260 SHEET OF 50", true)]
+    [InlineData("2015 Topps Update Gold 1260/2015 Scott Van Slyke #US182", true)]
+    [InlineData("1964 Baseball rookie card #1260", true)]
+    [InlineData("US Scott 1260 Amateur Radio plate block MNH", false)]
+    [InlineData("US Scott 1260 on postal card, first day", false)]
+    public void Unwanted_listings_are_recognised(string title, bool expected)
+    {
+        Assert.Equal(expected, new GroupListingDetector(new AppSettings()).IsExcluded(title));
+        Assert.False(new GroupListingDetector(new AppSettings { ExcludedListingWords = new() }).IsExcluded(title));
     }
 }

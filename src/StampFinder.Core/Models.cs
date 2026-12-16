@@ -30,7 +30,14 @@ public sealed class AppSettings
     /// <summary>Title words (singular; plurals match too) that mean several copies of one stamp.</summary>
     public List<string> MultipleListingWords { get; set; } = new()
     {
-        "pair", "block", "strip", "sheet", "sheetlet", "pane", "multiple", "booklet", "coil roll", "roll",
+        "pair", "block", "strip", "pane", "multiple", "booklet", "coil roll", "roll",
+    };
+
+    /// <summary>Title words (singular; plurals match too) for listings that are not wanted and are never shown.</summary>
+    public List<string> ExcludedListingWords { get; set; } = new()
+    {
+        "sheet", "sheetlet", "baseball", "topps", "bowman", "panini", "donruss", "fleer", "upper deck",
+        "trading card", "rookie",
     };
 
     /// <summary>What joins the two numbers of a catalogue-number range in a title ("1230-1260", "1242/1260").</summary>

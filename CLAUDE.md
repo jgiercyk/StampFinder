@@ -85,6 +85,8 @@ use that for any manual testing so real data is untouched):
 - Clear Results is the only thing that deletes all saved listings, and it asks first.
 - A wanted stamp with `Include` false is not searched; its saved listings are carried over, not removed.
   Stamps saved before `Include` existed load as included.
+- Listings whose title matches `ExcludedListingWords` (sheets, baseball cards) are hidden and not
+  counted, at display time; they stay in `results.json` so removing a word brings them back.
 - Listings are classified at display time as Single, Range or Group (`GroupListingDetector.Classify`).
   Group (multiples of one stamp and collections/lots/sets) is shown red (`GroupResultColor`) whether
   new or not; new ones keep the bold font. Range (catalogue numbers "from-to" covering the wanted
