@@ -42,7 +42,7 @@ Core files, each the single owner of its concern:
 | `ResultMerger.cs` | Previous results + outcomes -> new results (removed / new / carried over). |
 | `SiteResearcher.cs` | "Research" for a website name: eBay -> API instructions; otherwise plain pass, then browser pass if refused/empty; robots.txt, search address discovery, listing link pattern, instructions. |
 | `LinkShape.cs`, `RobotsRules.cs` | Helpers for research. |
-| `GroupListingDetector.cs` | Is a listing title a group of stamps (collection, lot of 12...)? Whole-word match on `GroupListingWords`; "Lot 126" is a label, not a group. Decided at display time from the title, never stored. |
+| `GroupListingDetector.cs` | Classifies a listing title as Single, Range (catalogue-number run covering the wanted number) or Group (whole-word match on `GroupListingWords` + `MultipleListingWords`; "Lot 126" is a label, not a group). Decided at display time from the title, never stored. |
 | `CatalogPictureFinder.cs` | Stamp picture from a dealer catalogue's search page (Mystic): the image whose caption starts with exactly "`<number> - `". Mystic's results are script-rendered, so the page must be read through the built-in browser. |
 
 App files beyond the forms:
@@ -85,7 +85,10 @@ use that for any manual testing so real data is untouched):
 - Clear Results is the only thing that deletes all saved listings, and it asks first.
 - A wanted stamp with `Include` false is not searched; its saved listings are carried over, not removed.
   Stamps saved before `Include` existed load as included.
-- Group listings are shown red (`GroupResultColor`) whether new or not; new ones keep the bold font.
+- Listings are classified at display time as Single, Range or Group (`GroupListingDetector.Classify`).
+  Group (multiples of one stamp and collections/lots/sets) is shown red (`GroupResultColor`) whether
+  new or not; new ones keep the bold font. Range (catalogue numbers "from-to" covering the wanted
+  number) wins over Group and is listed but never red. The kind drop-down filters on Single vs not.
 - The "Show stamp" drop-down lists only wanted stamps ticked for searching (`Include` true).
 - Research never enables a website; the user ticks Enabled after reading the instructions.
 - Research does not fetch a search address that the site's robots.txt disallows.

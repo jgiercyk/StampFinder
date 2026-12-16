@@ -13,6 +13,8 @@ public partial class MainForm : Form
     private const string NewMarker = "NEW";
     private const int LogTrimSlack = 50;
     private const string AllStampsChoice = "All stamps";
+    private const int KindAll = 0, KindIndividual = 1, KindNotIndividual = 2;
+    private static readonly string[] KindChoices = { "All listings", "Individual stamps only", "Not individual stamps" };
 
     private readonly DataStore _store;
     private readonly HttpPageFetcher _fetcher;
@@ -51,6 +53,10 @@ public partial class MainForm : Form
         _newColor = ColorTranslator.FromHtml(config.Settings.NewResultColor);
         _groupColor = ColorTranslator.FromHtml(config.Settings.GroupResultColor);
         _groups = new GroupListingDetector(config.Settings);
+        _refreshingFilter = true;
+        kindFilterBox.Items.AddRange(KindChoices.Cast<object>().ToArray());
+        kindFilterBox.SelectedIndex = KindAll;
+        _refreshingFilter = false;
         _newFont = new Font(resultsGrid.Font, FontStyle.Bold);
 
         countryBox.Text = config.Settings.DefaultCountry;
@@ -539,8 +545,12 @@ public partial class MainForm : Form
 
         var all = _results.Listings;
         var stamp = RefreshStampFilter();
+        var numbers = _config.Wanted.GroupBy(w => w.Key).ToDictionary(g => g.Key, g => g.First().Number);
+        var kinds = all.ToDictionary(l => l, l => _groups.Classify(l.Title, WantedNumberOf(l, numbers)));
+        var kind = kindFilterBox.SelectedIndex;
         var shown = all
             .Where(l => stamp is null || l.WantedKey == stamp)
+            .Where(l => kind == KindAll || (kinds[l] == ListingKind.Single) == (kind == KindIndividual))
             .Where(l => !newOnlyButton.Checked || l.IsNew)
             .OrderByDescending(l => l.IsNew)
             .ThenBy(l => l.WantedKey, new NaturalComparer())
@@ -558,7 +568,8 @@ public partial class MainForm : Form
             var row = resultsGrid.Rows[index];
             row.Tag = listing;
             // A group of stamps (collection, lot of 20...) is red whether new or not; new stays bold.
-            var group = _groups.IsGroup(listing.Title);
+            // A range of catalogue numbers is listed but not coloured.
+            var group = kinds[listing] == ListingKind.Group;
             if (group) row.DefaultCellStyle.BackColor = _groupColor;
             if (!listing.IsNew) continue;
             if (!group) row.DefaultCellStyle.BackColor = _newColor;
@@ -567,7 +578,9 @@ public partial class MainForm : Form
         resultsGrid.ResumeLayout();
         resultsGrid.ClearSelection();
 
-        emptyLabel.Text = stamp is not null && all.Count > 0 && !newOnlyButton.Checked
+        emptyLabel.Text = kind != KindAll && all.Count > 0 && !newOnlyButton.Checked
+            ? $"No listings match '{KindChoices[kind]}'.\nChoose '{KindChoices[KindAll]}' to see every listing."
+            : stamp is not null && all.Count > 0 && !newOnlyButton.Checked
             ? $"No listings for {stamp}.\nChoose '{AllStampsChoice}' to see every listing."
             : EmptyMessage(all.Count);
         emptyLabel.Visible = shown.Count == 0;
@@ -612,6 +625,15 @@ public partial class MainForm : Form
         stampFilterBox.SelectedIndex = chosen is null ? 0 : Math.Max(0, keys.IndexOf(chosen) + 1);
         _refreshingFilter = false;
         return stampFilterBox.SelectedIndex > 0 ? (string)stampFilterBox.SelectedItem : null;
+    }
+
+    /// <summary>The Scott number a listing was found for; for a stamp since removed, the end of its key ("US 65").</summary>
+    private static string WantedNumberOf(Listing listing, IReadOnlyDictionary<string, string> numbers) =>
+        numbers.TryGetValue(listing.WantedKey, out var number) ? number : listing.WantedKey[(listing.WantedKey.LastIndexOf(' ') + 1)..];
+
+    private void kindFilterBox_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        if (!_refreshingFilter) RefreshResults();
     }
 
     private void stampFilterBox_SelectedIndexChanged(object sender, EventArgs e)

@@ -38,6 +38,7 @@ partial class MainForm
         this.filterSeparator = new System.Windows.Forms.ToolStripSeparator();
         this.stampFilterLabel = new System.Windows.Forms.ToolStripLabel();
         this.stampFilterBox = new System.Windows.Forms.ToolStripComboBox();
+        this.kindFilterBox = new System.Windows.Forms.ToolStripComboBox();
         this.clearSeparator = new System.Windows.Forms.ToolStripSeparator();
         this.clearResultsButton = new System.Windows.Forms.ToolStripButton();
         this.statusStrip = new System.Windows.Forms.StatusStrip();
@@ -195,6 +196,7 @@ partial class MainForm
             this.filterSeparator,
             this.stampFilterLabel,
             this.stampFilterBox,
+            this.kindFilterBox,
             this.clearSeparator,
             this.clearResultsButton});
         this.toolStrip.Location = new System.Drawing.Point(0, 24);
@@ -245,6 +247,11 @@ partial class MainForm
         this.stampFilterBox.Size = new System.Drawing.Size(120, 23);
         this.stampFilterBox.ToolTipText = "Show only the listings for one Scott number";
         this.stampFilterBox.SelectedIndexChanged += new System.EventHandler(this.stampFilterBox_SelectedIndexChanged);
+        this.kindFilterBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+        this.kindFilterBox.Name = "kindFilterBox";
+        this.kindFilterBox.Size = new System.Drawing.Size(160, 23);
+        this.kindFilterBox.ToolTipText = "Show every listing, only single stamps, or only listings that are not a single stamp (multiples, groups, number ranges)";
+        this.kindFilterBox.SelectedIndexChanged += new System.EventHandler(this.kindFilterBox_SelectedIndexChanged);
         this.clearSeparator.Name = "clearSeparator";
         this.clearSeparator.Size = new System.Drawing.Size(6, 23);
         this.clearResultsButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
@@ -755,6 +762,7 @@ partial class MainForm
     private System.Windows.Forms.ToolStripSeparator filterSeparator;
     private System.Windows.Forms.ToolStripLabel stampFilterLabel;
     private System.Windows.Forms.ToolStripComboBox stampFilterBox;
+    private System.Windows.Forms.ToolStripComboBox kindFilterBox;
     private System.Windows.Forms.ToolStripSeparator clearSeparator;
     private System.Windows.Forms.ToolStripButton clearResultsButton;
     private System.Windows.Forms.StatusStrip statusStrip;

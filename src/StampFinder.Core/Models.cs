@@ -15,7 +15,7 @@ public sealed class AppSettings
     public int MaxLogFileBytes { get; set; } = 1_000_000;
     public string NewResultColor { get; set; } = "#FFF2A8";
 
-    /// <summary>Highlight for listings whose title describes a group of stamps rather than one stamp.</summary>
+    /// <summary>Highlight for listings that are several stamps (a multiple, a collection, a lot...) rather than one.</summary>
     public string GroupResultColor { get; set; } = "#FF9E9E";
 
     /// <summary>Title words (singular; plurals match too) that mean a group of stamps.</summary>
@@ -26,6 +26,15 @@ public sealed class AppSettings
         "stockpage", "stock page", "album", "selection", "duplicate", "estate", "holding", "remainder",
         "box", "binder", "glassine", "packet", "kiloware", "set",
     };
+
+    /// <summary>Title words (singular; plurals match too) that mean several copies of one stamp.</summary>
+    public List<string> MultipleListingWords { get; set; } = new()
+    {
+        "pair", "block", "strip", "sheet", "sheetlet", "pane", "multiple", "booklet", "coil roll", "roll",
+    };
+
+    /// <summary>What joins the two numbers of a catalogue-number range in a title ("1230-1260", "1242/1260").</summary>
+    public List<string> ScottRangeSeparators { get; set; } = new() { "-", "\u2013", "\u2014", "/", "to", "thru", "through" };
 
     /// <summary>Of those words, the ones that are only a label when a number follows ("Lot 126").</summary>
     public List<string> GroupNumberedLabelWords { get; set; } = new() { "lot" };

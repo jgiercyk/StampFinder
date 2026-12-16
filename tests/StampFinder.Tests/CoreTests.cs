@@ -842,17 +842,40 @@ public class WantedIncludeTests
     [InlineData("", false)]
     public void Group_listings_are_recognised_by_whole_words(string title, bool expected)
     {
-        Assert.Equal(expected, new GroupListingDetector(new AppSettings()).IsGroup(title));
+        Assert.Equal(expected, new GroupListingDetector(new AppSettings()).Classify(title, "65") == ListingKind.Group);
     }
 
     [Fact]
     public void Group_words_come_from_the_settings()
     {
-        var settings = new AppSettings { GroupListingWords = new() { "plate block" }, GroupNumberedLabelWords = new() };
+        var settings = new AppSettings { GroupListingWords = new() { "plate block" }, MultipleListingWords = new(), GroupNumberedLabelWords = new() };
         var detector = new GroupListingDetector(settings);
-        Assert.True(detector.IsGroup("US 65 Plate  Blocks of 4"));
-        Assert.False(detector.IsGroup("US 65 collection"));
-        Assert.False(new GroupListingDetector(new AppSettings { GroupListingWords = new() }).IsGroup("US 65 collection"));
+        Assert.True(Kind(detector, "US 65 Plate  Blocks of 4"));
+        Assert.False(Kind(detector, "US 65 collection"));
+        Assert.False(Kind(new GroupListingDetector(new AppSettings { GroupListingWords = new() }), "US 65 collection"));
         Assert.Empty(ConfigValidator.ValidateSettings(settings));
+    }
+
+    private static bool Kind(GroupListingDetector detector, string title) => detector.Classify(title, "65") == ListingKind.Group;
+
+    [Theory]
+    [InlineData("US Scott 1260 pair MNH", "1260", ListingKind.Group)]
+    [InlineData("#1260 5c Amateur Radio Plate Block of 4", "1260", ListingKind.Group)]
+    [InlineData("United States Scott #1260 5c Amateur Radio Sheet Mint NH", "1260", ListingKind.Group)]
+    [InlineData("US 1260 strip of 3 used", "1260", ListingKind.Group)]
+    [InlineData("US Stamp Scott #1230-1260, Commemoratives 1963-1964, Complete Set of 35", "1260", ListingKind.Range)]
+    [InlineData("U.S. PLATE BLOCKS - 1964 - SCOTT #1242/1260 - LOT OF 16 MNH", "1260", ListingKind.Range)]
+    [InlineData("US Scott 1242 - 1265 year set", "1260", ListingKind.Range)]
+    [InlineData("US Scott 1254 thru 1260 mint", "1260", ListingKind.Range)]
+    [InlineData("US Telegraph #16T99-16T103 complete", "16T101", ListingKind.Range)]
+    [InlineData("US airmail C1-6 used", "C3", ListingKind.Range)]
+    [InlineData("US Scott 1260 Amateur Radio 1963-1964 issue MNH single", "1260", ListingKind.Single)]
+    [InlineData("US Scott 65 3c rose 1861-66 used", "65", ListingKind.Single)]
+    [InlineData("US Scott 1260 F/VF $1.50-2.00 value", "1260", ListingKind.Single)]
+    [InlineData("US Scott 1242-1250 mint", "1260", ListingKind.Single)]
+    [InlineData("US C1-C6 airmail", "3", ListingKind.Single)]
+    public void Listings_are_classified_as_single_range_or_group(string title, string wanted, ListingKind expected)
+    {
+        Assert.Equal(expected, new GroupListingDetector(new AppSettings()).Classify(title, wanted));
     }
 }
