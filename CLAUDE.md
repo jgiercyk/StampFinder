@@ -22,6 +22,8 @@ Report completed work in the boilerplate's section 20 session format.
 | `tests/StampFinder.Tests/` | xUnit tests. No network: sites are faked through `IPageFetcher`. |
 | `nuget.config` | Points restore at nuget.org (this machine has no global NuGet source). |
 | `README.md` | User-facing instructions and known limitations. |
+| `Place-DesktopIcon.ps1` | Moves the desktop shortcut to a screen corner (next free cell if the corner is taken). One-off utility. |
+| `publish/` | Release build the desktop shortcut starts (not in git). Refresh with `dotnet publish src/StampFinder.App -c Release -o publish --no-self-contained` after changes. |
 
 Core files, each the single owner of its concern:
 

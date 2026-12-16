@@ -31,6 +31,7 @@ public partial class MainForm : Form
     public MainForm(DataStore store, AppConfig config, ResultsFile results)
     {
         InitializeComponent();
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         _store = store;
         _config = config;
         _results = results;
