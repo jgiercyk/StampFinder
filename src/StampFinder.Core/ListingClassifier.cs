@@ -60,12 +60,14 @@ public sealed class ListingClassifier
     private static readonly Regex NumberParts = new(@"^(?<prefix>.*?)(?<digits>\d+)(?<suffix>[A-Za-z]*)$",
         RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
 
+    private readonly AppSettings _settings;
     private readonly long _maxRangeSpan;
     private readonly Regex? _excluded, _newWords, _usedWords, _firstDay, _yearSet, _plateBlock, _sheet, _multiple, _single, _group, _range;
 
     public ListingClassifier(AppSettings settings)
     {
         var none = new HashSet<string>();
+        _settings = settings;
         _maxRangeSpan = settings.MaxScottRangeSpan;
         var labels = new HashSet<string>(Clean(settings.GroupNumberedLabelWords), StringComparer.OrdinalIgnoreCase);
         _excluded = WordPattern(settings.ExcludedListingWords, none);
@@ -116,7 +118,8 @@ public sealed class ListingClassifier
         try
         {
             var condition = ConditionIn(title) ?? ConditionIn(sourceCondition) ?? StampCondition.Unspecified;
-            var isRange = CoversWanted(title, wantedNumber);
+            // A listing found for the set a lettered number is in ("4546" for "4546g") is the whole set.
+            var isRange = CoversWanted(title, wantedNumber) || ScottNumber.NamesOnlyTheSetOf(title, wantedNumber, _settings);
             var type = isRange && !Has(_firstDay, title) && !Has(_yearSet, title)
                 ? ListingType.Collection
                 // The site's condition can also say what the item is ("First Day Cover").

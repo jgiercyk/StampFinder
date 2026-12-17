@@ -44,6 +44,21 @@ public static class ScottNumber
         return Regex.IsMatch(text, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
     }
 
+    /// <summary>
+    /// The set a lettered number belongs to ("4546g" gives "4546"); null when the number is not
+    /// a set member or sets are not searched for.
+    /// </summary>
+    public static string? SetOf(string? number, AppSettings settings)
+    {
+        if (!settings.SearchSetOfLetteredNumber || string.IsNullOrWhiteSpace(number)) return null;
+        var match = Regex.Match(number.Trim(), settings.SetMemberNumberPattern, RegexOptions.CultureInvariant, MatchTimeout);
+        return match.Success && match.Groups[1].Value.Length > 0 ? match.Groups[1].Value : null;
+    }
+
+    /// <summary>True when the text names the set a lettered number belongs to, and not the number itself.</summary>
+    public static bool NamesOnlyTheSetOf(string? text, string? number, AppSettings settings) =>
+        SetOf(number, settings) is { } set && !IsMentionedIn(text, number!) && IsMentionedIn(text, set);
+
     public static bool LooksLikeAYear(string number) =>
         number.Length == 4 && number.All(char.IsDigit)
         && int.Parse(number, System.Globalization.CultureInfo.InvariantCulture) is >= FirstYearOfIssue and <= LastYearOfIssue;

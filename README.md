@@ -178,6 +178,7 @@ optional eBay category number narrows the search.
 | Max pages | How many result pages to read when the template contains `{page}`. |
 | Listing title must contain the Scott number | Keeps only listings whose title mentions the number as a whole token (`65` matches `SC#65`, not `1865`, `65a`, `$65`, `Lot 65` or `set of 65`). A number that reads as a year (`1984`) only counts when the title marks it as a catalogue number (`Scott 1984`, `#1984`), because most titles give the year of issue. |
 | Listing must be a stamp of the wanted country | Every country numbers its stamps from 1, so a search for `United Nations 1042` also returns US 1042 and Ghana 1042. For a stamp of another country the title or the eBay category must name the country (or one of its other names in `CountryOtherNames`: UN, PRC, USSR...). A US stamp is only dropped when eBay filed the listing under another country. Turn off with `MatchListingCountry`. |
+| A lettered number is searched for with its set | `4546g` is one stamp of the set `4546`, so the site is also asked for `4546`, and a listing that names the set is kept and shown as a Collection. Either case counts, because lists are typed both ways; for a number Scott gives a capital to as a stamp of its own (`1867A`) the extra listings are a different stamp, and they show as Collection. Costs one more request per lettered stamp per site. Turn off with `SearchSetOfLetteredNumber`. |
 
 ## Data files
 
