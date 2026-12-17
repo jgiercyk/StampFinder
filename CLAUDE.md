@@ -112,6 +112,9 @@ use that for any manual testing so real data is untouched):
   names) or, for browser-read sites, from the page's own data (`window.__NUXT__` /
   `__NEXT_DATA__`) which `BrowserFetcher` appends to the HTML as a JSON block
   (`ListingExtractor.PageDataElementId`). Sites without such data still get condition/type from titles.
+- "Collection"/"estate" with an owner before it ("my", a possessive) or a label mark after it
+  ("Collection_", "Collection:") is a seller's heading, not a group (`GroupOwnedLabelWords`,
+  `GroupOwnerWords`, `GroupLabelMarks`).
 - Filters are display-only: a search fetches and saves everything for the ticked stamps, and the
   filter boxes above the results only choose what is shown. Do not filter at search or merge time.
 - Result columns sort on a heading click (`resultsGrid_SortCompare`: value order for ID, stamp,

@@ -1215,3 +1215,23 @@ public class PriceTextTests
     [InlineData("Make offer")]
     public void No_amount_is_null(string text) => Assert.Null(PriceText.Value(text));
 }
+
+public class OwnedLabelTests
+{
+    private static ListingType TypeOf(string title) => new ListingClassifier(new AppSettings()).Classify(title, "1529").Type;
+
+    [Theory]
+    [InlineData("MCHs Collection_ US Scott #1529 [1974] Spaceman Frees Jammed Solar Panel~ 10¢")]
+    [InlineData("Collection: US #1529 Skylab MNH")]
+    [InlineData("US #1529 Skylab from my collection")]
+    [InlineData("John's Collection US 1529 Skylab")]
+    public void A_sellers_collection_heading_is_one_stamp(string title) => Assert.Equal(ListingType.Individual, TypeOf(title));
+
+    [Theory]
+    [InlineData("US Stamp Collection 1970s mint")]
+    [InlineData("Collection of 50 US stamps incl 1529")]
+    [InlineData("Dealer's lot of 20 #1529")]
+    [InlineData("Small collections US mint")]
+    [InlineData("Germany collection with US 1529")]
+    public void A_real_group_is_still_a_collection(string title) => Assert.Equal(ListingType.Collection, TypeOf(title));
+}

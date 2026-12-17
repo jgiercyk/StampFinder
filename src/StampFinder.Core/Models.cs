@@ -91,6 +91,18 @@ public sealed class AppSettings
     /// <summary>Of those words, the ones that are only a label when a number follows ("Lot 126").</summary>
     public List<string> GroupNumberedLabelWords { get; set; } = new() { "lot" };
 
+    /// <summary>
+    /// Of those words, the ones that name where a stamp comes from, not a group, when someone's
+    /// name or a label mark is attached: "MCHs Collection_ US #1529", "from my collection".
+    /// </summary>
+    public List<string> GroupOwnedLabelWords { get; set; } = new() { "collection", "estate" };
+
+    /// <summary>Words before such a word that make it somebody's ("my collection"); a possessive 's counts too.</summary>
+    public List<string> GroupOwnerWords { get; set; } = new() { "my", "our", "his", "her", "their" };
+
+    /// <summary>Marks straight after such a word that make it a heading ("Collection_", "Collection:").</summary>
+    public List<string> GroupLabelMarks { get; set; } = new() { "_", ":" };
+
     /// <summary>How long the built-in browser lets a page's scripts run before the page is read.</summary>
     public int BrowserSettleMs { get; set; } = 2500;
 

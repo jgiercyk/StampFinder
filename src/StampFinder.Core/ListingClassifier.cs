@@ -39,6 +39,9 @@ public readonly record struct ListingTraits(StampCondition Condition, ListingTyp
 /// word (collection, lot, set). A plate block is never a collection. A group word from the
 /// "numbered label" list followed by a number or reference is a dealer's label, not a group:
 /// "Lot 126 United States #65" and "Lot # MO-5146" are one stamp, "Lot of 12" is a group.
+/// A word from the "owned label" list is the seller's heading or the stamp's origin, not a
+/// group, when a label mark follows it or an owner precedes it: "MCHs Collection_ US #1529",
+/// "from my collection", "John's collection".
 /// "Collection" is only ever taken from the title, never from the website's category.
 ///
 /// All words come from settings and match as whole words, singular or plural.
@@ -49,6 +52,8 @@ public sealed class ListingClassifier
     private const string NotAfterAWord = @"(?<![\p{L}\p{N}])";
     // "Lot 126", "LOT #97149", "Lot # MO-5146", "Lot: 12", "Lot HS-E152" are a dealer's reference, not a group.
     private const string NotANumberedLabel = @"(?!\s*(?:[#:]|no\.?(?![\p{L}])|number(?![\p{L}]))|\s*[A-Za-z]{0,4}-?\d)";
+    // "John's", "John’s"; the other owner words ("my") must be whole words.
+    private const string Possessive = @"['’]s";
     private const int MinAbbreviatedDigits = 2;
     private const string CatalogNumber = @"[A-Za-z]{0,3}\d+(?:[A-Za-z]{1,2}\d+)?[A-Za-z]?";
 
@@ -72,7 +77,13 @@ public sealed class ListingClassifier
         _sheet = WordPattern(settings.SheetWords, none);
         _multiple = WordPattern(settings.MultipleListingWords, none);
         _single = WordPattern(settings.SingleStampWords, none);
-        _group = WordPattern(settings.GroupListingWords, labels);
+        var owned = new HashSet<string>(Clean(settings.GroupOwnedLabelWords), StringComparer.OrdinalIgnoreCase);
+        // "my collection" is somebody's; "Germany collection" is not.
+        var owners = string.Join("|", Clean(settings.GroupOwnerWords).Select(w => NotAfterAWord + Regex.Escape(w)).Prepend(Possessive));
+        var marks = string.Join("|", Clean(settings.GroupLabelMarks).Select(Regex.Escape));
+        _group = WordPattern(settings.GroupListingWords, labels, owned,
+            ownedBefore: @"(?<!(?:" + owners + @")\s+)",
+            ownedAfter: marks.Length > 0 ? @"(?!\s*(?:" + marks + "))" : "");
 
         var separators = Clean(settings.ScottRangeSeparators)
             .OrderByDescending(s => s.Length)
@@ -184,16 +195,21 @@ public sealed class ListingClassifier
         return long.TryParse(match.Groups["digits"].Value, out digits);
     }
 
-    private static Regex? WordPattern(IEnumerable<string>? words, ISet<string> labels)
+    private static Regex? WordPattern(IEnumerable<string>? words, ISet<string> labels) =>
+        WordPattern(words, labels, labels, "", "");
+
+    private static Regex? WordPattern(IEnumerable<string>? words, ISet<string> labels, ISet<string> owned, string ownedBefore, string ownedAfter)
     {
         var alternatives = Clean(words)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(w => w.Length)
-            .Select(w => string.Join(@"\s+", w.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape))
+            .Select(w => (owned.Contains(w) ? ownedBefore : "")
+                         + string.Join(@"\s+", w.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape))
                          // The plural is never a label: "lots #65 #68" is still a group.
                          + (labels.Contains(w)
                              ? "(?:e?s" + NotInsideAWord + "|" + NotInsideAWord + NotANumberedLabel + ")"
-                             : "(?:e?s)?" + NotInsideAWord))
+                             : "(?:e?s)?" + NotInsideAWord)
+                         + (owned.Contains(w) ? ownedAfter : ""))
             .ToList();
         return alternatives.Count == 0
             ? null
