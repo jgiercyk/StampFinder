@@ -75,6 +75,10 @@ public static class ConfigValidator
         if (!(s.TopicSearchUrlTemplate ?? "").Contains("{query}") || !SearchUrlBuilder.IsHttpUrl(s.TopicSearchUrlTemplate!.Replace("{query}", "x").Replace("{page}", "1"), out _))
             errors.Add("Settings.TopicSearchUrlTemplate must be a web address containing {query}.");
         if (!IsPattern(s.TopicNumberPattern)) errors.Add("Settings.TopicNumberPattern must be a valid pattern.");
+        if (!IsPattern(s.TitleScottNumberPattern)) errors.Add("Settings.TitleScottNumberPattern must be a valid pattern.");
+        if (s.EbayTopicMaxPages is < 1 or > 50 || s.EbayTopicMinSellers < 1) errors.Add("Settings.EbayTopicMaxPages must be 1-50 and EbayTopicMinSellers at least 1.");
+        if (string.IsNullOrWhiteSpace(s.EbayTopicCategoryId) || string.IsNullOrWhiteSpace(s.EbayTopicAspectName) || s.EbayTopicIgnoredValues is null)
+            errors.Add("Settings.EbayTopicCategoryId and EbayTopicAspectName must not be empty and EbayTopicIgnoredValues must be a list.");
         if (s.TopicMaxPagesPerKeyword is < 1 or > 50) errors.Add("Settings.TopicMaxPagesPerKeyword must be 1-50.");
         if (string.IsNullOrWhiteSpace(s.TopicIndexNameSelector) || s.TopicFillerWords is null || s.TopicHouseNumberPrefixes is null) errors.Add("Settings.TopicIndexNameSelector must not be empty; TopicFillerWords and TopicHouseNumberPrefixes must be lists.");
         if (s.ListedThisWeekDays < 1 || s.ListedThisMonthDays < 1) errors.Add("Settings.ListedThisWeekDays and ListedThisMonthDays must be at least 1.");

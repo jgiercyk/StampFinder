@@ -13,6 +13,16 @@ public interface IEbayCredentialSource
     EbayCredentials? Get();
 }
 
+/// <summary>One value of an item detail in a category ("Radio") and how many listings carry it.</summary>
+public sealed record EbayTopic(string Name, int Listings);
+
+public sealed class EbayTopicsResult
+{
+    public bool Ok { get; init; }
+    public string Error { get; init; } = "";
+    public IReadOnlyList<EbayTopic> Topics { get; init; } = Array.Empty<EbayTopic>();
+}
+
 public sealed class EbaySearchResult
 {
     public bool Ok { get; init; }
@@ -53,25 +63,71 @@ public sealed class EbayClient : IDisposable
     /// <summary>Forgets the cached token, e.g. after the keys were changed.</summary>
     public void ForgetToken() => _token = null;
 
-    public async Task<EbaySearchResult> SearchAsync(
-        string query, string marketplaceId, string categoryId, int maxPages, CancellationToken ct)
+    public Task<EbaySearchResult> SearchAsync(
+        string query, string marketplaceId, string categoryId, int maxPages, CancellationToken ct) =>
+        SearchAsync(query, marketplaceId, categoryId, maxPages, "", "", ct);
+
+    /// <summary>The topics eBay offers in a category (the values of one item detail), most-listed first.</summary>
+    public async Task<EbayTopicsResult> TopicsAsync(string marketplaceId, string categoryId, string aspectName, CancellationToken ct)
+    {
+        var search = await RunAsync(async () =>
+        {
+            var credentials = _credentials.Get();
+            if (credentials is null) return (Fail(NoKeysMessage), Array.Empty<EbayTopic>());
+            var url = _settings.EbaySearchUrl + "?category_ids=" + Uri.EscapeDataString(categoryId) + "&limit=1&fieldgroups=ASPECT_REFINEMENTS";
+            var (status, body) = await GetWithTokenAsync(url, marketplaceId, credentials, ct).ConfigureAwait(false);
+            if (status is null) return (Fail(body), Array.Empty<EbayTopic>());
+            if (status != HttpStatusCode.OK) return (Fail($"eBay answered HTTP {(int)status}: {DescribeError(body)}"), Array.Empty<EbayTopic>());
+
+            using var json = JsonDocument.Parse(body);
+            var topics = new List<EbayTopic>();
+            if (json.RootElement.TryGetProperty("refinement", out var refinement) &&
+                refinement.TryGetProperty("aspectDistributions", out var aspects) && aspects.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var aspect in aspects.EnumerateArray())
+                {
+                    if (!string.Equals(Text(aspect, "localizedAspectName"), aspectName, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!aspect.TryGetProperty("aspectValueDistributions", out var values) || values.ValueKind != JsonValueKind.Array) continue;
+                    foreach (var value in values.EnumerateArray())
+                    {
+                        var name = Text(value, "localizedAspectValue");
+                        var count = value.TryGetProperty("matchCount", out var matches) && matches.TryGetInt32(out var n) ? n : 0;
+                        if (name.Length > 0) topics.Add(new EbayTopic(name, count));
+                    }
+                }
+            }
+            return (new EbaySearchResult { Ok = true }, topics.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ToArray());
+        }, error => (Fail(error), Array.Empty<EbayTopic>()), ct).ConfigureAwait(false);
+        return new EbayTopicsResult { Ok = search.Item1.Ok, Error = search.Item1.Error, Topics = search.Item2 };
+    }
+
+    /// <summary>
+    /// Searches a category; with an aspect name and value, only listings carrying that item detail
+    /// (Topic = Radio). The query may be empty when a category is given.
+    /// </summary>
+    public Task<EbaySearchResult> SearchAsync(
+        string query, string marketplaceId, string categoryId, int maxPages, string aspectName, string aspectValue, CancellationToken ct) =>
+        RunAsync(() => SearchCoreAsync(query, marketplaceId, categoryId, maxPages, aspectName, aspectValue, ct), Fail, ct);
+
+    /// <summary>Runs one eBay call behind the gate and turns transport failures into a described failure.</summary>
+    private async Task<T> RunAsync<T>(Func<Task<T>> call, Func<string, T> fail, CancellationToken ct)
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            return await SearchCoreAsync(query, marketplaceId, categoryId, maxPages, ct).ConfigureAwait(false);
+            return await call().ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return Fail("eBay did not answer in time");
+            return fail("eBay did not answer in time");
         }
         catch (HttpRequestException ex)
         {
-            return Fail("network error talking to eBay: " + (ex.InnerException?.Message ?? ex.Message));
+            return fail("network error talking to eBay: " + (ex.InnerException?.Message ?? ex.Message));
         }
         catch (JsonException ex)
         {
-            return Fail("eBay sent an answer that could not be read: " + ex.Message);
+            return fail("eBay sent an answer that could not be read: " + ex.Message);
         }
         finally
         {
@@ -80,8 +136,12 @@ public sealed class EbayClient : IDisposable
     }
 
     private async Task<EbaySearchResult> SearchCoreAsync(
-        string query, string marketplaceId, string categoryId, int maxPages, CancellationToken ct)
+        string query, string marketplaceId, string categoryId, int maxPages, string aspectName, string aspectValue, CancellationToken ct)
     {
+        // eBay's form is aspect_filter=categoryId:261,Topic:{Radio}; a comma inside the value needs no escaping.
+        var aspect = aspectName.Length > 0 && aspectValue.Length > 0 && categoryId.Length > 0
+            ? "&aspect_filter=" + Uri.EscapeDataString($"categoryId:{categoryId},{aspectName}:{{{aspectValue}}}")
+            : "";
         var credentials = _credentials.Get();
         if (credentials is null) return Fail(NoKeysMessage);
 
@@ -92,8 +152,9 @@ public sealed class EbayClient : IDisposable
         for (var page = 0; page < Math.Max(1, maxPages); page++)
         {
             var url = _settings.EbaySearchUrl +
-                      "?q=" + Uri.EscapeDataString(query) +
-                      "&limit=" + pageSize +
+                      (query.Length > 0 ? "?q=" + Uri.EscapeDataString(query) + "&" : "?") +
+                      "limit=" + pageSize +
+                      aspect +
                       "&offset=" + (page * pageSize) +
                       (categoryId.Length > 0 ? "&category_ids=" + Uri.EscapeDataString(categoryId) : "");
 

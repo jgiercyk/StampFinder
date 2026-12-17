@@ -25,6 +25,9 @@ partial class TopicForm
         this.keywordsLabel = new System.Windows.Forms.Label();
         this.keywordsBox = new System.Windows.Forms.TextBox();
         this.findButton = new System.Windows.Forms.Button();
+        this.ebayTopicLabel = new System.Windows.Forms.Label();
+        this.ebayTopicBox = new System.Windows.Forms.ComboBox();
+        this.ebayHintLabel = new System.Windows.Forms.Label();
         this.grid = new System.Windows.Forms.DataGridView();
         this.tickColumn = new System.Windows.Forms.DataGridViewCheckBoxColumn();
         this.numberColumn = new System.Windows.Forms.DataGridViewLinkColumn();
@@ -50,10 +53,13 @@ partial class TopicForm
         this.topPanel.Controls.Add(this.keywordsLabel);
         this.topPanel.Controls.Add(this.keywordsBox);
         this.topPanel.Controls.Add(this.findButton);
+        this.topPanel.Controls.Add(this.ebayTopicLabel);
+        this.topPanel.Controls.Add(this.ebayTopicBox);
+        this.topPanel.Controls.Add(this.ebayHintLabel);
         this.topPanel.Dock = System.Windows.Forms.DockStyle.Top;
         this.topPanel.Location = new System.Drawing.Point(0, 0);
         this.topPanel.Name = "topPanel";
-        this.topPanel.Size = new System.Drawing.Size(884, 118);
+        this.topPanel.Size = new System.Drawing.Size(884, 152);
         this.topPanel.TabIndex = 0;
         //
         // hintLabel
@@ -64,7 +70,7 @@ partial class TopicForm
         this.hintLabel.Name = "hintLabel";
         this.hintLabel.Size = new System.Drawing.Size(860, 34);
         this.hintLabel.TabIndex = 0;
-        this.hintLabel.Text = "Pick a topic from the American Topical Association's list of checklist topics, or type your own. StampFinder searches the Mystic catalogue for the words below and suggests the US stamps it finds. Suggestions are a starting point, not a complete checklist.";
+        this.hintLabel.Text = "Pick a topic from the American Topical Association's list of checklist topics, or type your own. StampFinder searches the Mystic catalogue for the search words, reads the Scott numbers in eBay listings filed under the eBay topic, and suggests the US stamps it finds. A starting point, not a complete checklist.";
         //
         // topicLabel
         //
@@ -125,12 +131,41 @@ partial class TopicForm
         // findButton
         //
         this.findButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-        this.findButton.Location = new System.Drawing.Point(724, 76);
+        this.findButton.Location = new System.Drawing.Point(724, 110);
         this.findButton.Name = "findButton";
         this.findButton.Size = new System.Drawing.Size(148, 34);
-        this.findButton.TabIndex = 6;
+        this.findButton.TabIndex = 8;
         this.findButton.Text = "Find Stamps";
         this.findButton.Click += new System.EventHandler(this.findButton_Click);
+        //
+        // ebayTopicLabel
+        //
+        this.ebayTopicLabel.AutoSize = true;
+        this.ebayTopicLabel.Location = new System.Drawing.Point(12, 120);
+        this.ebayTopicLabel.Name = "ebayTopicLabel";
+        this.ebayTopicLabel.TabIndex = 6;
+        this.ebayTopicLabel.Text = "&eBay topic:";
+        //
+        // ebayTopicBox
+        //
+        this.ebayTopicBox.DropDownHeight = 320;
+        this.ebayTopicBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+        this.ebayTopicBox.Location = new System.Drawing.Point(110, 116);
+        this.ebayTopicBox.Name = "ebayTopicBox";
+        this.ebayTopicBox.Size = new System.Drawing.Size(220, 23);
+        this.ebayTopicBox.TabIndex = 7;
+        this.ebayTopicBox.SelectedIndexChanged += new System.EventHandler(this.ebayTopicBox_SelectedIndexChanged);
+        //
+        // ebayHintLabel
+        //
+        this.ebayHintLabel.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+        this.ebayHintLabel.AutoEllipsis = true;
+        this.ebayHintLabel.Location = new System.Drawing.Point(338, 116);
+        this.ebayHintLabel.Name = "ebayHintLabel";
+        this.ebayHintLabel.Size = new System.Drawing.Size(378, 23);
+        this.ebayHintLabel.TabIndex = 9;
+        this.ebayHintLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
         //
         // grid
         //
@@ -144,7 +179,7 @@ partial class TopicForm
             this.keywordColumn,
             this.statusColumn});
         this.grid.Dock = System.Windows.Forms.DockStyle.Fill;
-        this.grid.Location = new System.Drawing.Point(0, 118);
+        this.grid.Location = new System.Drawing.Point(0, 152);
         this.grid.MultiSelect = false;
         this.grid.Name = "grid";
         this.grid.RowHeadersVisible = false;
@@ -182,7 +217,7 @@ partial class TopicForm
         this.keywordColumn.HeaderText = "Found by";
         this.keywordColumn.Name = "keywordColumn";
         this.keywordColumn.ReadOnly = true;
-        this.keywordColumn.Width = 150;
+        this.keywordColumn.Width = 230;
         //
         // statusColumn
         //
@@ -248,7 +283,7 @@ partial class TopicForm
         //
         this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
         this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-        this.ClientSize = new System.Drawing.Size(884, 561);
+        this.ClientSize = new System.Drawing.Size(984, 600);
         this.Controls.Add(this.grid);
         this.Controls.Add(this.topPanel);
         this.Controls.Add(this.bottomPanel);
@@ -278,6 +313,9 @@ partial class TopicForm
     private System.Windows.Forms.Label keywordsLabel;
     private System.Windows.Forms.TextBox keywordsBox;
     private System.Windows.Forms.Button findButton;
+    private System.Windows.Forms.Label ebayTopicLabel;
+    private System.Windows.Forms.ComboBox ebayTopicBox;
+    private System.Windows.Forms.Label ebayHintLabel;
     private System.Windows.Forms.DataGridView grid;
     private System.Windows.Forms.DataGridViewCheckBoxColumn tickColumn;
     private System.Windows.Forms.DataGridViewLinkColumn numberColumn;

@@ -120,7 +120,10 @@ use that for any manual testing so real data is untouched):
   catalogue search, read through the built-in browser, using the same "number - description"
   picture captions as the stamp picture. Single Scott numbers only (`TopicNumberPattern`); the
   catalogue's own stock prefixes are skipped (`TopicHouseNumberPrefixes`). Names are cached in
-  `topics.json`.
+  `topics.json`. The second source is eBay's Topic item detail in category 261 (US stamps):
+  `EbayClient.TopicsAsync` lists the topics, a topic search uses `aspect_filter`, and
+  `TopicSuggester.FromListingTitles` tallies Scott numbers in titles by distinct seller
+  (`EbayTopicMinSellers`), because single sellers misfile runs of unrelated stamps.
 - Filters are display-only: a search fetches and saves everything for the ticked stamps, and the
   filter boxes above the results only choose what is shown. Do not filter at search or merge time.
 - Result columns sort on a heading click (`resultsGrid_SortCompare`: value order for ID, stamp,

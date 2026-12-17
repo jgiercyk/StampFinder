@@ -153,6 +153,25 @@ public sealed class AppSettings
     /// </summary>
     public List<string> TopicHouseNumberPrefixes { get; set; } = new() { "AC" };
 
+    /// <summary>eBay category whose listings carry a topic (261 = United States stamps) and the name of that item detail.</summary>
+    public string EbayTopicCategoryId { get; set; } = "261";
+    public string EbayTopicAspectName { get; set; } = "Topic";
+
+    /// <summary>Topic values that say nothing.</summary>
+    public List<string> EbayTopicIgnoredValues { get; set; } = new() { "Not Specified" };
+
+    /// <summary>Most pages of eBay listings read for one topic (a page is EbayPageSize listings).</summary>
+    public int EbayTopicMaxPages { get; set; } = 3;
+
+    /// <summary>A number must be named by at least this many different eBay sellers under the topic to be suggested; a seller mislabels the odd item.</summary>
+    public int EbayTopicMinSellers { get; set; } = 2;
+
+    /// <summary>
+    /// How a listing title names a catalogue number: after "Scott", "Sc" or "#". Group 1 is the
+    /// number. The first number of a run ("#1953-2002") is not taken: that is a set.
+    /// </summary>
+    public string TitleScottNumberPattern { get; set; } = @"(?:scott|sc\.?|#)\s*#?\s*([A-Za-z]{0,2}\d{1,4}[A-Za-z]?)(?![\p{L}\p{N}])(?!\s*[-–/&]\s*#?\d)";
+
     /// <summary>Most result pages read for one search word.</summary>
     public int TopicMaxPagesPerKeyword { get; set; } = 6;
 

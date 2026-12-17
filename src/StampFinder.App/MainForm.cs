@@ -327,7 +327,7 @@ public partial class MainForm : Form
     {
         if (_searchCancel is not null) return;
         var country = _config.Settings.TopicSuggestionCountry;
-        using var dialog = new TopicForm(_config.Settings, _store, _browser.GetAsync,
+        using var dialog = new TopicForm(_config.Settings, _store, _browser.GetAsync, _ebay,
             number => _config.Wanted.Any(w => w.Key == new WantedStamp { Country = country, Number = number }.Key),
             AddSuggested);
         dialog.ShowDialog(this);

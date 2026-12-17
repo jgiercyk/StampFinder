@@ -3,8 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace StampFinder.Core;
 
-/// <summary>A stamp a dealer catalogue lists under a topic's search words.</summary>
-public sealed record SuggestedStamp(string Number, string Description, string PageUrl);
+/// <summary>
+/// A stamp suggested for a topic: listed by a dealer catalogue under the topic's search words, or
+/// named in the titles of marketplace listings filed under the topic (Sellers says by how many sellers).
+/// </summary>
+public sealed record SuggestedStamp(string Number, string Description, string PageUrl, int Sellers = 0);
 
 /// <summary>
 /// Suggests stamps for a topic. The topic names come from a public topic index (the American
@@ -50,6 +53,54 @@ public static class TopicSuggester
         return parts.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    /// <summary>
+    /// The catalogue numbers named in the titles of listings filed under a topic, each with one
+    /// listing as an example, those named by the most sellers first. Sellers are counted, not
+    /// listings: one seller filing a run of unrelated stamps under the topic is not a suggestion.
+    /// Numbers named by fewer than minSellers sellers are left out. A listing without a seller
+    /// name counts as its own seller.
+    /// </summary>
+    public static IReadOnlyList<SuggestedStamp> FromListingTitles(IEnumerable<FoundItem> listings, AppSettings settings, int minSellers)
+    {
+        var inTitle = new Regex(settings.TitleScottNumberPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
+        var shape = new Regex(settings.TopicNumberPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
+        var found = new Dictionary<string, (string Number, FoundItem Example, HashSet<string> Sellers)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var listing in listings)
+        {
+            var numbers = inTitle.Matches(listing.Title ?? "").Select(m => m.Groups[1].Value)
+                .Where(n => shape.IsMatch(n) && ScottNumber.IsValid(n) && !IsHouseNumber(n, settings))
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            var seller = string.IsNullOrWhiteSpace(listing.Seller) ? listing.ItemKey : listing.Seller.Trim();
+            foreach (var number in numbers)
+            {
+                if (!found.TryGetValue(number, out var seen))
+                    found[number] = seen = (number, listing, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+                seen.Sellers.Add(seller);
+            }
+        }
+        return found.Values.Where(f => f.Sellers.Count >= minSellers)
+            .OrderByDescending(f => f.Sellers.Count).ThenBy(f => f.Number, StringComparer.OrdinalIgnoreCase)
+            .Select(f => new SuggestedStamp(f.Number, f.Example.Title, f.Example.Url, f.Sellers.Count))
+            .ToList();
+    }
+
+    /// <summary>The eBay topic a topic's search words point at: the one whose name is one of the words, else one sharing a word with them; null when none does.</summary>
+    public static string? MatchingTopic(IEnumerable<string> keywords, IEnumerable<string> topics)
+    {
+        var words = keywords.Select(k => k.Trim()).Where(k => k.Length > 0).ToList();
+        var names = topics.ToList();
+        static string Singular(string word) => word.EndsWith("s", StringComparison.OrdinalIgnoreCase) && word.Length > 3 ? word[..^1] : word;
+        static IEnumerable<string> Parts(string text) => text.Split(new[] { ' ', ',', '/', '-' }, StringSplitOptions.RemoveEmptyEntries).Select(Singular);
+        return names.FirstOrDefault(n => words.Any(w => string.Equals(Singular(w), Singular(n), StringComparison.OrdinalIgnoreCase)))
+            ?? names.FirstOrDefault(n => words.Any(w => Parts(w).Intersect(Parts(n), StringComparer.OrdinalIgnoreCase).Any()));
+    }
+
+    private static bool IsHouseNumber(string number, AppSettings settings)
+    {
+        var letters = new string(number.TakeWhile(char.IsLetter).ToArray());
+        return letters.Length > 0 && settings.TopicHouseNumberPrefixes.Contains(letters, StringComparer.OrdinalIgnoreCase);
+    }
+
     public static IReadOnlyList<string> SplitKeywords(string text) =>
         (text ?? "").Split(WordSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -71,10 +122,7 @@ public static class TopicSuggester
             var cut = caption.IndexOf(settings.CatalogPictureCaptionSeparator, StringComparison.Ordinal);
             if (cut <= 0) continue;
             var scott = caption[..cut].Trim();
-            if (!number.IsMatch(scott) || !ScottNumber.IsValid(scott)) continue;
-            var letters = new string(scott.TakeWhile(char.IsLetter).ToArray());
-            if (letters.Length > 0 && settings.TopicHouseNumberPrefixes.Contains(letters, StringComparer.OrdinalIgnoreCase)) continue;
-            if (!seen.Add(scott)) continue;
+            if (!number.IsMatch(scott) || !ScottNumber.IsValid(scott) || IsHouseNumber(scott, settings) || !seen.Add(scott)) continue;
             var description = caption[(cut + settings.CatalogPictureCaptionSeparator.Length)..].Trim();
             stamps.Add(new SuggestedStamp(scott, description, CatalogPictureFinder.ProductPageFor(image, pageUri)));
         }

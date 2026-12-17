@@ -11,23 +11,28 @@ namespace StampFinder.App;
 public partial class TopicForm : Form
 {
     private const string AlreadyWanted = "On your list";
+    private const string NoEbayTopic = "(none)";
     private const int NotesMaxLength = 200;   // the wanted list's Notes box holds this much
 
     private readonly AppSettings _settings;
     private readonly DataStore _store;
     private readonly Func<Uri, CancellationToken, Task<FetchResult>> _fetch;
+    private readonly EbayClient _ebay;
     private readonly Func<string, bool> _isWanted;
     private readonly Func<IReadOnlyList<WantedStamp>, bool> _add;
     private readonly CancellationTokenSource _closing = new();
     private bool _busy;
 
-    public TopicForm(AppSettings settings, DataStore store, Func<Uri, CancellationToken, Task<FetchResult>> fetch,
+    public TopicForm(AppSettings settings, DataStore store, Func<Uri, CancellationToken, Task<FetchResult>> fetch, EbayClient ebay,
         Func<string, bool> isWanted, Func<IReadOnlyList<WantedStamp>, bool> add)
     {
         InitializeComponent();
         _settings = settings;
         _store = store;
         _fetch = fetch;
+        _ebay = ebay;
+        ebayTopicBox.Items.Add(NoEbayTopic);
+        ebayTopicBox.SelectedIndex = 0;
         _isWanted = isWanted;
         _add = add;
         Theme.StylePrimary(findButton, Theme.SearchGlyph);
@@ -36,7 +41,7 @@ public partial class TopicForm : Form
         Theme.StyleSecondary(tickAllButton);
         Theme.StyleGrid(grid);
         numberColumn.LinkColor = refreshTopicsLink.LinkColor = Theme.Accent;
-        hintLabel.ForeColor = statusLabel.ForeColor = Theme.MutedText;
+        hintLabel.ForeColor = statusLabel.ForeColor = ebayHintLabel.ForeColor = Theme.MutedText;
         BackColor = Theme.Surface;
         ShowTopics(store.LoadTopics());
         UpdateButtons();
@@ -45,7 +50,47 @@ public partial class TopicForm : Form
     private async void TopicForm_Shown(object sender, EventArgs e)
     {
         if (topicBox.Items.Count == 0) await ReadTopicIndexAsync();
+        await ReadEbayTopicsAsync();
     }
+
+    /// <summary>Fills the eBay topic box with the topics eBay offers for the stamp category; it stays at "(none)" without keys or on failure.</summary>
+    private async Task ReadEbayTopicsAsync()
+    {
+        if (!_ebay.HasCredentials)
+        {
+            ebayHintLabel.Text = "eBay keys are not set (File > eBay API Keys...), so only the catalogue is searched.";
+            ebayTopicBox.Enabled = false;
+            return;
+        }
+        try
+        {
+            var result = await _ebay.TopicsAsync(_settings.EbayDefaultMarketplaceId, _settings.EbayTopicCategoryId, _settings.EbayTopicAspectName, _closing.Token);
+            if (!result.Ok)
+            {
+                ebayHintLabel.Text = "eBay's topics could not be read: " + result.Error;
+                return;
+            }
+            var names = result.Topics.Select(t => t.Name)
+                .Where(n => !_settings.EbayTopicIgnoredValues.Contains(n, StringComparer.OrdinalIgnoreCase)).ToArray();
+            ebayTopicBox.Items.AddRange(names.Cast<object>().ToArray());
+            ebayHintLabel.Text = $"eBay sellers file US stamps under {names.Length} topics; the nearest one is picked for you.";
+            PickEbayTopic();
+        }
+        catch (OperationCanceledException)
+        {
+            // The window is closing.
+        }
+    }
+
+    /// <summary>Chooses the eBay topic the search words point at, or "(none)".</summary>
+    private void PickEbayTopic()
+    {
+        if (ebayTopicBox.Items.Count <= 1) return;
+        var match = TopicSuggester.MatchingTopic(TopicSuggester.SplitKeywords(keywordsBox.Text), ebayTopicBox.Items.Cast<string>().Skip(1));
+        ebayTopicBox.SelectedIndex = match is null ? 0 : ebayTopicBox.Items.IndexOf(match);
+    }
+
+    private string EbayTopic => ebayTopicBox.SelectedIndex > 0 ? (string)ebayTopicBox.SelectedItem : "";
 
     private void ShowTopics(IReadOnlyList<string> topics)
     {
@@ -100,6 +145,7 @@ public partial class TopicForm : Form
     private void topicBox_TextChanged(object sender, EventArgs e)
     {
         keywordsBox.Text = string.Join(", ", TopicSuggester.KeywordsFor(topicBox.Text, _settings));
+        PickEbayTopic();
         UpdateButtons();
     }
 
@@ -116,7 +162,8 @@ public partial class TopicForm : Form
     {
         if (_busy) return;
         var keywords = TopicSuggester.SplitKeywords(keywordsBox.Text);
-        if (keywords.Count == 0) return;
+        var ebayTopic = EbayTopic;
+        if (keywords.Count == 0 && ebayTopic.Length == 0) return;
 
         grid.Rows.Clear();
         SetBusy(true, "Searching...");
@@ -153,8 +200,23 @@ public partial class TopicForm : Form
                     if (added == 0) break;
                 }
             }
+            if (ebayTopic.Length > 0)
+            {
+                statusLabel.Text = $"Reading eBay listings filed under \"{ebayTopic}\"...";
+                var listings = await _ebay.SearchAsync("", _settings.EbayDefaultMarketplaceId, _settings.EbayTopicCategoryId,
+                    _settings.EbayTopicMaxPages, _settings.EbayTopicAspectName, ebayTopic, _closing.Token);
+                if (!listings.Ok) problems.Add("eBay: " + listings.Error);
+                foreach (var stamp in TopicSuggester.FromListingTitles(listings.Items, _settings, _settings.EbayTopicMinSellers))
+                {
+                    var source = $"eBay \"{ebayTopic}\" ({stamp.Sellers} sellers)";
+                    if (found.TryGetValue(stamp.Number, out var existing))
+                        existing.Cells[keywordColumn.Index].Value = (string)existing.Cells[keywordColumn.Index].Value + "; " + source;
+                    else
+                        found[stamp.Number] = AddRow(stamp, source);
+                }
+            }
             statusLabel.Text = found.Count == 0
-                ? "No stamps were found for those words. Try other words (singular often works better)."
+                ? "No stamps were found. Try other words (singular often works better) or another eBay topic."
                 : $"{found.Count} suggested stamp(s). Tick the ones you want and click Add."
                   + (problems.Count > 0 ? "  Some pages could not be read: " + string.Join("; ", problems) : "");
             if (found.Count == 0 && problems.Count > 0) statusLabel.Text = "The catalogue could not be read: " + string.Join("; ", problems);
@@ -241,16 +303,19 @@ public partial class TopicForm : Form
         _busy = busy;
         if (message.Length > 0) statusLabel.Text = message;
         topicBox.Enabled = keywordsBox.Enabled = refreshTopicsLink.Enabled = !busy;
+        ebayTopicBox.Enabled = !busy && _ebay.HasCredentials;
         UseWaitCursor = busy;
         UpdateButtons();
     }
 
     private void UpdateButtons()
     {
-        findButton.Enabled = !_busy && TopicSuggester.SplitKeywords(keywordsBox.Text).Count > 0;
+        findButton.Enabled = !_busy && (TopicSuggester.SplitKeywords(keywordsBox.Text).Count > 0 || EbayTopic.Length > 0);
         tickAllButton.Enabled = !_busy && grid.Rows.Count > 0;
         addButton.Enabled = !_busy && TickedRows().Any();
     }
+
+    private void ebayTopicBox_SelectedIndexChanged(object sender, EventArgs e) => UpdateButtons();
 
     private void closeButton_Click(object sender, EventArgs e) => Close();
 

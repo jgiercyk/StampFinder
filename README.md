@@ -44,7 +44,10 @@ dotnet test
    - **Suggest by Topic...** (top bar, or Search menu): pick a topic from the American Topical
      Association's list of checklist topics (only the topic names are read from its public
      page), or type your own. StampFinder searches the Mystic catalogue for the search words,
-     which you can edit, and lists the US stamps it finds. Tick the ones you want and click
+     which you can edit, and lists the US stamps it finds. With eBay keys stored it also reads
+     the eBay listings filed under an **eBay topic** (eBay has about a hundred for US stamps;
+     the nearest is picked for you and you can change it) and suggests the Scott numbers named
+     in their titles by at least two different sellers. Tick the ones you want and click
      **Add Ticked to Wanted List**; stamps already on your list are marked. The suggestions are
      a starting point, not a complete checklist: they only include stamps whose catalogue name
      contains a search word.

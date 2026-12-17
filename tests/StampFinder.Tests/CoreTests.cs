@@ -1305,3 +1305,93 @@ public class TopicSuggesterTests
         Assert.Equal("https://www.mysticstamp.com/shop/?tab=products&search_query=amateur%20radio&productsPage=2",
             TopicSuggester.PageUrl(Settings, " amateur radio ", 2).AbsoluteUri);
 }
+
+public class EbayTopicSuggestionTests
+{
+    private static readonly AppSettings Settings = new();
+    private static FoundItem Listing(string title, int id) => new("ebay/" + id, "https://www.ebay.com/itm/" + id, title, "");
+
+    [Fact]
+    public void Numbers_named_in_several_titles_are_suggested_most_named_first()
+    {
+        var listings = new[]
+        {
+            Listing("1964 5 cent Amateur Radio Sheet of 50, Scott #1260, Mint NH", 1),
+            Listing("US Scott 1260 Amateur Radio MNH", 2),
+            Listing("Amateur Radio FDC Sc. 1260 and #1260 again", 3),
+            Listing("STAMP US SCOTT 1329 Voice of America FDC", 4),
+            Listing("Voice of America Sc# 1329 MNH", 5),
+            Listing("#3184i RADIO ENTERTAINS AMERICA FDC", 6),
+            Listing("SCOTT #1953-2002 Birds & Flowers complete set", 7),
+            Listing("SCOTT #1953-2002 Birds & Flowers complete set", 8),
+            Listing("1964 5 cent Amateur Radio, no number given", 9),
+        };
+        var stamps = TopicSuggester.FromListingTitles(listings, Settings, minSellers: 2);
+        Assert.Equal(new[] { "1260", "1329" }, stamps.Select(s => s.Number));
+        Assert.Equal(3, stamps[0].Sellers);
+        Assert.Equal("https://www.ebay.com/itm/1", stamps[0].PageUrl);
+        Assert.Contains("3184i", TopicSuggester.FromListingTitles(listings, Settings, minSellers: 1).Select(s => s.Number));
+    }
+
+    [Fact]
+    public void One_seller_naming_a_number_many_times_counts_once()
+    {
+        var listings = new[]
+        {
+            new FoundItem("ebay/1", "https://www.ebay.com/itm/1", "US Scott #1264 Churchill plate block", "", "allys"),
+            new FoundItem("ebay/2", "https://www.ebay.com/itm/2", "US Scott #1264 Churchill corner block", "", "ALLYS"),
+            new FoundItem("ebay/3", "https://www.ebay.com/itm/3", "Scott #1260 Amateur Radio", "", "allys"),
+            new FoundItem("ebay/4", "https://www.ebay.com/itm/4", "Scott #1260 Amateur Radio FDC", "", "k1abc"),
+        };
+        var stamps = TopicSuggester.FromListingTitles(listings, Settings, minSellers: 2);
+        Assert.Equal(new[] { "1260" }, stamps.Select(s => s.Number));
+        Assert.Equal(2, stamps[0].Sellers);
+    }
+
+    [Theory]
+    [InlineData("Amateur Radio", "Radio")]
+    [InlineData("Lighthouses", null)]
+    [InlineData("Space Stations|Skylab|ISS", "Space")]
+    [InlineData("Ships", "Ships, Boats")]
+    [InlineData("Bird", "Birds")]
+    public void The_ebay_topic_is_matched_from_the_search_words(string keywords, string? expected) =>
+        Assert.Equal(expected, TopicSuggester.MatchingTopic(keywords.Split('|'), new[] { "Birds", "Radio", "Ships, Boats", "Space", "Technology" }));
+
+    [Fact]
+    public async Task Topics_are_read_and_a_topic_search_sends_the_aspect_filter()
+    {
+        var fake = new TopicFakeEbay();
+        using var client = new EbayClient(Settings, fake, fake);
+        var topics = await client.TopicsAsync("EBAY_US", "261", "Topic", default);
+        Assert.True(topics.Ok);
+        Assert.Equal(new[] { "Flags, National Emblems", "Radio" }, topics.Topics.Select(t => t.Name));
+        Assert.Equal(927, topics.Topics[1].Listings);
+
+        var search = await client.SearchAsync("", "EBAY_US", "261", 1, "Topic", "Flags, National Emblems", default);
+        Assert.True(search.Ok);
+        Assert.Contains("aspect_filter=categoryId%3A261%2CTopic%3A%7BFlags%2C%20National%20Emblems%7D", fake.LastSearchUrl);
+        Assert.DoesNotContain("q=", fake.LastSearchUrl);
+    }
+
+    private sealed class TopicFakeEbay : HttpMessageHandler, IEbayCredentialSource
+    {
+        public string LastSearchUrl { get; private set; } = "";
+        public EbayCredentials? Get() => new("id", "secret");
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            string body;
+            if (url.Contains("oauth2/token")) body = "{\"access_token\":\"t\",\"expires_in\":7200}";
+            else if (url.Contains("ASPECT_REFINEMENTS"))
+                body = "{\"refinement\":{\"aspectDistributions\":[{\"localizedAspectName\":\"Color\",\"aspectValueDistributions\":[{\"localizedAspectValue\":\"Red\",\"matchCount\":5}]}," +
+                       "{\"localizedAspectName\":\"Topic\",\"aspectValueDistributions\":[{\"localizedAspectValue\":\"Radio\",\"matchCount\":927},{\"localizedAspectValue\":\"Flags, National Emblems\",\"matchCount\":48998}]}]}}";
+            else
+            {
+                LastSearchUrl = url;
+                body = "{\"itemSummaries\":[{\"legacyItemId\":\"1\",\"title\":\"Scott #1260\",\"itemWebUrl\":\"https://www.ebay.com/itm/1\"}]}";
+            }
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
+    }
+}
