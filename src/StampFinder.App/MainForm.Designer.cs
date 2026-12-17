@@ -42,6 +42,8 @@ partial class MainForm
         this.importChecklistItem = new System.Windows.Forms.ToolStripMenuItem();
         this.listPanel = new System.Windows.Forms.Panel();
         this.listLabel = new System.Windows.Forms.Label();
+        this.countryFilterLabel = new System.Windows.Forms.Label();
+        this.countryFilterBox = new System.Windows.Forms.ComboBox();
         this.listBox = new System.Windows.Forms.ComboBox();
         this.importListLink = new System.Windows.Forms.LinkLabel();
         this.removeListLink = new System.Windows.Forms.LinkLabel();
@@ -66,7 +68,6 @@ partial class MainForm
         this.wantedGrid = new System.Windows.Forms.DataGridView();
         this.wantedIncludeColumn = new System.Windows.Forms.DataGridViewCheckBoxColumn();
         this.wantedCountryColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
-        this.wantedCustomColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.wantedNumberColumn = new System.Windows.Forms.DataGridViewLinkColumn();
         this.wantedNotesColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.wantedHintLabel = new System.Windows.Forms.Label();
@@ -470,7 +471,6 @@ partial class MainForm
             this.wantedIncludeColumn,
             this.wantedCountryColumn,
             this.wantedNumberColumn,
-            this.wantedCustomColumn,
             this.wantedNotesColumn});
         this.wantedGrid.Dock = System.Windows.Forms.DockStyle.Fill;
         this.wantedGrid.Location = new System.Drawing.Point(3, 27);
@@ -505,12 +505,6 @@ partial class MainForm
         this.wantedNumberColumn.ToolTipText = "Click a number to see pictures of the stamp";
         this.wantedNumberColumn.TrackVisitedState = false;
         this.wantedNumberColumn.Width = 80;
-        this.wantedCustomColumn.DefaultCellStyle = new System.Windows.Forms.DataGridViewCellStyle { Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter };
-        this.wantedCustomColumn.HeaderText = "Mine";
-        this.wantedCustomColumn.Name = "wantedCustomColumn";
-        this.wantedCustomColumn.ReadOnly = true;
-        this.wantedCustomColumn.ToolTipText = "A check mark means the stamp is already on your custom list";
-        this.wantedCustomColumn.Width = 56;
         this.wantedNotesColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
         this.wantedNotesColumn.HeaderText = "Notes";
         this.wantedNotesColumn.Name = "wantedNotesColumn";
@@ -526,13 +520,15 @@ partial class MainForm
         // listPanel
         //
         this.listPanel.Controls.Add(this.listLabel);
+        this.listPanel.Controls.Add(this.countryFilterLabel);
+        this.listPanel.Controls.Add(this.countryFilterBox);
         this.listPanel.Controls.Add(this.listBox);
         this.listPanel.Controls.Add(this.importListLink);
         this.listPanel.Controls.Add(this.removeListLink);
         this.listPanel.Dock = System.Windows.Forms.DockStyle.Top;
         this.listPanel.Location = new System.Drawing.Point(3, 3);
         this.listPanel.Name = "listPanel";
-        this.listPanel.Size = new System.Drawing.Size(316, 58);
+        this.listPanel.Size = new System.Drawing.Size(316, 88);
         this.listPanel.TabIndex = 3;
         //
         // listLabel
@@ -556,10 +552,31 @@ partial class MainForm
         this.toolTip.SetToolTip(this.listBox, "The wanted list in use. Searches and results use this list only.");
         this.listBox.SelectedIndexChanged += new System.EventHandler(this.listBox_SelectedIndexChanged);
         //
+        // countryFilterLabel
+        //
+        this.countryFilterLabel.AutoSize = true;
+        this.countryFilterLabel.Location = new System.Drawing.Point(4, 39);
+        this.countryFilterLabel.Name = "countryFilterLabel";
+        this.countryFilterLabel.TabIndex = 6;
+        this.countryFilterLabel.Text = "Countr&y:";
+        //
+        // countryFilterBox
+        //
+        this.countryFilterBox.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+        this.countryFilterBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+        this.countryFilterBox.Location = new System.Drawing.Point(62, 35);
+        this.countryFilterBox.MaxDropDownItems = 24;
+        this.countryFilterBox.Name = "countryFilterBox";
+        this.countryFilterBox.Size = new System.Drawing.Size(250, 23);
+        this.countryFilterBox.TabIndex = 7;
+        this.toolTip.SetToolTip(this.countryFilterBox, "Show only this country's stamps. Ticked stamps of other countries are still searched.");
+        this.countryFilterBox.SelectedIndexChanged += new System.EventHandler(this.countryFilterBox_SelectedIndexChanged);
+        //
         // importListLink
         //
         this.importListLink.AutoSize = true;
-        this.importListLink.Location = new System.Drawing.Point(4, 36);
+        this.importListLink.Location = new System.Drawing.Point(4, 66);
         this.importListLink.Name = "importListLink";
         this.importListLink.TabIndex = 4;
         this.importListLink.TabStop = true;
@@ -570,7 +587,7 @@ partial class MainForm
         // removeListLink
         //
         this.removeListLink.AutoSize = true;
-        this.removeListLink.Location = new System.Drawing.Point(124, 36);
+        this.removeListLink.Location = new System.Drawing.Point(124, 66);
         this.removeListLink.Name = "removeListLink";
         this.removeListLink.TabIndex = 5;
         this.removeListLink.TabStop = true;
@@ -596,7 +613,7 @@ partial class MainForm
         this.checklistHintLabel.Name = "checklistHintLabel";
         this.checklistHintLabel.Size = new System.Drawing.Size(308, 54);
         this.checklistHintLabel.TabIndex = 10;
-        this.checklistHintLabel.Text = "A check mark under Mine = already on your custom list. To add others, select them (Ctrl or Shift for several) and copy.";
+        this.checklistHintLabel.Text = "Green rows are already on your custom list. To add others, select them (Ctrl or Shift for several) and copy.";
         this.checklistHintLabel.Visible = false;
         //
         // wantedPanel
@@ -1219,7 +1236,8 @@ partial class MainForm
     private System.Windows.Forms.DataGridViewCheckBoxColumn wantedIncludeColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn wantedCountryColumn;
     private System.Windows.Forms.DataGridViewLinkColumn wantedNumberColumn;
-    private System.Windows.Forms.DataGridViewTextBoxColumn wantedCustomColumn;
+    private System.Windows.Forms.Label countryFilterLabel;
+    private System.Windows.Forms.ComboBox countryFilterBox;
     private System.Windows.Forms.DataGridViewTextBoxColumn wantedNotesColumn;
     private System.Windows.Forms.Label wantedHintLabel;
     private System.Windows.Forms.Button updateWantedButton;

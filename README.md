@@ -35,10 +35,13 @@ dotnet test
      ticks. **Remove list** takes a checklist out of StampFinder (the spreadsheet is untouched).
    - **The tick box in the Search heading** ticks every stamp on the list in use, or unticks
      them all when every one is already ticked. It shows a filled box when only some are ticked.
+     When a country is chosen (below), the box works on that country's stamps only.
+   - **Country** (under List): show one country's stamps. It only changes what is shown: ticked
+     stamps of other countries are still searched, and the line above the list always says how
+     many of the whole list are ticked.
    - **Click the Country, Scott # or Notes heading** to sort the list by it; click again to
      reverse. The order is remembered.
-   - On a checklist, a check mark in the **Mine** column means the stamp is already on your
-     custom list. Click the Mine heading to bring those together.
+   - On a checklist, **green rows** are stamps already on your custom list.
    - **Copy Selected to Custom List** (shown for a checklist): select one or more rows (Ctrl or
      Shift for several) and click it. The stamps are added to the custom list, ticked; stamps
      already there are skipped.
@@ -49,7 +52,10 @@ dotnet test
      Mystic in your browser. The first look-up of a stamp takes a
      few seconds; after that the picture is remembered. Mystic sells United States stamps and has
      one picture per catalogue number, so for other countries, or a number Mystic does not picture,
-     the pop-up shows an image search instead and says so (those are other people's photos).
+     StampFinder next looks for a seller's photo: it searches each ticked website (eBay,
+     HipStamp, and any you add) for that stamp and shows the photo from a listing that names the
+     number, preferring a single stamp. The pop-up says it is a seller's photo and clicking it
+     opens that listing. Only when no website has one does it show an image search, and says so.
 2. **Websites tab** - click **Add...**, type the website's name or address, and click **Research**.
    StampFinder works out how the site can be searched, runs one test search, and writes what it
    found and what you should do next. When the sample listings look right, tick **Enabled** and
@@ -216,6 +222,8 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `CatalogPictureQueryFormat` | `{number}` | Search words sent to the catalogue |
 | `CatalogPictureCountries` | `US`, `USA`, `United States` | Countries the catalogue covers; other stamps go straight to the image search |
 | `StampPictureUrlTemplate` | `https://www.bing.com/images/search?q={query}` | Image search shown when the catalogue has no picture of the stamp |
+| `ListingPictureCandidates` | `3` | Listing photos tried per website when one will not download |
+| `PageDataImageKeys` | `images`, `image`, ... | Names of the field holding a listing's photo in a website's page data |
 | `StampPictureQueryFormat` | `{country} Scott {number} stamp` | Search words used for that image search |
 
 ## Known limitations

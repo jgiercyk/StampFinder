@@ -45,6 +45,7 @@ Core files, each the single owner of its concern:
 | `ListingClassifier.cs` | Condition and type of a listing from its title and the website's own details; number ranges; unwanted-word check. All words from settings. |
 | `XlsxReader.cs` | Cell text of an .xlsx workbook using only the framework (zip + XML); no Excel package. Size cap, no DTD. |
 | `ChecklistImporter.cs` | ATA checklist workbook -> `WantedList` (finds the sheet by its Country/Scott headings from settings; nothing ticked; counts skipped rows). |
+| `ListingPictureFinder.cs` | Seller photos usable as a stamp's picture, from the listings one website returned (`FoundItem.ImageUrl`: eBay `thumbnailImages`, page data `image`, or an `img` in the listing block). |
 | `CatalogPictureFinder.cs` | Stamp picture from a dealer catalogue's search page (Mystic): the image whose caption starts with exactly "`<number> - `". Mystic's results are script-rendered, so the page must be read through the built-in browser. |
 
 App files beyond the forms:
@@ -89,7 +90,8 @@ use that for any manual testing so real data is untouched):
   list only. Switching lists saves through `ChangeLists`, which never prunes saved listings (only
   a finished search does). Copy to custom list clones the stamp ticked and skips ones already
   there. Re-importing a checklist keeps existing ticks. The tick box in the Search heading (owner-drawn
-  in `wantedGrid_CellPainting`) ticks/unticks the whole list in use and is a user action; the app still never ticks on its own.
+  in `wantedGrid_CellPainting`) ticks/unticks the rows on show (`ShownWanted`: the list in use, narrowed by the
+  Country choice, which is display-only and never saved) and is a user action; checklist rows already on the custom list are tinted (`Theme.Owned`); the app still never ticks on its own.
 
 - A listing is matched between searches by website + wanted stamp + item key (host and the part of
   the address the item link pattern matched), never by title or full URL. Each stored listing has
@@ -151,9 +153,11 @@ use that for any manual testing so real data is untouched):
 - Every stored listing has an http(s) link to its own page on the website (`Listing.Url`);
   `ResultMerger` drops anything without one and the grid shows it as a clickable link.
 - The stamp picture is only ever the catalogue image captioned with exactly the wanted number
-  (never a variety such as 65b, never the "coming soon" placeholder); otherwise the pop-up shows the
-  image search and says why. A found picture is remembered on the wanted stamp and forgotten when
-  its country or number is edited.
+  (never a variety such as 65b, never the "coming soon" placeholder). Without one, the pop-up shows
+  a seller's photo from a listing on the first enabled website that has one (`ListingPictureFinder`:
+  number named in the title, single stamps of the country first) and labels it as a seller's photo;
+  only then the image search, saying why. A catalogue picture is remembered on the wanted stamp and
+  forgotten when its country or number is edited; a seller's photo is never remembered.
 - eBay addresses are never fetched as web pages; they go to the API.
 - The eBay secret never appears in logs, errors, or the UI after entry.
 - All network work is awaited off the UI thread; all control updates happen on the UI thread.

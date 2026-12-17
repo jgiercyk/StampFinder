@@ -24,7 +24,7 @@ public partial class MainForm : Form
     private const string CustomListName = "Custom list";
     private const string CustomListHint = "Tick the stamps to search for. Select one to edit it below.";
     private const string ChecklistHint = "A checklist: tick the stamps to search for.";
-    private const string OnCustomListMark = "\u2713";     // check mark
+    private const string AllCountriesName = "All countries";
     private const string OnCustomListTip = "Already on your custom list";
     private const int HeaderBoxGap = 6;                   // space either side of the tick box in the Search heading
     private const int CountryColumnWidth = 62;            // room for a short code such as US
@@ -66,6 +66,7 @@ public partial class MainForm : Form
     private bool _refreshingFilter;
     private bool _applyingSort;
     private bool _applyingWantedSort;
+    private string _countryFilter = "";   // country shown in the wanted list; empty = all
     private StampPictureForm? _pictureForm;
     private int _pictureRequest;
 
@@ -127,7 +128,6 @@ public partial class MainForm : Form
         resultsCountLabel.ForeColor = wantedHintLabel.ForeColor = sitesHintLabel.ForeColor = Theme.MutedText;
         resetFiltersLink.LinkColor = urlColumn.LinkColor = wantedNumberColumn.LinkColor = Theme.Accent;
         importListLink.LinkColor = removeListLink.LinkColor = Theme.Accent;
-        wantedCustomColumn.DefaultCellStyle.ForeColor = wantedCustomColumn.DefaultCellStyle.SelectionForeColor = Theme.Accent;
         checklistHintLabel.ForeColor = Theme.MutedText;
         Theme.StyleSecondary(copyToCustomButton);
         newColumn.DefaultCellStyle.ForeColor = Theme.Accent;
@@ -224,6 +224,7 @@ public partial class MainForm : Form
             _store.SaveConfig(_config);
             Log($"{stamp.Key} {(include ? "included in" : "excluded from")} searches.");
             wantedGrid.InvalidateColumn(wantedIncludeColumn.Index);
+            ShowTickCount();
             RefreshResults();   // only ticked stamps are listed and offered in "Show stamp"
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -250,13 +251,10 @@ public partial class MainForm : Form
             var form = _pictureForm;
             form.Activate();
 
-            string reason;
-            if (!CatalogPictureFinder.Covers(settings, stamp))
+            var tried = new List<string>();
+            if (CatalogPictureFinder.Covers(settings, stamp))
             {
-                reason = $"{settings.CatalogPictureSiteName} is not set up to cover {stamp.Country} stamps.";
-            }
-            else
-            {
+                tried.Add(settings.CatalogPictureSiteName);
                 form.ShowLooking(stamp.Key, settings.CatalogPictureSiteName);
                 var (picture, problem) = await FindCatalogPictureAsync(stamp);
                 if (request != _pictureRequest || form.IsDisposed) return;   // another stamp was clicked, or the window was closed
@@ -267,9 +265,26 @@ public partial class MainForm : Form
                     await form.ShowPictureAsync(stamp.Key, picture, settings.CatalogPictureSiteName, browserEnvironment);
                     return;
                 }
-                reason = problem;
-                Log($"Picture of {stamp.Key}: {reason}");
+                Log($"Picture of {stamp.Key}: {problem}");
             }
+
+            // No catalogue picture: a seller's photo from a listing on one of the ticked websites, in their order.
+            foreach (var site in _config.Sites.Where(s => s.Enabled && s.IsSearchable).ToList())
+            {
+                tried.Add(site.Name);
+                form.ShowLooking(stamp.Key, site.Name);
+                var (photo, problem) = await FindListingPictureAsync(site, stamp);
+                if (request != _pictureRequest || form.IsDisposed) return;
+                if (photo is not null)
+                {
+                    var browserEnvironment = await _browser.EnvironmentAsync();
+                    if (request != _pictureRequest || form.IsDisposed) return;
+                    await form.ShowPictureAsync(stamp.Key, photo, site.Name, browserEnvironment, sellerPhoto: true);
+                    return;
+                }
+                Log($"Picture of {stamp.Key}: {problem}");
+            }
+            var reason = $"No picture of {stamp.Key} was found on {string.Join(", ", tried)}.";
 
             var address = SearchUrlBuilder.Build(settings.StampPictureUrlTemplate, settings.StampPictureQueryFormat, stamp);
             var words = SearchUrlBuilder.BuildQuery(settings.StampPictureQueryFormat, stamp);
@@ -313,6 +328,27 @@ public partial class MainForm : Form
 
         RememberPicture(stamp, found);
         return (found, "");
+    }
+
+    /// <summary>
+    /// A seller's photo of the stamp from one website's current listings. Nothing is remembered:
+    /// the listing, and its photo, can be gone tomorrow.
+    /// </summary>
+    private async Task<(StampPicture? Picture, string Problem)> FindListingPictureAsync(SiteConfig site, WantedStamp stamp)
+    {
+        var settings = _config.Settings;
+        var outcome = await new SearchRunner(_access, settings).SearchPairAsync(site, stamp, CancellationToken.None);
+        if (!outcome.Success) return (null, $"{site.Name} could not be searched ({outcome.Error}).");
+
+        var candidates = ListingPictureFinder.Candidates(outcome.Items, stamp, new ListingClassifier(settings));
+        foreach (var candidate in candidates.Take(settings.ListingPictureCandidates))
+        {
+            var (bytes, _) = await _fetcher.GetBytesAsync(new Uri(candidate.ImageUrl), CancellationToken.None);
+            if (bytes is not null) return (candidate, "");
+        }
+        return (null, candidates.Count == 0
+            ? $"{site.Name} has no listing with a photo that names {stamp.Number}."
+            : $"the listing photos on {site.Name} could not be downloaded.");
     }
 
     private void RememberPicture(WantedStamp stamp, StampPicture found)
@@ -375,12 +411,16 @@ public partial class MainForm : Form
         wantedGrid.Rows.Clear();
         var checklist = _config.ActiveChecklist is not null;
         var onCustom = checklist ? _config.Wanted.Select(w => w.Key).ToHashSet() : new HashSet<string>();
-        foreach (var stamp in _config.ActiveWanted.OrderBy(w => w.Country).ThenBy(w => w.Number, new NaturalComparer()))
+        foreach (var stamp in ShownWanted().OrderBy(w => w.Country).ThenBy(w => w.Number, new NaturalComparer()))
         {
-            var mine = onCustom.Contains(stamp.Key);
-            var index = wantedGrid.Rows.Add(stamp.Include, stamp.Country, stamp.Number, mine ? OnCustomListMark : "", stamp.Notes);
-            wantedGrid.Rows[index].Tag = stamp;
-            if (mine) wantedGrid.Rows[index].Cells[wantedCustomColumn.Index].ToolTipText = OnCustomListTip;
+            var index = wantedGrid.Rows.Add(stamp.Include, stamp.Country, stamp.Number, stamp.Notes);
+            var row = wantedGrid.Rows[index];
+            row.Tag = stamp;
+            if (!onCustom.Contains(stamp.Key)) continue;
+            // Already on the custom list: the whole row is tinted, which costs no column.
+            row.DefaultCellStyle.BackColor = Theme.Owned;
+            row.DefaultCellStyle.SelectionBackColor = Theme.OwnedSelected;
+            row.Cells[wantedCountryColumn.Index].ToolTipText = row.Cells[wantedNumberColumn.Index].ToolTipText = OnCustomListTip;
         }
         ApplyWantedSort();
         wantedGrid.ClearSelection();
@@ -404,8 +444,6 @@ public partial class MainForm : Form
         var natural = new NaturalComparer();
         var result =
             e.Column == wantedNumberColumn ? natural.Compare(a.Number, b.Number)
-            // stamps on the custom list first when ascending
-            : e.Column == wantedCustomColumn ? Convert.ToString(e.CellValue2)!.Length.CompareTo(Convert.ToString(e.CellValue1)!.Length)
             : string.Compare(Convert.ToString(e.CellValue1), Convert.ToString(e.CellValue2), StringComparison.CurrentCultureIgnoreCase);
         if (result == 0) result = string.Compare(a.Country, b.Country, StringComparison.CurrentCultureIgnoreCase);
         e.SortResult = result != 0 ? result : natural.Compare(a.Number, b.Number);
@@ -425,7 +463,7 @@ public partial class MainForm : Form
     /// <summary>Ticked when every stamp on the list is ticked, empty when none is, filled when some are.</summary>
     private System.Windows.Forms.VisualStyles.CheckBoxState HeaderBoxState()
     {
-        var stamps = _config.ActiveWanted;
+        var stamps = ShownWanted();
         var ticked = stamps.Count(s => s.Include);
         return ticked == 0 ? System.Windows.Forms.VisualStyles.CheckBoxState.UncheckedNormal
             : ticked == stamps.Count ? System.Windows.Forms.VisualStyles.CheckBoxState.CheckedNormal
@@ -470,8 +508,19 @@ public partial class MainForm : Form
         var custom = active is null;
         foreach (var control in new Control[] { countryLabel, countryBox, numberLabel, numberBox, notesLabel, notesBox, addWantedButton, updateWantedButton, removeWantedButton })
             control.Visible = custom;
-        copyToCustomButton.Visible = checklistHintLabel.Visible = removeListLink.Visible = wantedCustomColumn.Visible = !custom;
-        wantedHintLabel.Text = custom ? CustomListHint : ChecklistHint;
+        copyToCustomButton.Visible = checklistHintLabel.Visible = removeListLink.Visible = !custom;
+
+        var countries = _config.ActiveWanted.Select(w => w.Country).Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(c => c, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var chosen = countries.FindIndex(c => string.Equals(c, _countryFilter, StringComparison.OrdinalIgnoreCase));
+        if (chosen < 0) _countryFilter = "";   // that country is not on this list
+        _refreshingLists = true;
+        countryFilterBox.Items.Clear();
+        countryFilterBox.Items.Add($"{AllCountriesName} ({countries.Count})");
+        countryFilterBox.Items.AddRange(countries.Cast<object>().ToArray());
+        countryFilterBox.SelectedIndex = chosen + 1;
+        _refreshingLists = false;
+        ShowTickCount();
         wantedCountryColumn.Width = (custom ? CountryColumnWidth : ChecklistCountryColumnWidth) * DeviceDpi / Theme.StandardDpi;
     }
 
@@ -500,21 +549,43 @@ public partial class MainForm : Form
         }
     }
 
+    /// <summary>The stamps of the list in use that the country choice lets through.</summary>
+    private List<WantedStamp> ShownWanted() => _countryFilter.Length == 0
+        ? _config.ActiveWanted
+        : _config.ActiveWanted.Where(w => string.Equals(w.Country, _countryFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    /// <summary>The hint above the list, with how many stamps of the whole list are ticked (a country choice can hide some).</summary>
+    private void ShowTickCount()
+    {
+        var all = _config.ActiveWanted;
+        wantedHintLabel.Text = $"{(_config.ActiveChecklist is null ? CustomListHint : ChecklistHint)} {all.Count(s => s.Include)} of {all.Count} ticked.";
+    }
+
+    /// <summary>Choosing a country only changes which rows are shown; nothing is saved or searched differently.</summary>
+    private void countryFilterBox_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        if (_refreshingLists || countryFilterBox.SelectedIndex < 0) return;
+        _countryFilter = countryFilterBox.SelectedIndex == 0 ? "" : (string)countryFilterBox.SelectedItem;
+        RefreshWanted();
+    }
+
     private void listBox_SelectedIndexChanged(object sender, EventArgs e)
     {
         if (_refreshingLists || listBox.SelectedIndex < 0) return;
         var name = listBox.SelectedIndex == 0 ? "" : (string)listBox.SelectedItem;
         if (string.Equals(name, _config.ActiveList, StringComparison.OrdinalIgnoreCase)) return;
+        _countryFilter = "";   // a new list starts with every country shown
         if (ChangeLists(c => c.ActiveList = name))
             Log($"List in use: {(name.Length == 0 ? CustomListName : name)}. Run a search to see its listings.");
     }
 
     private void SetAllTicks(bool include)
     {
-        var stamps = _config.ActiveWanted;
+        var stamps = ShownWanted();   // like a filtered spreadsheet: only the rows on show
         if (_searchCancel is not null || stamps.All(s => s.Include == include)) return;
+        var which = _countryFilter.Length == 0 ? "on the list" : $"of {_countryFilter}";
         if (ChangeLists(_ => stamps.ForEach(s => s.Include = include)))
-            Log($"All {stamps.Count} stamp(s) on the list {(include ? "ticked for" : "unticked from")} searching.");
+            Log($"All {stamps.Count} stamp(s) {which} {(include ? "ticked for" : "unticked from")} searching.");
     }
 
     private void importChecklist_Click(object sender, EventArgs e)

@@ -29,18 +29,23 @@ public partial class StampPictureForm : Form
     /// Draws the picture in the browser control rather than a PictureBox: the dealer's image
     /// server sends some pictures as WebP, which Windows' own picture control cannot decode.
     /// </summary>
-    public async Task ShowPictureAsync(string stampKey, StampPicture found, string siteName, CoreWebView2Environment environment)
+    /// <param name="sellerPhoto">True when the picture is a seller's photo from a listing, not the catalogue's own picture.</param>
+    public async Task ShowPictureAsync(string stampKey, StampPicture found, string siteName, CoreWebView2Environment environment, bool sellerPhoto = false)
     {
         Text = $"{stampKey} - picture";
-        captionLabel.Text = found.Title;
-        SetLink($"Picture from {siteName} - click the picture or here to open this stamp's page there", found.PageUrl);
+        captionLabel.Text = sellerPhoto
+            ? $"\"{found.Title}\" - a seller's photo from a listing on {siteName}, so check it really is {stampKey}."
+            : found.Title;
+        SetLink(sellerPhoto
+            ? $"Seller's photo from {siteName} - click the picture or here to open that listing"
+            : $"Picture from {siteName} - click the picture or here to open this stamp's page there", found.PageUrl);
         await webView.EnsureCoreWebView2Async(environment);
         OpenLinksOutside();
         var source = System.Net.WebUtility.HtmlEncode(found.ImageUrl);
         var caption = System.Net.WebUtility.HtmlEncode(found.Title);
         // Clicking the picture opens the stamp's own page at the dealer, when the dealer has one.
         var hasPage = SearchUrlBuilder.IsHttpUrl(found.PageUrl, out var page);
-        var open = hasPage ? $"<a href=\"{System.Net.WebUtility.HtmlEncode(page.AbsoluteUri)}\" target=\"_blank\" title=\"Open this stamp's page on {System.Net.WebUtility.HtmlEncode(siteName)}\">" : "";
+        var open = hasPage ? $"<a href=\"{System.Net.WebUtility.HtmlEncode(page.AbsoluteUri)}\" target=\"_blank\" title=\"Open on {System.Net.WebUtility.HtmlEncode(siteName)}\">" : "";
         var close = hasPage ? "</a>" : "";
         webView.CoreWebView2.NavigateToString(
             "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>" +

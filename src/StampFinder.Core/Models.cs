@@ -86,6 +86,10 @@ public sealed class AppSettings
     public List<string> PageDataSellerKeys { get; set; } = new() { "username", "seller", "seller_name", "store_name", "storeName", "sellerName" };
     public List<string> PageDataConditionKeys { get; set; } = new() { "condition" };
     public List<string> PageDataFormatKeys { get; set; } = new() { "stamp_format", "format" };
+    /// <summary>Names of the page-data field holding a listing's photo: a web address, or a list whose first entry is one.</summary>
+    public List<string> PageDataImageKeys { get; set; } = new() { "images", "image", "image_url", "imageUrl", "thumbnail", "photo" };
+    /// <summary>How many listing photos are tried per website before moving on, when one will not download.</summary>
+    public int ListingPictureCandidates { get; set; } = 3;
     public List<string> PageDataListedKeys { get; set; } = new() { "start_time", "created_at", "listed_at", "start_date", "date_listed" };
 
     /// <summary>How many days back, counting today, the "This week" and "This month" choices reach.</summary>

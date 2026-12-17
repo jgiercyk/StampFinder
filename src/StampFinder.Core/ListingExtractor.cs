@@ -9,7 +9,7 @@ namespace StampFinder.Core;
 /// <param name="Condition">What the website itself says about condition, if anything.</param>
 /// <param name="Format">What the website itself says about format (single, plate block...), if anything.</param>
 /// <param name="ListedUtc">When the website says the item was listed, if it says.</param>
-public sealed record FoundItem(string ItemKey, string Url, string Title, string Price, string Seller = "", string Condition = "", string Format = "", DateTime? ListedUtc = null);
+public sealed record FoundItem(string ItemKey, string Url, string Title, string Price, string Seller = "", string Condition = "", string Format = "", DateTime? ListedUtc = null, string ImageUrl = "");
 
 /// <summary>Pulls listings out of a search results page using a site's item link pattern.</summary>
 public static class ListingExtractor
@@ -151,15 +151,29 @@ public static class ListingExtractor
                 title = Clean(container.QuerySelector("h1,h2,h3,h4,h5,h6")?.TextContent ?? "");
             details.TryGetValue(key, out var detail);
             var seller = detail.Seller is { Length: > 0 } named ? named : Detail(MarkedText(container, SellerClassHint));
-            items.Add(new FoundItem(key, url.AbsoluteUri, title, PriceIn(container, title), seller, detail.Condition ?? "", detail.Format ?? "", detail.Listed));
+            var image = detail.Image is { Length: > 0 } pictured ? pictured : ImageIn(container, pageUri);
+            items.Add(new FoundItem(key, url.AbsoluteUri, title, PriceIn(container, title), seller, detail.Condition ?? "", detail.Format ?? "", detail.Listed, image));
         }
         return items;
     }
 
     /// <summary>Seller, condition and format per listing from the page-data block, keyed like the listings; empty when there is none.</summary>
-    private static Dictionary<string, (string Seller, string Condition, string Format, DateTime? Listed)> PageData(IHtmlDocument document, Uri pageUri, Regex itemLinkPattern)
+    /// <summary>The listing's own photo in its block of the page; "" when it has none or it is drawn later by script.</summary>
+    private static string ImageIn(IElement container, Uri pageUri)
     {
-        var found = new Dictionary<string, (string, string, string, DateTime?)>();
+        foreach (var image in container.QuerySelectorAll("img"))
+        {
+            var source = image.GetAttribute("src");
+            if (string.IsNullOrWhiteSpace(source) || source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+                source = image.GetAttribute("data-src");
+            if (TryResolve(pageUri, source, out var uri)) return uri.AbsoluteUri;
+        }
+        return "";
+    }
+
+    private static Dictionary<string, (string Seller, string Condition, string Format, DateTime? Listed, string Image)> PageData(IHtmlDocument document, Uri pageUri, Regex itemLinkPattern)
+    {
+        var found = new Dictionary<string, (string, string, string, DateTime?, string)>();
         var block = document.GetElementById(PageDataElementId)?.TextContent;
         if (string.IsNullOrWhiteSpace(block)) return found;
         try
@@ -172,7 +186,8 @@ public static class ListingExtractor
                 if (!TryResolve(pageUri, Field(entry, "url"), out var uri)) continue;
                 var key = ItemKeyFor(uri, itemLinkPattern);
                 if (key is null || found.ContainsKey(key)) continue;
-                found[key] = (Detail(Field(entry, "seller")), Detail(Field(entry, "condition")), Detail(Field(entry, "format")), ParseListed(Field(entry, "listed")));
+                found[key] = (Detail(Field(entry, "seller")), Detail(Field(entry, "condition")), Detail(Field(entry, "format")), ParseListed(Field(entry, "listed")),
+                    TryResolve(pageUri, Field(entry, "image"), out var picture) ? picture.AbsoluteUri : "");
             }
         }
         catch (JsonException)

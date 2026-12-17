@@ -1396,6 +1396,62 @@ public class EbayTopicSuggestionTests
     }
 }
 
+public class ListingPictureTests
+{
+    private static readonly System.Text.RegularExpressions.Regex ItemPattern = new(Make.Site().ItemLinkPattern);
+
+    [Fact]
+    public void A_listing_photo_is_read_from_the_page_data_or_from_the_listing_block()
+    {
+        var html = "<html><body>"
+            + "<div class='card'><a href='/item/1?ref=a'>Chile Scott 631 MNH</a><span>$2.00</span></div>"
+            + "<div class='card'><img src='data:image/gif;base64,AAAA' data-src='/photos/2.jpg'><a href='/item/2?ref=a'>Chile Scott 631 used</a><span>$1.00</span></div>"
+            + "<div class='card'><a href='/item/3?ref=a'>Chile Scott 631 block</a><span>$9.00</span></div>"
+            + "<script type=\"application/json\" id=\"" + ListingExtractor.PageDataElementId + "\">"
+            + "[{\"url\":\"https://shop.test/item/1\",\"image\":\"https://img.shop.test/1.jpg\"}]</script></body></html>";
+        var items = ListingExtractor.Extract(html, new Uri("https://shop.test/search?q=x"), ItemPattern);
+
+        Assert.Equal("https://img.shop.test/1.jpg", items.Single(i => i.Url.Contains("/item/1?")).ImageUrl);
+        Assert.Equal("https://shop.test/photos/2.jpg", items.Single(i => i.Url.Contains("/item/2?")).ImageUrl);
+        Assert.Equal("", items.Single(i => i.Url.Contains("/item/3?")).ImageUrl);
+    }
+
+    [Fact]
+    public async Task Ebay_listings_carry_the_full_size_photo_or_else_the_small_one()
+    {
+        var fake = new FakeEbay();
+        fake.SearchAnswers.Enqueue((System.Net.HttpStatusCode.OK,
+            "{\"itemSummaries\":[" +
+            "{\"legacyItemId\":\"1\",\"title\":\"A\",\"itemWebUrl\":\"https://www.ebay.com/itm/1\",\"image\":{\"imageUrl\":\"https://i.test/small1.jpg\"},\"thumbnailImages\":[{\"imageUrl\":\"https://i.test/large1.jpg\"}]}," +
+            "{\"legacyItemId\":\"2\",\"title\":\"B\",\"itemWebUrl\":\"https://www.ebay.com/itm/2\",\"image\":{\"imageUrl\":\"https://i.test/small2.jpg\"}}," +
+            "{\"legacyItemId\":\"3\",\"title\":\"C\",\"itemWebUrl\":\"https://www.ebay.com/itm/3\"}]}"));
+        using var client = new EbayClient(new AppSettings(), fake, fake);
+        var items = (await client.SearchAsync("x", "EBAY_US", "", 1, default)).Items;
+
+        Assert.Equal(new[] { "https://i.test/large1.jpg", "https://i.test/small2.jpg", "" }, items.Select(i => i.ImageUrl));
+    }
+
+    [Fact]
+    public void Photo_candidates_name_the_number_have_a_photo_and_put_single_stamps_of_the_country_first()
+    {
+        var stamp = new WantedStamp { Country = "Chile", Number = "631" };
+        var items = new[]
+        {
+            new FoundItem("a", "https://shop.test/a", "Chile 631 collection lot of 40 stamps", "", ImageUrl: "https://i.test/a.jpg"),
+            new FoundItem("b", "https://shop.test/b", "Scott 631 MNH", "", ImageUrl: "https://i.test/b.jpg"),
+            new FoundItem("c", "https://shop.test/c", "Chile Scott 631 MNH", "", ImageUrl: "https://i.test/c.jpg"),
+            new FoundItem("d", "https://shop.test/d", "Chile Scott 631 used", ""),                                        // no photo
+            new FoundItem("e", "https://shop.test/e", "Chile Scott 6310 MNH", "", ImageUrl: "https://i.test/e.jpg"),      // another number
+            new FoundItem("f", "https://shop.test/f", "Chile Scott 631 baseball card", "", ImageUrl: "https://i.test/f.jpg"),
+        };
+
+        var found = ListingPictureFinder.Candidates(items, stamp, new ListingClassifier(new AppSettings()));
+
+        Assert.Equal(new[] { "https://i.test/c.jpg", "https://i.test/a.jpg", "https://i.test/b.jpg" }, found.Select(p => p.ImageUrl));
+        Assert.Equal("https://shop.test/c", found[0].PageUrl);
+    }
+}
+
 public class ChecklistTests
 {
     private static readonly AppSettings Settings = new();

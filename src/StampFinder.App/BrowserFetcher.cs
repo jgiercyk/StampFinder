@@ -49,13 +49,22 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
     function field(o, keys) {
       return pick(o, keys) || (o.details && typeof o.details === 'object' ? pick(o.details, keys) : '');
     }
+    // A listing's photo: a field holding a web address, or a list of them (the first is the main photo).
+    function photo(o, keys) {
+      for (var i = 0; i < keys.length; i++) {
+        var v = o[keys[i]];
+        if (Array.isArray(v)) v = v[0];
+        if (typeof v === 'string' && /^https?:\/\//i.test(v)) return v;
+      }
+      return '';
+    }
     function walk(n, depth) {
       if (!n || typeof n !== 'object' || depth > limits.depth || seen.has(n) || budget-- <= 0) return;
       seen.add(n);
       if (Array.isArray(n)) { for (var i = 0; i < n.length; i++) walk(n[i], depth + 1); return; }
       if (typeof n.url === 'string' && n.url && out.length < limits.listings) {
-        var s = field(n, hints.seller), c = field(n, hints.condition), f = field(n, hints.format), d = when(field(n, hints.listed));
-        if (s || c || f || d) out.push({ url: n.url, seller: s, condition: c, format: f, listed: d });
+        var s = field(n, hints.seller), c = field(n, hints.condition), f = field(n, hints.format), d = when(field(n, hints.listed)), p = photo(n, hints.image);
+        if (s || c || f || d || p) out.push({ url: n.url, seller: s, condition: c, format: f, listed: d, image: p });
       }
       // A property that throws when read (a getter on a framework object) is skipped; the rest is still walked.
       for (var k in n) { try { walk(n[k], depth + 1); } catch (e) { } }
@@ -232,6 +241,7 @@ public sealed class BrowserFetcher : IPageFetcher, IDisposable
             condition = _settings.PageDataConditionKeys ?? new List<string>(),
             format = _settings.PageDataFormatKeys ?? new List<string>(),
             listed = _settings.PageDataListedKeys ?? new List<string>(),
+            image = _settings.PageDataImageKeys ?? new List<string>(),
         });
         var limits = JsonSerializer.Serialize(new { nodes = PageDataMaxNodes, depth = PageDataMaxDepth, listings = PageDataMaxListings });
         var roots = JsonSerializer.Serialize(_settings.PageDataRoots ?? new List<string>());

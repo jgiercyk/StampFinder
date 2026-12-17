@@ -259,7 +259,14 @@ public sealed class EbayClient : IDisposable
         // itemCreationDate is when this listing started; itemOriginDate (the first of a relisted series) is the fallback.
         var listed = ListingExtractor.ParseListed(Text(summary, "itemCreationDate")) ?? ListingExtractor.ParseListed(Text(summary, "itemOriginDate"));
 
-        return new FoundItem("ebay/" + id, url, Text(summary, "title"), price, seller, condition, category, listed);
+        // thumbnailImages holds the full-size photo; image is the small one shown in search results.
+        var image = "";
+        if (summary.TryGetProperty("thumbnailImages", out var large) && large.ValueKind == JsonValueKind.Array)
+            image = large.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.Object).Select(i => Text(i, "imageUrl")).FirstOrDefault(u => u.Length > 0) ?? "";
+        if (image.Length == 0 && summary.TryGetProperty("image", out var small) && small.ValueKind == JsonValueKind.Object)
+            image = Text(small, "imageUrl");
+
+        return new FoundItem("ebay/" + id, url, Text(summary, "title"), price, seller, condition, category, listed, image);
     }
 
     private static string Text(JsonElement element, string name) =>

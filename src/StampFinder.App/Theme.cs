@@ -17,6 +17,9 @@ internal static class Theme
     public static readonly Color Hover = ColorTranslator.FromHtml("#EEF2FF");
     public static readonly Color Disabled = ColorTranslator.FromHtml("#E5E7EB");
     public static readonly Color Selection = ColorTranslator.FromHtml("#DBEAFE");
+    /// <summary>Row tint for something the user already has (a checklist stamp that is on the custom list).</summary>
+    public static readonly Color Owned = ColorTranslator.FromHtml("#DCFCE7");
+    public static readonly Color OwnedSelected = ColorTranslator.FromHtml("#BBF7D0");
 
     public const string SearchGlyph = "\uE721";
     public const string CancelGlyph = "\uE711";
