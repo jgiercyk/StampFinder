@@ -1235,3 +1235,32 @@ public class OwnedLabelTests
     [InlineData("Germany collection with US 1529")]
     public void A_real_group_is_still_a_collection(string title) => Assert.Equal(ListingType.Collection, TypeOf(title));
 }
+
+public class EventCoverTests
+{
+    [Theory]
+    [InlineData("US #1529 Skylab Event Cover 1974 Houston")]
+    [InlineData("1260 Amateur Radio special event covers lot of 3")]
+    public void An_event_cover_counts_as_a_first_day_cover(string title) =>
+        Assert.Equal(ListingType.FirstDayCover, new ListingClassifier(new AppSettings()).Classify(title, "1529").Type);
+
+    [Fact]
+    public void A_saved_word_list_gains_event_cover_once()
+    {
+        var home = Path.Combine(Path.GetTempPath(), "sf-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new DataStore(home);
+            var config = new AppConfig { SchemaVersion = 2 };
+            config.Settings.FirstDayCoverWords = new() { "fdc" };
+            store.SaveConfig(config);
+            var loaded = store.LoadConfig();
+            Assert.Equal(new[] { "fdc", "event cover" }, loaded.Settings.FirstDayCoverWords);
+            Assert.Equal(AppConfig.CurrentSchemaVersion, loaded.SchemaVersion);
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
+}

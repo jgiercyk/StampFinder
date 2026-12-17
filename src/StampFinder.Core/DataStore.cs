@@ -14,6 +14,8 @@ public sealed class DataStore
     private const string BrowserFolderName = "browser";
     private const string ViewFileName = "view.json";
     private const int SchemaWithSheetsAsAType = 2;
+    private const int SchemaWithEventCovers = 3;
+    private const string EventCoverWord = "event cover";
     private static readonly string[] SheetWordsOnceUnwanted = { "sheet", "sheetlet" };
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -59,11 +61,20 @@ public sealed class DataStore
     /// </summary>
     private static void Upgrade(AppConfig config)
     {
-        if (config.SchemaVersion >= SchemaWithSheetsAsAType) return;
-        bool IsSheetWord(string word) => SheetWordsOnceUnwanted.Contains((word ?? "").Trim(), StringComparer.OrdinalIgnoreCase);
-        config.Settings.ExcludedListingWords?.RemoveAll(IsSheetWord);
-        config.Settings.MultipleListingWords?.RemoveAll(IsSheetWord);
-        config.SchemaVersion = SchemaWithSheetsAsAType;
+        if (config.SchemaVersion < SchemaWithSheetsAsAType)
+        {
+            bool IsSheetWord(string word) => SheetWordsOnceUnwanted.Contains((word ?? "").Trim(), StringComparer.OrdinalIgnoreCase);
+            config.Settings.ExcludedListingWords?.RemoveAll(IsSheetWord);
+            config.Settings.MultipleListingWords?.RemoveAll(IsSheetWord);
+            config.SchemaVersion = SchemaWithSheetsAsAType;
+        }
+        // Event covers joined the first day cover type; a saved word list gains the word once.
+        if (config.SchemaVersion < SchemaWithEventCovers)
+        {
+            var words = config.Settings.FirstDayCoverWords ??= new List<string>();
+            if (!words.Contains(EventCoverWord, StringComparer.OrdinalIgnoreCase)) words.Add(EventCoverWord);
+            config.SchemaVersion = SchemaWithEventCovers;
+        }
     }
 
     /// <summary>The ticked condition/type boxes; defaults when never saved or unreadable (it is only a view preference).</summary>

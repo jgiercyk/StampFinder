@@ -35,7 +35,7 @@ public sealed class AppSettings
 
     public List<string> PlateBlockWords { get; set; } = new() { "plate block", "plate blk", "plate number block", "pb", "pnb" };
     public List<string> SheetWords { get; set; } = new() { "sheet", "sheetlet", "full pane" };
-    public List<string> FirstDayCoverWords { get; set; } = new() { "fdc", "first day cover", "first day", "fdi", "cachet", "cacheted" };
+    public List<string> FirstDayCoverWords { get; set; } = new() { "fdc", "first day cover", "first day", "fdi", "cachet", "cacheted", "event cover" };
 
     /// <summary>
     /// Words for a whole year's issues sold together. Plain "year" is left out on purpose: it is
@@ -203,7 +203,7 @@ public sealed class SiteConfig
 
 public sealed class AppConfig
 {
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public AppSettings Settings { get; set; } = new();

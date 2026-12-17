@@ -32,7 +32,7 @@ public partial class MainForm : Form
         (ListingType.PlateBlock, "Plate block", "Plate blocks and other multiples of the one stamp"),
         (ListingType.Sheet, "Sheet", ""),
         (ListingType.Collection, "Collection", "Several different stamps; lots and accumulations are shown in red"),
-        (ListingType.YearSet, "Year set", ""), (ListingType.FirstDayCover, "First day cover", ""),
+        (ListingType.YearSet, "Year set", ""), (ListingType.FirstDayCover, "First day cover", "First day covers and event covers"),
         (ListingType.Other, "Other", "Other or unspecified kinds of item"),
     };
 
