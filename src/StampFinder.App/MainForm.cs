@@ -107,6 +107,7 @@ public partial class MainForm : Form
         Theme.StylePrimary(searchButton, Theme.SearchGlyph);
         Theme.StyleSecondary(cancelButton, Theme.CancelGlyph);
         Theme.StyleSecondary(clearResultsButton, Theme.ClearGlyph);
+        Theme.StyleSecondary(topicButton, Theme.TopicGlyph);
         foreach (var button in new[] { addWantedButton, updateWantedButton, removeWantedButton, addSiteButton, editSiteButton, removeSiteButton })
             Theme.StyleSecondary(button);
         Theme.StyleGrid(resultsGrid);
@@ -319,6 +320,26 @@ public partial class MainForm : Form
         if (e.KeyCode != Keys.Enter) return;
         e.SuppressKeyPress = true;
         addWantedButton_Click(sender, e);
+    }
+
+    /// <summary>Opens the topic window; the stamps the user ticks there join the wanted list like ones typed in.</summary>
+    private void topicItem_Click(object sender, EventArgs e)
+    {
+        if (_searchCancel is not null) return;
+        var country = _config.Settings.TopicSuggestionCountry;
+        using var dialog = new TopicForm(_config.Settings, _store, _browser.GetAsync,
+            number => _config.Wanted.Any(w => w.Key == new WantedStamp { Country = country, Number = number }.Key),
+            AddSuggested);
+        dialog.ShowDialog(this);
+    }
+
+    private bool AddSuggested(IReadOnlyList<WantedStamp> stamps)
+    {
+        var keys = _config.Wanted.Select(w => w.Key).ToHashSet();
+        var fresh = stamps.Where(s => ConfigValidator.ValidateWanted(s).Count == 0 && keys.Add(s.Key)).ToList();
+        if (fresh.Count == 0 || !ChangeConfig(c => c.Wanted.AddRange(fresh))) return false;
+        Log($"Added {fresh.Count} suggested stamp(s): {string.Join(", ", fresh.Select(s => s.Key))}.");
+        return true;
     }
 
     private void removeWantedButton_Click(object sender, EventArgs e)
@@ -576,6 +597,7 @@ public partial class MainForm : Form
         cancelButton.Enabled = cancelItem.Enabled = searching;
         ebayKeysItem.Enabled = !searching;
         clearResultsButton.Enabled = !searching;
+        topicButton.Enabled = topicItem.Enabled = !searching;
         leftTabs.Enabled = !searching;
         progressBar.Visible = searching;
         if (!searching) progressBar.Value = 0;

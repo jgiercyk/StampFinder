@@ -37,7 +37,7 @@ public static class CatalogPictureFinder
     }
 
     /// <summary>The product link around or beside the picture; the search page itself when none is found.</summary>
-    private static string ProductPageFor(IElement image, Uri pageUri)
+    internal static string ProductPageFor(IElement image, Uri pageUri)
     {
         var element = image;
         for (var depth = 0; element is not null && depth < MaxAncestorsToLink; depth++, element = element.ParentElement)

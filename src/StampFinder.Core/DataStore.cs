@@ -13,6 +13,7 @@ public sealed class DataStore
     private const string CredentialsFileName = "credentials.json";
     private const string BrowserFolderName = "browser";
     private const string ViewFileName = "view.json";
+    private const string TopicsFileName = "topics.json";
     private const int SchemaWithSheetsAsAType = 2;
     private const int SchemaWithEventCovers = 3;
     private const string EventCoverWord = "event cover";
@@ -40,6 +41,7 @@ public sealed class DataStore
     public string CredentialsPath => Path.Combine(Home, CredentialsFileName);
     public string BrowserDataPath => Path.Combine(Home, BrowserFolderName);
     public string ViewPath => Path.Combine(Home, ViewFileName);
+    public string TopicsPath => Path.Combine(Home, TopicsFileName);
 
     /// <summary>Returns defaults when the file does not exist; throws when it exists but is unusable.</summary>
     public AppConfig LoadConfig()
@@ -91,6 +93,21 @@ public sealed class DataStore
     }
 
     public void SaveView(ViewState view) => Save(ViewPath, view);
+
+    /// <summary>The topic names last read from the topic index; empty when never read or unreadable (they can be read again).</summary>
+    public List<string> LoadTopics()
+    {
+        try
+        {
+            return Load<List<string>>(TopicsPath) ?? new List<string>();
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return new List<string>();
+        }
+    }
+
+    public void SaveTopics(List<string> topics) => Save(TopicsPath, topics);
 
     public void SaveConfig(AppConfig config)
     {

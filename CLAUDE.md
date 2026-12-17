@@ -115,6 +115,12 @@ use that for any manual testing so real data is untouched):
 - "Collection"/"estate" with an owner before it ("my", a possessive) or a label mark after it
   ("Collection_", "Collection:") is a seller's heading, not a group (`GroupOwnedLabelWords`,
   `GroupOwnerWords`, `GroupLabelMarks`).
+- Topic suggestions (`TopicSuggester`, `TopicForm`): topic names come from the public ATA index
+  page (names only - never read or copy the members' checklists); stamps come from the Mystic
+  catalogue search, read through the built-in browser, using the same "number - description"
+  picture captions as the stamp picture. Single Scott numbers only (`TopicNumberPattern`); the
+  catalogue's own stock prefixes are skipped (`TopicHouseNumberPrefixes`). Names are cached in
+  `topics.json`.
 - Filters are display-only: a search fetches and saves everything for the ticked stamps, and the
   filter boxes above the results only choose what is shown. Do not filter at search or merge time.
 - Result columns sort on a heading click (`resultsGrid_SortCompare`: value order for ID, stamp,

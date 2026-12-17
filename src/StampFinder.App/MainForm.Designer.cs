@@ -37,6 +37,8 @@ partial class MainForm
         this.searchButton = new System.Windows.Forms.Button();
         this.cancelButton = new System.Windows.Forms.Button();
         this.clearResultsButton = new System.Windows.Forms.Button();
+        this.topicButton = new System.Windows.Forms.Button();
+        this.topicItem = new System.Windows.Forms.ToolStripMenuItem();
         this.resultsHeader = new System.Windows.Forms.Panel();
         this.resultsTitleLabel = new System.Windows.Forms.Label();
         this.resultsCountLabel = new System.Windows.Forms.Label();
@@ -194,7 +196,8 @@ partial class MainForm
         //
         this.searchMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.searchNowItem,
-            this.cancelItem});
+            this.cancelItem,
+            this.topicItem});
         this.searchMenu.Name = "searchMenu";
         this.searchMenu.Size = new System.Drawing.Size(54, 20);
         this.searchMenu.Text = "&Search";
@@ -219,6 +222,7 @@ partial class MainForm
         this.commandBar.Controls.Add(this.searchButton);
         this.commandBar.Controls.Add(this.cancelButton);
         this.commandBar.Controls.Add(this.clearResultsButton);
+        this.commandBar.Controls.Add(this.topicButton);
         this.commandBar.Controls.Add(this.commandBarLine);
         this.commandBar.Dock = System.Windows.Forms.DockStyle.Top;
         this.commandBar.Location = new System.Drawing.Point(0, 24);
@@ -263,6 +267,23 @@ partial class MainForm
         this.clearResultsButton.Text = "Clear Results";
         this.toolTip.SetToolTip(this.clearResultsButton, "Remove all saved listings and empty the activity list; the next search starts fresh");
         this.clearResultsButton.Click += new System.EventHandler(this.clearResultsButton_Click);
+        //
+        // topicButton
+        //
+        this.topicButton.Location = new System.Drawing.Point(398, 9);
+        this.topicButton.Name = "topicButton";
+        this.topicButton.Size = new System.Drawing.Size(170, 34);
+        this.topicButton.TabIndex = 4;
+        this.topicButton.Text = "Suggest by Topic...";
+        this.toolTip.SetToolTip(this.topicButton, "Find stamps for a topic (lighthouses, radio...) and add the ones you want to the wanted list");
+        this.topicButton.Click += new System.EventHandler(this.topicItem_Click);
+        //
+        // topicItem
+        //
+        this.topicItem.Name = "topicItem";
+        this.topicItem.Size = new System.Drawing.Size(180, 22);
+        this.topicItem.Text = "Suggest Stamps for a &Topic...";
+        this.topicItem.Click += new System.EventHandler(this.topicItem_Click);
         //
         // resultsHeader
         //
@@ -1059,6 +1080,8 @@ partial class MainForm
     private System.Windows.Forms.Button searchButton;
     private System.Windows.Forms.Button cancelButton;
     private System.Windows.Forms.Button clearResultsButton;
+    private System.Windows.Forms.Button topicButton;
+    private System.Windows.Forms.ToolStripMenuItem topicItem;
     private System.Windows.Forms.Panel resultsHeader;
     private System.Windows.Forms.Label resultsTitleLabel;
     private System.Windows.Forms.Label resultsCountLabel;

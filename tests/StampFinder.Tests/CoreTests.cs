@@ -1264,3 +1264,44 @@ public class EventCoverTests
         }
     }
 }
+
+public class TopicSuggesterTests
+{
+    private static readonly AppSettings Settings = new();
+
+    [Fact]
+    public void Topic_names_are_read_from_the_index_lines_only()
+    {
+        var html = "<h4>TECHNOLOGY</h4><p><strong>Technology - Amateur Radio</strong>&nbsp; - &nbsp;<em> List Number: 5</em> - Topic Count: 9</p>" +
+                   "<p><strong>Technology - Telegraphs</strong> - <em>List Number: 6</em></p><p><strong>Join today</strong> for more</p>" +
+                   "<p><strong>Technology - Telegraphs</strong> - <em>List Number: 6</em></p>";
+        Assert.Equal(new[] { "Technology - Amateur Radio", "Technology - Telegraphs" }, TopicSuggester.TopicNames(html, Settings));
+    }
+
+    [Theory]
+    [InlineData("Technology - Amateur Radio", "Amateur Radio")]
+    [InlineData("Animals - Dolphins / Porpoises", "Dolphins|Porpoises")]
+    [InlineData("Space - Space Stations (Skylab, ISS, etc.)", "Space Stations|Skylab|ISS")]
+    [InlineData("Lighthouses", "Lighthouses")]
+    [InlineData("", "")]
+    public void Search_words_come_from_the_last_part_of_the_name(string topic, string expected) =>
+        Assert.Equal(expected, string.Join("|", TopicSuggester.KeywordsFor(topic, Settings)));
+
+    [Fact]
+    public void Single_stamps_are_suggested_and_sets_coins_and_foreign_items_are_not()
+    {
+        var html = "<a href='/1260-amateur-radio/'><img alt='1260 - 1964 5c Amateur Radio' src='a.jpg'></a>" +
+                   "<img alt='4546g - 2011 Forever - Radio'><img alt='17T1 - 1947 5c Telegraph'><img alt='C86 - 1973 11c Electronics'>" +
+                   "<img alt='2470-74 - 1990 25c Lighthouses'><img alt='CNS1065 - Elvis Coin'><img alt='9N376 - 1975 Berlin'>" +
+                   "<img alt='1260 - 1964 5c Amateur Radio'><img alt='Mystic Stamp Company'><img alt='AC324 - 06/22/1973 USA, Skylab II Atlantic'>";
+        var stamps = TopicSuggester.FromCatalogPage(html, new Uri("https://www.example.com/shop/"), Settings);
+        Assert.Equal(new[] { "1260", "4546g", "17T1", "C86" }, stamps.Select(s => s.Number));
+        Assert.Equal("1964 5c Amateur Radio", stamps[0].Description);
+        Assert.Equal("https://www.example.com/1260-amateur-radio/", stamps[0].PageUrl);
+    }
+
+    [Fact]
+    public void Page_address_carries_the_word_and_page() =>
+        Assert.Equal("https://www.mysticstamp.com/shop/?tab=products&search_query=amateur%20radio&productsPage=2",
+            TopicSuggester.PageUrl(Settings, " amateur radio ", 2).AbsoluteUri);
+}

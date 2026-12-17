@@ -131,6 +131,34 @@ public sealed class AppSettings
     public List<string> CatalogPicturePlaceholderMarkers { get; set; } = new() { "coming-soon" };
 
     /// <summary>Countries (as typed on the want list) the catalogue covers; others go straight to the image search.</summary>
+    /// <summary>Public page listing topic names (the ATA's checklist topics); only the names are read.</summary>
+    public string TopicIndexUrl { get; set; } = "https://americantopicalassn.org/Checklist-Topics";
+
+    /// <summary>Where a topic name sits in that page, and the text its line must carry to count as a topic.</summary>
+    public string TopicIndexNameSelector { get; set; } = "p > strong";
+    public string TopicIndexMarker { get; set; } = "List Number";
+
+    /// <summary>Catalogue search used for topic suggestions; {query} is the search word, {page} the results page.</summary>
+    public string TopicSearchUrlTemplate { get; set; } = "https://www.mysticstamp.com/shop/?tab=products&search_query={query}&productsPage={page}";
+
+    /// <summary>The country the suggested catalogue numbers belong to.</summary>
+    public string TopicSuggestionCountry { get; set; } = "US";
+
+    /// <summary>What a single stamp's number looks like in the catalogue's captions (sets "2470-74" and coins "CNS1065" do not match).</summary>
+    public string TopicNumberPattern { get; set; } = @"^(?:[A-Z]{1,2}\d{1,4}[A-Za-z]?|\d{1,4}[A-Za-z]?|\d{1,2}T\d{1,3})$";
+
+    /// <summary>
+    /// Letter prefixes the catalogue uses for its own stock numbers, not Scott numbers
+    /// (Mystic's "AC324" is one of its event covers); items numbered that way are not suggested.
+    /// </summary>
+    public List<string> TopicHouseNumberPrefixes { get; set; } = new() { "AC" };
+
+    /// <summary>Most result pages read for one search word.</summary>
+    public int TopicMaxPagesPerKeyword { get; set; } = 6;
+
+    /// <summary>Bits of a topic name that are not worth searching for.</summary>
+    public List<string> TopicFillerWords { get; set; } = new() { "etc", "misc", "other", "general", "various" };
+
     public List<string> CatalogPictureCountries { get; set; } = new() { "US", "USA", "United States" };
 
     /// <summary>Image search used when the catalogue has no picture; {query} is replaced by the search words.</summary>

@@ -39,6 +39,20 @@ public static class ConfigValidator
         return errors;
     }
 
+    private static bool IsPattern(string? pattern)
+    {
+        if (string.IsNullOrWhiteSpace(pattern)) return false;
+        try
+        {
+            _ = new Regex(pattern, RegexOptions.None, RegexTimeout);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
     public static List<string> ValidateSettings(AppSettings s)
     {
         var errors = new List<string>();
@@ -57,6 +71,12 @@ public static class ConfigValidator
         if (string.IsNullOrEmpty(s.CatalogPictureCaptionSeparator)) errors.Add("Settings.CatalogPictureCaptionSeparator must not be empty.");
         if (s.CatalogPicturePlaceholderMarkers is null) errors.Add("Settings.CatalogPicturePlaceholderMarkers must be a list (it may be empty).");
         if (s.PageDataRoots is null || s.PageDataRoots.Any(r => !PageVariable.IsMatch(r ?? ""))) errors.Add("Settings.PageDataRoots must be a list of plain variable names such as __NUXT__.");
+        if (!SearchUrlBuilder.IsHttpUrl(s.TopicIndexUrl ?? "", out _)) errors.Add("Settings.TopicIndexUrl must be a web address.");
+        if (!(s.TopicSearchUrlTemplate ?? "").Contains("{query}") || !SearchUrlBuilder.IsHttpUrl(s.TopicSearchUrlTemplate!.Replace("{query}", "x").Replace("{page}", "1"), out _))
+            errors.Add("Settings.TopicSearchUrlTemplate must be a web address containing {query}.");
+        if (!IsPattern(s.TopicNumberPattern)) errors.Add("Settings.TopicNumberPattern must be a valid pattern.");
+        if (s.TopicMaxPagesPerKeyword is < 1 or > 50) errors.Add("Settings.TopicMaxPagesPerKeyword must be 1-50.");
+        if (string.IsNullOrWhiteSpace(s.TopicIndexNameSelector) || s.TopicFillerWords is null || s.TopicHouseNumberPrefixes is null) errors.Add("Settings.TopicIndexNameSelector must not be empty; TopicFillerWords and TopicHouseNumberPrefixes must be lists.");
         if (s.ListedThisWeekDays < 1 || s.ListedThisMonthDays < 1) errors.Add("Settings.ListedThisWeekDays and ListedThisMonthDays must be at least 1.");
         if (s.MaxScottRangeSpan < 1) errors.Add("Settings.MaxScottRangeSpan must be at least 1.");
         if (s.ExcludedListingWords is null) errors.Add("Settings.ExcludedListingWords must be a list (it may be empty).");

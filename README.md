@@ -41,6 +41,13 @@ dotnet test
    click the link (or double-click the row) to open it in your browser, or right-click to copy it.
    A listing without such a link is never stored.
 
+   - **Suggest by Topic...** (top bar, or Search menu): pick a topic from the American Topical
+     Association's list of checklist topics (only the topic names are read from its public
+     page), or type your own. StampFinder searches the Mystic catalogue for the search words,
+     which you can edit, and lists the US stamps it finds. Tick the ones you want and click
+     **Add Ticked to Wanted List**; stamps already on your list are marked. The suggestions are
+     a starting point, not a complete checklist: they only include stamps whose catalogue name
+     contains a search word.
    - Every filter sits in the framed boxes above the results (Show, Condition, Website, Listed,
      Type). Filters never change what a search fetches or saves: they only choose which of the
      found listings are shown, and the heading says "Showing X of Y found". **Reset filters**
