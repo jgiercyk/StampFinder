@@ -117,6 +117,28 @@ public sealed class AppSettings
     /// <summary>Marks straight after such a word that make it a heading ("Collection_", "Collection:").</summary>
     public List<string> GroupLabelMarks { get; set; } = new() { "_", ":" };
 
+    /// <summary>Fewest copies of the one stamp sold together for a listing to be typed "Quantity" ("100 used Scott 1173").</summary>
+    public int QuantityMinimum { get; set; } = 5;
+
+    /// <summary>A larger count than this is not a count of stamps (a stock number, a catalogue value).</summary>
+    public int QuantityMaximum { get; set; } = 10000;
+
+    /// <summary>Words a count stands in front of ("100 stamps", "50 used copies"). Written as they appear: plurals are not added.</summary>
+    public List<string> QuantityUnitWords { get; set; } = new() { "stamps", "copies", "pcs", "pieces", "singles", "examples" };
+
+    /// <summary>Words a count follows with "of" ("lot of 100", "bundle of 50"); plurals match too.</summary>
+    public List<string> QuantityPackWords { get; set; } = new() { "lot", "bundle", "pack", "packet", "group", "bag", "qty", "quantity" };
+
+    /// <summary>
+    /// Words that say the stamps counted are different ones, so the listing is a mix, not a
+    /// quantity of the one stamp: "Set of 6 Stamps", "Lot of 10, Scott #'s 1225, 1229".
+    /// </summary>
+    public List<string> MixedLotWords { get; set; } = new()
+    {
+        "different", "diff", "mixed", "mixture", "mix", "assorted", "assortment", "various", "worldwide", "accumulation", "kiloware",
+        "set", "#s", "#'s", "nos",
+    };
+
     /// <summary>How long the built-in browser lets a page's scripts run before the page is read.</summary>
     public int BrowserSettleMs { get; set; } = 2500;
 
@@ -484,6 +506,26 @@ public sealed class ViewState
     {
         ListingType.Individual, ListingType.PlateBlock, ListingType.Collection, ListingType.FirstDayCover, ListingType.Other,
     };
+
+    /// <summary>
+    /// The types there was a tick box for when this was saved. A type added to StampFinder later
+    /// is not in it, and starts ticked instead of silently hidden (see <see cref="AdmitNewTypes"/>).
+    /// </summary>
+    public List<ListingType> KnownTypes { get; set; } = new()
+    {
+        ListingType.Individual, ListingType.PlateBlock, ListingType.Sheet, ListingType.Collection,
+        ListingType.FirstDayCover, ListingType.Other, ListingType.YearSet,
+    };
+
+    /// <summary>Ticks every type this saved view has never had a box for.</summary>
+    public void AdmitNewTypes()
+    {
+        foreach (var type in Enum.GetValues<ListingType>().Where(t => !KnownTypes.Contains(t)))
+        {
+            KnownTypes.Add(type);
+            if (!Types.Contains(type)) Types.Add(type);
+        }
+    }
 
     /// <summary>Websites unticked in the Website boxes. Stored as the hidden ones so a newly added website shows.</summary>
     public List<string> HiddenSites { get; set; } = new();

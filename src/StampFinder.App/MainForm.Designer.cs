@@ -117,6 +117,8 @@ partial class MainForm
         this.listedColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.titleColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.priceColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.quantityColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.eachColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.firstSeenColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.urlColumn = new System.Windows.Forms.DataGridViewLinkColumn();
         this.emptyLabel = new System.Windows.Forms.Label();
@@ -874,6 +876,8 @@ partial class MainForm
             this.typeColumn,
             this.titleColumn,
             this.priceColumn,
+            this.quantityColumn,
+            this.eachColumn,
             this.listedColumn,
             this.firstSeenColumn,
             this.urlColumn});
@@ -1116,6 +1120,22 @@ partial class MainForm
         this.priceColumn.ReadOnly = true;
         this.priceColumn.Width = 80;
         //
+        // quantityColumn
+        //
+        this.quantityColumn.HeaderText = "Qty";
+        this.quantityColumn.Name = "quantityColumn";
+        this.quantityColumn.ReadOnly = true;
+        this.quantityColumn.ToolTipText = "How many copies of the stamp the listing says it offers; blank unless its type is Quantity";
+        this.quantityColumn.Width = 45;
+        //
+        // eachColumn
+        //
+        this.eachColumn.HeaderText = "Each";
+        this.eachColumn.Name = "eachColumn";
+        this.eachColumn.ReadOnly = true;
+        this.eachColumn.ToolTipText = "The price divided by the quantity (postage not included)";
+        this.eachColumn.Width = 70;
+        //
         // firstSeenColumn
         //
         this.firstSeenColumn.HeaderText = "First seen";
@@ -1304,6 +1324,8 @@ partial class MainForm
     private System.Windows.Forms.DataGridViewTextBoxColumn listedColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn titleColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn priceColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn quantityColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn eachColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn firstSeenColumn;
     private System.Windows.Forms.DataGridViewLinkColumn urlColumn;
     private System.Windows.Forms.ToolStripMenuItem ebayKeysItem;

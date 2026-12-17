@@ -120,6 +120,13 @@ use that for any manual testing so real data is untouched):
   "Collections, Lots"). "Lot" followed by a number or reference ("Lot # MO-5146") is a label. Type order: first day
   cover, number range covering the wanted stamp (Collection), plate block, sheet, other multiple,
   "single", group word (Collection). Year set comes right after first day cover, before the range.
+- `ListingType.Quantity`: several copies of the one stamp ("100 used Scott #1173", "lot of 50", "x 100",
+  "(5) stamps"). Decided last, only for a listing that would be Individual or Collection and names no range:
+  a count within `QuantityMinimum`..`QuantityMaximum` that is not the wanted number or (before a word) a
+  year; never when a `MixedLotWords` word is present ("set", "different") or the title gives a tight run or a
+  list of three numbers. `ListingTraits.Quantity` carries the count; `PriceText.Each` the per-stamp price.
+- A new `ListingType` needs no view migration: `ViewState.KnownTypes` records the types a saved view has
+  had a tick box for, and `AdmitNewTypes` ticks any it has never seen, so a new type is not silently hidden.
 - Only a Collection that is not a number range is red (`GroupResultColor`); new rows keep the bold font.
 - The Condition, Type and Website tick boxes and the Listed choice filter the results and are
   saved to `view.json` on every change so they survive searches and restarts. Website boxes store

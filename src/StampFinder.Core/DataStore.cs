@@ -84,11 +84,17 @@ public sealed class DataStore
     {
         try
         {
-            return Load<ViewState>(ViewPath) ?? new ViewState();
+            var view = Load<ViewState>(ViewPath) ?? new ViewState();
+            view.Types ??= new();
+            view.KnownTypes ??= new();
+            view.AdmitNewTypes();
+            return view;
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            return new ViewState();
+            var view = new ViewState();
+            view.AdmitNewTypes();
+            return view;
         }
     }
 

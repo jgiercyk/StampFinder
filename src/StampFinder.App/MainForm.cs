@@ -44,6 +44,7 @@ public partial class MainForm : Form
         (ListingType.PlateBlock, "Plate block", "Plate blocks and other multiples of the one stamp"),
         (ListingType.Sheet, "Sheet", ""),
         (ListingType.Collection, "Collection", "Several different stamps; lots and accumulations are shown in red"),
+        (ListingType.Quantity, "Quantity", "Several copies of the one stamp sold together (\"100 used\", \"lot of 50\"); see the Qty and Each columns"),
         (ListingType.YearSet, "Year set", ""), (ListingType.FirstDayCover, "First day cover", "First day covers and event covers"),
         (ListingType.Other, "Other", "Other or unspecified kinds of item"),
     };
@@ -1037,10 +1038,12 @@ public partial class MainForm : Form
             var index = resultsGrid.Rows.Add(
                 listing.IsNew ? NewMarker : "", listing.Id, listing.WantedKey, listing.Site, listing.Seller,
                 LabelOf(ConditionChoices, traits[listing].Condition), LabelOf(TypeChoices, traits[listing].Type), listing.Title, listing.Price,
+                traits[listing].Quantity?.ToString() ?? "", traits[listing].Quantity is { } copies ? PriceText.Each(listing.Price, copies) : "",
                 listing.ListedUtc?.ToLocalTime().ToString(DateFormat) ?? "",
                 listing.FirstSeenUtc.ToLocalTime().ToString(TimeFormat), OpenListingText);
             var row = resultsGrid.Rows[index];
             row.Tag = listing;
+            row.Cells[quantityColumn.Index].Tag = traits[listing].Quantity;
             row.Cells[urlColumn.Index].ToolTipText = listing.Url;
             // A collection or lot is red whether new or not (new stays bold); a number range is not.
             var group = traits[listing].Type == ListingType.Collection && !traits[listing].IsRange;
@@ -1109,12 +1112,16 @@ public partial class MainForm : Form
             column == idColumn ? 0
             : column == stampColumn ? new NaturalComparer().Compare(a.WantedKey, b.WantedKey)
             : column == priceColumn ? Nullable.Compare(PriceText.Value(a.Price), PriceText.Value(b.Price))
+            : column == quantityColumn ? Nullable.Compare(QuantityAt(e.RowIndex1), QuantityAt(e.RowIndex2))
+            : column == eachColumn ? Nullable.Compare(PriceText.EachValue(a.Price, QuantityAt(e.RowIndex1)), PriceText.EachValue(b.Price, QuantityAt(e.RowIndex2)))
             : column == listedColumn ? Nullable.Compare(a.ListedUtc, b.ListedUtc)
             : column == firstSeenColumn ? a.FirstSeenUtc.CompareTo(b.FirstSeenUtc)
             : string.Compare(Convert.ToString(e.CellValue1), Convert.ToString(e.CellValue2), StringComparison.CurrentCultureIgnoreCase);
         e.SortResult = result != 0 ? result : a.Id.CompareTo(b.Id);
         e.Handled = true;
     }
+
+    private int? QuantityAt(int rowIndex) => resultsGrid.Rows[rowIndex].Cells[quantityColumn.Index].Tag as int?;
 
     /// <summary>Remembers the column the user clicked so the order survives filtering, searches and restarts.</summary>
     private void resultsGrid_Sorted(object? sender, EventArgs e)
@@ -1281,6 +1288,7 @@ public partial class MainForm : Form
             return (IReadOnlyList<SheetCell>)columns.Select(c =>
                 c == urlColumn ? new SheetCell(listing.Url, listing.Url)
                 : c == idColumn ? new SheetCell(listing.Id.ToString(), Number: listing.Id)
+                : c == quantityColumn && row.Cells[c.Index].Tag is int copies ? new SheetCell(copies.ToString(), Number: copies)
                 : c == titleColumn ? new SheetCell(listing.Title, listing.Url)
                 : new SheetCell(Convert.ToString(row.Cells[c.Index].Value) ?? "")).ToList();
         }).ToList();

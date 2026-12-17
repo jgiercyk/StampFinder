@@ -864,7 +864,7 @@ public class WantedIncludeTests
     [InlineData("US Scott 65 collection of 40 used", ListingType.Collection)]
     [InlineData("Accumulation US 1861 issues incl. #65", ListingType.Collection)]
     [InlineData("BATCH of 3c rose Washington Scott 65", ListingType.Collection)]
-    [InlineData("US #65 Lot of 12 used fancy cancels", ListingType.Collection)]
+    [InlineData("US #65 Lot of 12 used fancy cancels", ListingType.Quantity)]
     [InlineData("US stamps lots #65 #68 #73", ListingType.Collection)]
     [InlineData("Scott 65 used, from an old Stock Book", ListingType.Collection)]
     [InlineData("US Scott #1230-1260 Complete Set of 35, MNH", ListingType.Collection)]
@@ -874,7 +874,7 @@ public class WantedIncludeTests
     [InlineData("MOstamps - US Scott #1173 XF-Sup Mint OG NH - Lot # HS-E152", ListingType.Individual)]
     [InlineData("US Scott 65 used Lot: A12", ListingType.Individual)]
     [InlineData("US Scott 65 used, lot no. 44", ListingType.Individual)]
-    [InlineData("Lot of  8 - 4 cent Echo 1 stamps Scott #1173 MNH 1960", ListingType.Collection)]
+    [InlineData("Lot of  8 - 4 cent Echo 1 stamps Scott #1173 MNH 1960", ListingType.Quantity)]
     [InlineData("US 65 nice lot, used", ListingType.Collection)]
     [InlineData("US Scott 65 3c rose Washington used F-VF", ListingType.Individual)]
     [InlineData("US 65 used, Lothrop Mass. cancel, collectible", ListingType.Individual)]
@@ -946,7 +946,7 @@ public class WantedIncludeTests
 
     [Theory]
     [InlineData("STAMP US SCOTT 1260 Amateur Radio 5 CENT 1964", "", "Collections, Lots > Stamps > United States", ListingType.Individual)]
-    [InlineData("US SCOTT 1260 lot of 5", "", "1941-Now: Unused > Stamps > United States", ListingType.Collection)]
+    [InlineData("US SCOTT 1260 lot of 5", "", "1941-Now: Unused > Stamps > United States", ListingType.Quantity)]
     [InlineData("US Scott 1260 Amateur Radio", "", "Plate Blocks/Multiples > Stamps > United States", ListingType.PlateBlock)]
     [InlineData("US Scott 1260 Amateur Radio", "", "1981-90 > Stamps > United States > Covers > FDCs (1951-Now)", ListingType.FirstDayCover)]
     [InlineData("US Scott 1260 Amateur Radio", "First Day Cover", "", ListingType.FirstDayCover)]
@@ -1035,7 +1035,7 @@ public class WantedIncludeTests
 
             Assert.DoesNotContain(ListingType.Sheet, store.LoadView().Types);
             Assert.DoesNotContain(ListingType.YearSet, store.LoadView().Types);
-            store.SaveView(new ViewState { Conditions = new() { StampCondition.Used }, Types = new() { ListingType.Sheet } });
+            store.SaveView(new ViewState { Conditions = new() { StampCondition.Used }, Types = new() { ListingType.Sheet }, KnownTypes = Enum.GetValues<ListingType>().ToList() });
             var view = store.LoadView();
             Assert.Equal(new[] { StampCondition.Used }, view.Conditions);
             Assert.Equal(new[] { ListingType.Sheet }, view.Types);
@@ -1229,6 +1229,71 @@ public class WantedIncludeTests
     }
 }
 
+public class QuantityTests
+{
+    private static readonly ListingClassifier Classifier = new(new AppSettings());
+
+    [Theory]
+    [InlineData("100 USED SCOTT #1173 COMMUNICATIONS FOR PEACE COLLECTION", "1173", 100)]   // the owner's own purchase
+    [InlineData("United States 5c 1964 Amateur Radio Postage Stamp #1260 x 100 Singles", "1260", 100)]
+    [InlineData("(5) STAMPS -  US SCOTT 1260 \"Amateur Radio\" 5 CENT 1964 USED", "1260", 5)]
+    [InlineData("US Scott 1260 used x50", "1260", 50)]
+    [InlineData("Bundle of 100 US #924 used off paper", "924", 100)]
+    [InlineData("US 1173 Echo I 25 used copies", "1173", 25)]
+    [InlineData("1,000 used stamps Scott 1260 wholesale", "1260", 1000)]
+    [InlineData("United States 4 1/2c The Hermitage Postage Stamp #1037 Pack of 100", "1037", 100)]
+    [InlineData("US Stamp Scott #O132, Official, $1, 1983, Lot of 14, Used, SCV$14.00", "O132", 14)]
+    [InlineData("Lot of  8 - 4 cent Echo 1 stamps Scott #1173 MNH 1960", "1173", 8)]
+    public void Copies_of_the_one_stamp_are_a_quantity(string title, string wanted, int copies)
+    {
+        var traits = Classifier.Classify(title, wanted);
+        Assert.Equal((ListingType.Quantity, (int?)copies), (traits.Type, traits.Quantity));
+    }
+
+    [Theory]
+    [InlineData("US Scott 1260 Amateur Radio used", "1260", ListingType.Individual)]
+    [InlineData("924 MNH Telegraph Centennial", "924", ListingType.Individual)]                      // the number itself, not a count
+    [InlineData("1964 used stamps US incl Scott 1260", "1260", ListingType.Individual)]              // a year
+    [InlineData("Lot of 100 different US stamps incl #1260", "1260", ListingType.Collection)]        // a mix
+    [InlineData("US Scott 1260 x 2 MNH", "1260", ListingType.Individual)]                            // too few to be a quantity
+    [InlineData("Lot U.S Cancelled  37 Stamps 1963-1964 SCOTT #1230-1260 In Envelope", "1260", ListingType.Collection)]   // a run of numbers
+    [InlineData("US #1260 Plate Block of 4 x 10 MNH", "1260", ListingType.PlateBlock)]
+    [InlineData("US Scott 1260 Sheet of 50 MNH 5X SHEETS", "1260", ListingType.Sheet)]
+    [InlineData("Nigeria 2X Scott#64c MNH 13X11 1/2 perf Variety", "64c", ListingType.Individual)]   // a perforation, not a count
+    [InlineData("Lot 126 United States #65 used", "65", ListingType.Individual)]                     // a dealer's lot number
+    [InlineData("US #65 used SCV $100 stamps", "65", ListingType.Individual)]                        // a catalogue value
+    [InlineData("Togo 1975 - Flowers - Set of 6 Stamps - Scott #894-7, C242-3 - MNH", "7", ListingType.Collection)]   // a set is different stamps
+    [InlineData("Japan 2018 Zoo Animals Pandas Complete Used Set of 10 Stamps 82Y Scott# 4221 a-j", "4221", ListingType.Collection)]
+    [InlineData("AUSTRIA SCOTT #145 & 146 STAMPS CENSORED WW1 MILITARY POSTCARD 1917", "145", ListingType.Individual)]   // the second number, not a count
+    [InlineData("Lot of 10 USA United States Mint Stamps Scott #'s 1225, 1229, 1267, 1288, 1288B+", "1225", ListingType.Collection)]
+    [InlineData("US Scott # B1, B2, B3, B4, B5, B6 & B7 ( 7) Singles MNH", "B7", ListingType.Individual)]
+    public void Other_listings_are_not(string title, string wanted, ListingType expected)
+    {
+        var traits = Classifier.Classify(title, wanted);
+        Assert.Equal((expected, (int?)null), (traits.Type, traits.Quantity));
+    }
+
+    [Theory]
+    [InlineData("$1.10", 100, "$0.011")]
+    [InlineData("12.50 USD", 50, "0.25 USD")]
+    [InlineData("US $1,250.00", 1000, "US $1.25")]
+    [InlineData("", 10, "")]
+    public void The_price_of_one_is_the_price_divided(string price, int copies, string expected) =>
+        Assert.Equal(expected, PriceText.Each(price, copies));
+
+    [Fact]
+    public void A_type_added_later_starts_ticked_in_a_view_saved_before_it()
+    {
+        var saved = new ViewState { Types = new() { ListingType.Individual } };   // as saved before Quantity existed
+        saved.AdmitNewTypes();
+        Assert.Equal(new[] { ListingType.Individual, ListingType.Quantity }, saved.Types);
+
+        saved.Types.Remove(ListingType.Quantity);   // the user unticks it
+        saved.AdmitNewTypes();
+        Assert.DoesNotContain(ListingType.Quantity, saved.Types);
+    }
+}
+
 public class PriceTextTests
 {
     [Theory]
@@ -1259,7 +1324,7 @@ public class OwnedLabelTests
     [Theory]
     [InlineData("US Stamp Collection 1970s mint")]
     [InlineData("Collection of 50 US stamps incl 1529")]
-    [InlineData("Dealer's lot of 20 #1529")]
+    [InlineData("Dealer's lot of 20 different incl #1529")]
     [InlineData("Small collections US mint")]
     [InlineData("Germany collection with US 1529")]
     public void A_real_group_is_still_a_collection(string title) => Assert.Equal(ListingType.Collection, TypeOf(title));

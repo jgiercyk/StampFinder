@@ -110,6 +110,13 @@ dotnet test
    - **Condition and Type tick boxes** above the results: tick the kinds you want to see. Several
      can be ticked at once. They are remembered between searches and when StampFinder is restarted.
      Sheet and Year set start unticked. The status bar says how many listings the boxes are hiding.
+   - **Quantity** (a type): several loose copies of the one stamp sold together, such as
+     "100 USED SCOTT #1173", "Lot of 50", "#1260 x 100" or "(5) stamps". The **Qty** column
+     shows the count and **Each** the price divided by it (postage not included); both are
+     blank for every other type. Tick only Quantity, and Used under Condition, to see just the
+     bulk used copies, then click the Each heading to sort by price per stamp. Fewer than 5
+     copies, sets, runs of numbers ("2111-16") and lots that say "different" or "mixed" are
+     not a quantity. The count is whatever the seller wrote in the title, so check the listing.
    - **Website tick boxes**: one per website; untick one to hide its listings. A website added
      later starts ticked.
    - **Listed** drop-down: Any time, Today, This week (the last 7 days), This month (the last 30

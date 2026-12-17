@@ -93,6 +93,8 @@ public static class ConfigValidator
         if (!IsPattern(s.TopicNumberPattern)) errors.Add("Settings.TopicNumberPattern must be a valid pattern.");
         if (!IsPattern(s.TitleScottNumberPattern)) errors.Add("Settings.TitleScottNumberPattern must be a valid pattern.");
         if (!IsPattern(s.TitleForeignScottNumberPattern)) errors.Add("Settings.TitleForeignScottNumberPattern must be a valid pattern.");
+        if (s.QuantityMinimum < 2 || s.QuantityMaximum < s.QuantityMinimum) errors.Add("Settings.QuantityMinimum must be at least 2 and QuantityMaximum no smaller than it.");
+        if (s.QuantityUnitWords is null || s.QuantityPackWords is null || s.MixedLotWords is null) errors.Add("Settings.QuantityUnitWords, QuantityPackWords and MixedLotWords must be lists.");
         if (!IsPattern(s.TitleTelegraphNumberPattern)) errors.Add("Settings.TitleTelegraphNumberPattern must be a valid pattern.");
         if (s.TopicSuggestionSkipWords is null || s.CatalogCountryPrefixes is null) errors.Add("Settings.TopicSuggestionSkipWords must be a list and CatalogCountryPrefixes a table.");
         if (s.CountryOtherNames is null || s.CountryOtherNames.Values.Any(v => v is null)) errors.Add("Settings.CountryOtherNames must be a table of lists.");
