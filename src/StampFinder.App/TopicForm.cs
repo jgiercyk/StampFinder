@@ -30,6 +30,12 @@ public partial class TopicForm : Form
     {
         _addToList = addToList;
         InitializeComponent();
+        TickRange.Attach(grid, tickColumn, (rows, tick) =>
+        {
+            grid.CancelEdit();
+            foreach (var row in rows) row.Cells[tickColumn.Index].Value = tick;
+            UpdateButtons();
+        });
         _settings = settings;
         _store = store;
         _fetch = fetch;

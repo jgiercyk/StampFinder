@@ -36,6 +36,11 @@ dotnet test
    - **The tick box in the Search heading** ticks every stamp on the list in use, or unticks
      them all when every one is already ticked. It shows a filled box when only some are ticked.
      When a country is chosen (below), the box works on that country's stamps only.
+   - **Ticking a range**: highlight several rows (drag down the list, or click the first and
+     Shift+click the last; Ctrl+click picks single rows), then press **Space** or right-click
+     and choose **Tick** or **Untick the highlighted rows**. Space ticks them all, or unticks
+     them all when every one is already ticked. The suggestions table in **Suggest by Topic**
+     works the same way.
    - **Country** (under List): show one country's stamps. It only changes what is shown: ticked
      stamps of other countries are still searched, and the line above the list always says how
      many of the whole list are ticked.

@@ -172,3 +172,7 @@ use that for any manual testing so real data is untouched):
 - The eBay secret never appears in logs, errors, or the UI after entry.
 - All network work is awaited off the UI thread; all control updates happen on the UI thread.
   Config editing is disabled while a search runs.
+
+## Ticking a range
+
+Every table with a tick-box column gets `TickRange.Attach(grid, column, apply)` (`src/StampFinder.App/TickRange.cs`): Space or the right-click menu ticks/unticks all highlighted rows. `apply` belongs to the form so a range is saved once (`MainForm.SetTicks`), not once per row, and the rows stay highlighted in place. A new tick table must attach it too. The Websites list is a short ListView and has none.

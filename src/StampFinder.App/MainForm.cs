@@ -77,6 +77,7 @@ public partial class MainForm : Form
     public MainForm(DataStore store, AppConfig config, ResultsFile results)
     {
         InitializeComponent();
+        TickRange.Attach(wantedGrid, wantedIncludeColumn, SetTicks);
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         _store = store;
         _config = config;
@@ -238,6 +239,45 @@ public partial class MainForm : Form
             ShowProblem(ex.Message);
             RefreshWanted();
         }
+    }
+
+    /// <summary>
+    /// Ticks or unticks the given rows and saves once. The rows stay where they are, highlighted,
+    /// so the next range can be picked without finding the place again.
+    /// </summary>
+    private void SetTicks(IReadOnlyList<DataGridViewRow> rows, bool include)
+    {
+        var changing = rows.Where(r => r.Tag is WantedStamp stamp && stamp.Include != include).ToList();
+        if (changing.Count == 0) return;
+        var stamps = changing.Select(r => (WantedStamp)r.Tag!).ToList();
+        stamps.ForEach(s => s.Include = include);
+        try
+        {
+            _store.SaveConfig(_config);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            stamps.ForEach(s => s.Include = !include);
+            ShowProblem(ex.Message);
+            RefreshWanted();
+            return;
+        }
+        _refreshingWanted = true;   // the cells follow the saved ticks; nothing more to save per cell
+        try
+        {
+            wantedGrid.CancelEdit();
+            foreach (var row in changing) row.Cells[wantedIncludeColumn.Index].Value = include;
+        }
+        finally
+        {
+            _refreshingWanted = false;
+        }
+        Log(stamps.Count == 1
+            ? $"{stamps[0].Key} {(include ? "included in" : "excluded from")} searches."
+            : $"{stamps.Count} highlighted stamp(s) {(include ? "ticked for" : "unticked from")} searching: {string.Join(", ", stamps.Select(s => s.Key))}.");
+        wantedGrid.InvalidateColumn(wantedIncludeColumn.Index);
+        ShowTickCount();
+        RefreshResults();   // only ticked stamps are listed and offered in "Show stamp"
     }
 
     private async void wantedGrid_CellContentClick(object sender, DataGridViewCellEventArgs e)
