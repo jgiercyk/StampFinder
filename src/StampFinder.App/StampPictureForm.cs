@@ -10,6 +10,7 @@ namespace StampFinder.App;
 public partial class StampPictureForm : Form
 {
     private string _pageUrl = "";
+    private bool _opensLinksOutside;
 
     public StampPictureForm()
     {
@@ -32,16 +33,22 @@ public partial class StampPictureForm : Form
     {
         Text = $"{stampKey} - picture";
         captionLabel.Text = found.Title;
-        SetLink($"Picture from {siteName} - open this stamp's page there", found.PageUrl);
+        SetLink($"Picture from {siteName} - click the picture or here to open this stamp's page there", found.PageUrl);
         await webView.EnsureCoreWebView2Async(environment);
+        OpenLinksOutside();
         var source = System.Net.WebUtility.HtmlEncode(found.ImageUrl);
         var caption = System.Net.WebUtility.HtmlEncode(found.Title);
+        // Clicking the picture opens the stamp's own page at the dealer, when the dealer has one.
+        var hasPage = SearchUrlBuilder.IsHttpUrl(found.PageUrl, out var page);
+        var open = hasPage ? $"<a href=\"{System.Net.WebUtility.HtmlEncode(page.AbsoluteUri)}\" target=\"_blank\" title=\"Open this stamp's page on {System.Net.WebUtility.HtmlEncode(siteName)}\">" : "";
+        var close = hasPage ? "</a>" : "";
         webView.CoreWebView2.NavigateToString(
             "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>" +
             "html,body{margin:0;height:100%;background:#fff;overflow:hidden}" +
+            "a{display:block;width:100%;height:100%}" +
             "img{width:100%;height:100%;object-fit:contain;display:block}" +
             "</style></head><body>" +
-            $"<img src=\"{source}\" alt=\"{caption}\"></body></html>");
+            $"{open}<img src=\"{source}\" alt=\"{caption}\">{close}</body></html>");
         webView.Visible = true;
     }
 
@@ -51,6 +58,7 @@ public partial class StampPictureForm : Form
         captionLabel.Text = $"{reason} Showing an image search for \"{searchWords}\" instead - other people's photos, so check the picture really is {stampKey}.";
         SetLink("", "");
         await webView.EnsureCoreWebView2Async(environment);
+        OpenLinksOutside();
         webView.CoreWebView2.Navigate(address.AbsoluteUri);
         webView.Visible = true;
     }
@@ -62,9 +70,23 @@ public partial class StampPictureForm : Form
         sourceLink.Visible = text.Length > 0;
     }
 
-    private void sourceLink_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+    /// <summary>Links that would open a new window (the picture's link to the dealer) go to the user's own browser instead.</summary>
+    private void OpenLinksOutside()
     {
-        if (!SearchUrlBuilder.IsHttpUrl(_pageUrl, out var uri)) return;
+        if (_opensLinksOutside) return;
+        _opensLinksOutside = true;
+        webView.CoreWebView2.NewWindowRequested += (_, e) =>
+        {
+            e.Handled = true;
+            OpenInBrowser(e.Uri);
+        };
+    }
+
+    private void sourceLink_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e) => OpenInBrowser(_pageUrl);
+
+    private void OpenInBrowser(string address)
+    {
+        if (!SearchUrlBuilder.IsHttpUrl(address, out var uri)) return;
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });

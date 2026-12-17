@@ -38,7 +38,7 @@ public static class ResultMerger
     {
         var siteNames = new HashSet<string>(config.Sites.Select(s => s.Name), StringComparer.OrdinalIgnoreCase);
         // Only stamps ticked for searching keep results: a finished search leaves nothing behind for the others.
-        var wantedKeys = new HashSet<string>(config.Wanted.Where(w => w.Include).Select(w => w.Key));
+        var wantedKeys = new HashSet<string>(config.ActiveWanted.Where(w => w.Include).Select(w => w.Key));
         var succeeded = outcomes.Where(o => o.Success).ToDictionary(o => PairKey(o.Site, o.WantedKey), StringComparer.OrdinalIgnoreCase);
 
         var merged = new List<Listing>();
@@ -148,11 +148,11 @@ public static class ResultMerger
         return next;
     }
 
-    /// <summary>Drops listings and statuses whose website or wanted stamp is no longer configured.</summary>
+    /// <summary>Drops listings and statuses whose website is no longer configured or whose stamp is not on the list in use.</summary>
     public static int Prune(ResultsFile results, AppConfig config)
     {
         var siteNames = new HashSet<string>(config.Sites.Select(s => s.Name), StringComparer.OrdinalIgnoreCase);
-        var wantedKeys = new HashSet<string>(config.Wanted.Select(w => w.Key));
+        var wantedKeys = new HashSet<string>(config.ActiveWanted.Select(w => w.Key));
         foreach (var name in results.SiteStatus.Keys.Where(k => !siteNames.Contains(k)).ToList())
             results.SiteStatus.Remove(name);
         return results.Listings.RemoveAll(l =>

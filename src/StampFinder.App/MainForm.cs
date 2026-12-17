@@ -21,6 +21,11 @@ public partial class MainForm : Form
     };
     private static readonly Padding FilterBoxMargin = new(3, 5, 10, 1);   // room between one tick box and the next
     private const string OpenListingText = "Open listing";
+    private const string CustomListName = "Custom list";
+    private const string CustomListHint = "Tick the stamps to search for. Select one to edit it below.";
+    private const string ChecklistHint = "A checklist: tick the stamps to search for.";
+    private const int CountryColumnWidth = 62;            // room for a short code such as US
+    private const int ChecklistCountryColumnWidth = 104;  // checklists spell country names out
     private static readonly (StampCondition Value, string Label, string Hint)[] ConditionChoices =
     {
         (StampCondition.New, "New", "Mint or unused"), (StampCondition.Used, "Used", ""),
@@ -54,6 +59,7 @@ public partial class MainForm : Form
     private bool _closeAfterSearch;
     private bool _refreshingSites;
     private bool _refreshingWanted;
+    private bool _refreshingLists;
     private bool _refreshingFilter;
     private bool _applyingSort;
     private StampPictureForm? _pictureForm;
@@ -116,6 +122,11 @@ public partial class MainForm : Form
         logHeaderLabel.Font = Theme.StrongFont;
         resultsCountLabel.ForeColor = wantedHintLabel.ForeColor = sitesHintLabel.ForeColor = Theme.MutedText;
         resetFiltersLink.LinkColor = urlColumn.LinkColor = wantedNumberColumn.LinkColor = Theme.Accent;
+        importListLink.LinkColor = removeListLink.LinkColor = Theme.Accent;
+        Theme.StyleSecondary(tickAllButton);
+        Theme.StyleSecondary(untickAllButton);
+        checklistHintLabel.ForeColor = Theme.MutedText;
+        Theme.StyleSecondary(copyToCustomButton);
         newColumn.DefaultCellStyle.ForeColor = Theme.Accent;
     }
 
@@ -123,6 +134,7 @@ public partial class MainForm : Form
 
     private void addWantedButton_Click(object sender, EventArgs e)
     {
+        if (_config.ActiveChecklist is not null) return;   // stamps are typed into the custom list only
         if (ReadWantedBoxes(replacing: null) is not { } stamp) return;
         if (!ChangeConfig(c => c.Wanted.Add(stamp))) return;
         numberBox.Clear();
@@ -133,6 +145,7 @@ public partial class MainForm : Form
 
     private void updateWantedButton_Click(object sender, EventArgs e)
     {
+        if (_config.ActiveChecklist is not null) return;
         if (SelectedWanted() is not { } original)
         {
             ShowProblem("Select one stamp in the list first, change it in the boxes below, then click Save Changes.");
@@ -300,7 +313,7 @@ public partial class MainForm : Form
 
     private void RememberPicture(WantedStamp stamp, StampPicture found)
     {
-        if (!_config.Wanted.Contains(stamp)) return;   // removed while the look-up ran
+        if (!_config.Wanted.Contains(stamp) && !_config.Checklists.Any(l => l.Stamps.Contains(stamp))) return;   // removed while the look-up ran
         var before = (stamp.PictureTitle, stamp.PictureImageUrl, stamp.PicturePageUrl);
         (stamp.PictureTitle, stamp.PictureImageUrl, stamp.PicturePageUrl) = (found.Title, found.ImageUrl, found.PageUrl);
         try
@@ -344,6 +357,7 @@ public partial class MainForm : Form
 
     private void removeWantedButton_Click(object sender, EventArgs e)
     {
+        if (_config.ActiveChecklist is not null) return;
         var keys = wantedGrid.SelectedRows.Cast<DataGridViewRow>().Select(r => ((WantedStamp)r.Tag!).Key).ToHashSet();
         if (keys.Count == 0) return;
         if (ChangeConfig(c => c.Wanted.RemoveAll(w => keys.Contains(w.Key))))
@@ -352,15 +366,168 @@ public partial class MainForm : Form
 
     private void RefreshWanted()
     {
+        RefreshLists();
         _refreshingWanted = true;
         wantedGrid.Rows.Clear();
-        foreach (var stamp in _config.Wanted.OrderBy(w => w.Country).ThenBy(w => w.Number, new NaturalComparer()))
+        foreach (var stamp in _config.ActiveWanted.OrderBy(w => w.Country).ThenBy(w => w.Number, new NaturalComparer()))
         {
             var index = wantedGrid.Rows.Add(stamp.Include, stamp.Country, stamp.Number, stamp.Notes);
             wantedGrid.Rows[index].Tag = stamp;
         }
         wantedGrid.ClearSelection();
         _refreshingWanted = false;
+    }
+
+    // ---- wanted lists --------------------------------------------------------------
+
+    /// <summary>Shows which list is in use and swaps the editing boxes (custom list) for the copy button (a checklist).</summary>
+    private void RefreshLists()
+    {
+        var active = _config.ActiveChecklist;
+        _refreshingLists = true;
+        listBox.Items.Clear();
+        listBox.Items.Add(CustomListName);
+        listBox.Items.AddRange(_config.Checklists.Select(l => (object)l.Name).ToArray());
+        listBox.SelectedIndex = active is null ? 0 : _config.Checklists.IndexOf(active) + 1;
+        _refreshingLists = false;
+
+        var custom = active is null;
+        foreach (var control in new Control[] { countryLabel, countryBox, numberLabel, numberBox, notesLabel, notesBox, addWantedButton, updateWantedButton, removeWantedButton })
+            control.Visible = custom;
+        copyToCustomButton.Visible = checklistHintLabel.Visible = removeListLink.Visible = !custom;
+        wantedHintLabel.Text = custom ? CustomListHint : ChecklistHint;
+        wantedCountryColumn.Width = (custom ? CountryColumnWidth : ChecklistCountryColumnWidth) * DeviceDpi / Theme.StandardDpi;
+    }
+
+    /// <summary>
+    /// Applies a change to the lists and saves it. Unlike <see cref="ChangeConfig"/> it leaves the
+    /// saved listings alone: looking at another list must not throw away what the last search found.
+    /// </summary>
+    private bool ChangeLists(Action<AppConfig> change)
+    {
+        try
+        {
+            change(_config);
+            _store.SaveConfig(_config);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            ShowProblem(ex.Message);
+            ReloadFromDisk();
+            return false;
+        }
+        finally
+        {
+            RefreshWanted();
+            RefreshResults();
+        }
+    }
+
+    private void listBox_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        if (_refreshingLists || listBox.SelectedIndex < 0) return;
+        var name = listBox.SelectedIndex == 0 ? "" : (string)listBox.SelectedItem;
+        if (string.Equals(name, _config.ActiveList, StringComparison.OrdinalIgnoreCase)) return;
+        if (ChangeLists(c => c.ActiveList = name))
+            Log($"List in use: {(name.Length == 0 ? CustomListName : name)}. Run a search to see its listings.");
+    }
+
+    private void tickAllButton_Click(object sender, EventArgs e) => SetAllTicks(true);
+
+    private void untickAllButton_Click(object sender, EventArgs e) => SetAllTicks(false);
+
+    private void SetAllTicks(bool include)
+    {
+        var stamps = _config.ActiveWanted;
+        if (_searchCancel is not null || stamps.All(s => s.Include == include)) return;
+        if (ChangeLists(_ => stamps.ForEach(s => s.Include = include)))
+            Log($"All {stamps.Count} stamp(s) on the list {(include ? "ticked for" : "unticked from")} searching.");
+    }
+
+    private void importChecklist_Click(object sender, EventArgs e)
+    {
+        if (_searchCancel is not null) return;
+        using var dialog = new OpenFileDialog { Title = "Import a checklist", Filter = "Excel workbook (*.xlsx)|*.xlsx", CheckFileExists = true };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+        ChecklistImport import;
+        try
+        {
+            import = ChecklistImporter.Read(dialog.FileName, _config.Settings);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            ShowProblem("The checklist was NOT imported.\n\n" + ex.Message);
+            return;
+        }
+        if (import.Stamps.Count == 0)
+        {
+            ShowProblem("The checklist was NOT imported: it has no rows with a catalogue number.");
+            return;
+        }
+
+        var existing = _config.Checklists.FirstOrDefault(l => string.Equals(l.Name, import.Name, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            var answer = MessageBox.Show(this,
+                $"\"{import.Name}\" was imported before.\n\nReplace it with this file? Ticks are kept for stamps that are still on it.",
+                Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
+            if (answer != DialogResult.OK) return;
+        }
+
+        var list = new WantedList { Name = import.Name, Source = Path.GetFileName(dialog.FileName), Stamps = import.Stamps.ToList() };
+        var imported = ChangeLists(c =>
+        {
+            if (existing is null) c.Checklists.Add(list);
+            else
+            {
+                var ticked = existing.Stamps.Where(s => s.Include).Select(s => s.Key).ToHashSet();
+                list.Stamps.ForEach(s => s.Include = ticked.Contains(s.Key));
+                c.Checklists[c.Checklists.IndexOf(existing)] = list;
+            }
+            c.ActiveList = list.Name;
+        });
+        if (!imported) return;
+        Log($"Imported \"{list.Name}\": {list.Stamps.Count} stamp(s), none ticked yet." +
+            (import.WithoutNumber > 0 ? $" {import.WithoutNumber} row(s) without a usable catalogue number were left out." : "") +
+            (import.Repeats > 0 ? $" {import.Repeats} repeated number(s) were listed once." : ""));
+    }
+
+    private void removeListLink_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+    {
+        if (_searchCancel is not null || _config.ActiveChecklist is not { } list) return;
+        var answer = MessageBox.Show(this,
+            $"Remove the list \"{list.Name}\" from StampFinder?\n\nYour spreadsheet is not touched; you can import it again.",
+            Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
+        if (answer != DialogResult.OK) return;
+        if (ChangeLists(c => { c.Checklists.Remove(list); c.ActiveList = ""; }))
+            Log($"Removed the list \"{list.Name}\".");
+    }
+
+    /// <summary>Copies the selected checklist stamps to the custom list; the checklist stays the list in use.</summary>
+    private void copyToCustomButton_Click(object sender, EventArgs e)
+    {
+        if (_searchCancel is not null || _config.ActiveChecklist is null) return;
+        var selected = wantedGrid.SelectedRows.Cast<DataGridViewRow>().Select(r => r.Tag).OfType<WantedStamp>().ToList();
+        if (selected.Count == 0)
+        {
+            ShowProblem("Select one or more stamps in the list first (click a row; Ctrl or Shift selects several).");
+            return;
+        }
+        var keys = _config.Wanted.Select(w => w.Key).ToHashSet();
+        var fresh = selected.Where(s => keys.Add(s.Key)).Select(s =>
+        {
+            var copy = s.Clone();
+            copy.Include = true;   // as when a stamp is typed into the custom list
+            return copy;
+        }).ToList();
+        var already = selected.Count - fresh.Count;
+        if (fresh.Count > 0 && !ChangeLists(c => c.Wanted.AddRange(fresh))) return;
+        Log($"{fresh.Count} stamp(s) copied to the custom list" + (already > 0 ? $"; {already} were already on it." : "."));
+        MessageBox.Show(this,
+            $"{fresh.Count} stamp(s) copied to the custom list." + (already > 0 ? $"\n{already} were already on it." : ""),
+            Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     // ---- websites ------------------------------------------------------------------
@@ -522,11 +689,11 @@ public partial class MainForm : Form
         if (_searchCancel is not null) return;
 
         var sites = _config.Sites.Where(s => s.Enabled && s.IsSearchable).Select(s => s.Clone()).ToList();
-        var wanted = _config.Wanted.Where(w => w.Include).ToList();
+        var wanted = _config.ActiveWanted.Where(w => w.Include).ToList();
         if (wanted.Count == 0 || sites.Count == 0)
         {
             ShowProblem(wanted.Count == 0
-                ? "No wanted stamp is ticked for searching. Add a Scott number, or tick one, on the Wanted Stamps tab."
+                ? "No stamp on the list in use is ticked for searching. Tick one (or Tick all) on the Wanted Stamps tab."
                 : "No website is enabled. Add one on the Websites tab, research it, and tick it.");
             return;
         }
@@ -618,10 +785,10 @@ public partial class MainForm : Form
 
         // Not shown or counted: listings for stamps unticked in the Search column, and unwanted
         // kinds of item (baseball cards...).
-        var ticked = _config.Wanted.Where(w => w.Include).Select(w => w.Key).ToHashSet();
+        var ticked = _config.ActiveWanted.Where(w => w.Include).Select(w => w.Key).ToHashSet();
         var all = _results.Listings.Where(l => ticked.Contains(l.WantedKey) && !_classifier.IsExcluded(l.Title)).ToList();
         var stamp = RefreshStampFilter();
-        var numbers = _config.Wanted.GroupBy(w => w.Key).ToDictionary(g => g.Key, g => g.First().Number);
+        var numbers = _config.ActiveWanted.GroupBy(w => w.Key).ToDictionary(g => g.Key, g => g.First().Number);
         var traits = all.ToDictionary(l => l, l => _classifier.Classify(l, WantedNumberOf(l, numbers)));
         var hiddenSites = new HashSet<string>(_view.HiddenSites, StringComparer.OrdinalIgnoreCase);
         var listedRange = ListedFilter.Range(_view.Listed, DateTime.Today, _config.Settings, _view.CustomFrom, _view.CustomTo);
@@ -683,7 +850,7 @@ public partial class MainForm : Form
 
     private string EmptyMessage(int totalListings)
     {
-        if (_config.Wanted.Count == 0) return "No wanted stamps yet.\nAdd Scott numbers on the Wanted Stamps tab.";
+        if (_config.ActiveWanted.Count == 0) return "No wanted stamps yet.\nAdd Scott numbers on the Wanted Stamps tab.";
         if (_config.Sites.Count == 0) return "No websites yet.\nOn the Websites tab click Add..., type the site's name, and click Research.";
         if (!_config.Sites.Any(s => s.Enabled)) return "No website is enabled.\nTick a website on the Websites tab (use Edit... if it is not set up).";
         if (_results.LastSearchUtc is null) return "Ready.\nClick Search Now.";
@@ -764,7 +931,7 @@ public partial class MainForm : Form
     private string? RefreshStampFilter()
     {
         var chosen = stampFilterBox.SelectedIndex > 0 ? (string)stampFilterBox.SelectedItem : null;
-        var keys = _config.Wanted.Where(w => w.Include).Select(w => w.Key)
+        var keys = _config.ActiveWanted.Where(w => w.Include).Select(w => w.Key)
             .OrderBy(k => k, new NaturalComparer())
             .ToList();
 

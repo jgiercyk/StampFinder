@@ -39,6 +39,16 @@ partial class MainForm
         this.clearResultsButton = new System.Windows.Forms.Button();
         this.topicButton = new System.Windows.Forms.Button();
         this.topicItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.importChecklistItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.listPanel = new System.Windows.Forms.Panel();
+        this.listLabel = new System.Windows.Forms.Label();
+        this.listBox = new System.Windows.Forms.ComboBox();
+        this.tickAllButton = new System.Windows.Forms.Button();
+        this.untickAllButton = new System.Windows.Forms.Button();
+        this.importListLink = new System.Windows.Forms.LinkLabel();
+        this.removeListLink = new System.Windows.Forms.LinkLabel();
+        this.copyToCustomButton = new System.Windows.Forms.Button();
+        this.checklistHintLabel = new System.Windows.Forms.Label();
         this.resultsHeader = new System.Windows.Forms.Panel();
         this.resultsTitleLabel = new System.Windows.Forms.Label();
         this.resultsCountLabel = new System.Windows.Forms.Label();
@@ -144,8 +154,13 @@ partial class MainForm
         //
         this.fileMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.openDataFolderItem,
+            this.importChecklistItem,
             this.ebayKeysItem,
             this.exitItem});
+        this.importChecklistItem.Name = "importChecklistItem";
+        this.importChecklistItem.Size = new System.Drawing.Size(180, 22);
+        this.importChecklistItem.Text = "&Import ATA Checklist...";
+        this.importChecklistItem.Click += new System.EventHandler(this.importChecklist_Click);
         this.fileMenu.Name = "fileMenu";
         this.fileMenu.Size = new System.Drawing.Size(37, 20);
         this.fileMenu.Text = "&File";
@@ -435,6 +450,7 @@ partial class MainForm
         this.wantedTab.Controls.Add(this.wantedGrid);
         this.wantedTab.Controls.Add(this.wantedHintLabel);
         this.wantedTab.Controls.Add(this.wantedPanel);
+        this.wantedTab.Controls.Add(this.listPanel);
         this.wantedTab.Location = new System.Drawing.Point(4, 24);
         this.wantedTab.Name = "wantedTab";
         this.wantedTab.Padding = new System.Windows.Forms.Padding(3);
@@ -494,6 +510,104 @@ partial class MainForm
         this.wantedHintLabel.Text = "Tick the stamps to search for. Select one to edit it below.";
         this.wantedHintLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
         //
+        // listPanel
+        //
+        this.listPanel.Controls.Add(this.listLabel);
+        this.listPanel.Controls.Add(this.listBox);
+        this.listPanel.Controls.Add(this.tickAllButton);
+        this.listPanel.Controls.Add(this.untickAllButton);
+        this.listPanel.Controls.Add(this.importListLink);
+        this.listPanel.Controls.Add(this.removeListLink);
+        this.listPanel.Dock = System.Windows.Forms.DockStyle.Top;
+        this.listPanel.Location = new System.Drawing.Point(3, 3);
+        this.listPanel.Name = "listPanel";
+        this.listPanel.Size = new System.Drawing.Size(316, 86);
+        this.listPanel.TabIndex = 3;
+        //
+        // listLabel
+        //
+        this.listLabel.AutoSize = true;
+        this.listLabel.Location = new System.Drawing.Point(4, 9);
+        this.listLabel.Name = "listLabel";
+        this.listLabel.TabIndex = 0;
+        this.listLabel.Text = "&List:";
+        //
+        // listBox
+        //
+        this.listBox.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+        this.listBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+        this.listBox.DropDownWidth = 420;
+        this.listBox.Location = new System.Drawing.Point(38, 5);
+        this.listBox.Name = "listBox";
+        this.listBox.Size = new System.Drawing.Size(274, 23);
+        this.listBox.TabIndex = 1;
+        this.toolTip.SetToolTip(this.listBox, "The wanted list in use. Searches and results use this list only.");
+        this.listBox.SelectedIndexChanged += new System.EventHandler(this.listBox_SelectedIndexChanged);
+        //
+        // tickAllButton
+        //
+        this.tickAllButton.Location = new System.Drawing.Point(4, 32);
+        this.tickAllButton.Name = "tickAllButton";
+        this.tickAllButton.Size = new System.Drawing.Size(84, 26);
+        this.tickAllButton.TabIndex = 2;
+        this.tickAllButton.Text = "Tick All";
+        this.toolTip.SetToolTip(this.tickAllButton, "Tick every stamp on this list for searching");
+        this.tickAllButton.Click += new System.EventHandler(this.tickAllButton_Click);
+        //
+        // untickAllButton
+        //
+        this.untickAllButton.Location = new System.Drawing.Point(94, 32);
+        this.untickAllButton.Name = "untickAllButton";
+        this.untickAllButton.Size = new System.Drawing.Size(84, 26);
+        this.untickAllButton.TabIndex = 3;
+        this.untickAllButton.Text = "Untick All";
+        this.toolTip.SetToolTip(this.untickAllButton, "Untick every stamp on this list");
+        this.untickAllButton.Click += new System.EventHandler(this.untickAllButton_Click);
+        //
+        // importListLink
+        //
+        this.importListLink.AutoSize = true;
+        this.importListLink.Location = new System.Drawing.Point(4, 64);
+        this.importListLink.Name = "importListLink";
+        this.importListLink.TabIndex = 4;
+        this.importListLink.TabStop = true;
+        this.importListLink.Text = "Import checklist...";
+        this.toolTip.SetToolTip(this.importListLink, "Make a new wanted list from an ATA checklist spreadsheet (.xlsx) you have");
+        this.importListLink.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.importChecklist_Click);
+        //
+        // removeListLink
+        //
+        this.removeListLink.AutoSize = true;
+        this.removeListLink.Location = new System.Drawing.Point(124, 64);
+        this.removeListLink.Name = "removeListLink";
+        this.removeListLink.TabIndex = 5;
+        this.removeListLink.TabStop = true;
+        this.removeListLink.Text = "Remove list";
+        this.toolTip.SetToolTip(this.removeListLink, "Remove this checklist from StampFinder (your spreadsheet is not touched)");
+        this.removeListLink.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.removeListLink_LinkClicked);
+        //
+        // copyToCustomButton
+        //
+        this.copyToCustomButton.Location = new System.Drawing.Point(4, 66);
+        this.copyToCustomButton.Name = "copyToCustomButton";
+        this.copyToCustomButton.Size = new System.Drawing.Size(230, 30);
+        this.copyToCustomButton.TabIndex = 9;
+        this.copyToCustomButton.Text = "&Copy Selected to Custom List";
+        this.copyToCustomButton.Visible = false;
+        this.copyToCustomButton.Click += new System.EventHandler(this.copyToCustomButton_Click);
+        //
+        // checklistHintLabel
+        //
+        this.checklistHintLabel.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+        this.checklistHintLabel.Location = new System.Drawing.Point(4, 8);
+        this.checklistHintLabel.Name = "checklistHintLabel";
+        this.checklistHintLabel.Size = new System.Drawing.Size(308, 54);
+        this.checklistHintLabel.TabIndex = 10;
+        this.checklistHintLabel.Text = "A checklist is not edited here. To keep a stamp on your own list, select it (Ctrl or Shift for several) and copy it to the custom list.";
+        this.checklistHintLabel.Visible = false;
+        //
         // wantedPanel
         //
         this.wantedPanel.Controls.Add(this.countryLabel);
@@ -505,6 +619,8 @@ partial class MainForm
         this.wantedPanel.Controls.Add(this.addWantedButton);
         this.wantedPanel.Controls.Add(this.updateWantedButton);
         this.wantedPanel.Controls.Add(this.removeWantedButton);
+        this.wantedPanel.Controls.Add(this.copyToCustomButton);
+        this.wantedPanel.Controls.Add(this.checklistHintLabel);
         this.wantedPanel.Dock = System.Windows.Forms.DockStyle.Bottom;
         this.wantedPanel.Location = new System.Drawing.Point(3, 515);
         this.wantedPanel.Name = "wantedPanel";
@@ -1050,6 +1166,8 @@ partial class MainForm
         this.mainSplit.ResumeLayout(false);
         this.leftTabs.ResumeLayout(false);
         this.wantedTab.ResumeLayout(false);
+        this.listPanel.ResumeLayout(false);
+        this.listPanel.PerformLayout();
         this.wantedPanel.ResumeLayout(false);
         this.wantedPanel.PerformLayout();
         this.sitesTab.ResumeLayout(false);
@@ -1082,6 +1200,16 @@ partial class MainForm
     private System.Windows.Forms.Button clearResultsButton;
     private System.Windows.Forms.Button topicButton;
     private System.Windows.Forms.ToolStripMenuItem topicItem;
+    private System.Windows.Forms.ToolStripMenuItem importChecklistItem;
+    private System.Windows.Forms.Panel listPanel;
+    private System.Windows.Forms.Label listLabel;
+    private System.Windows.Forms.ComboBox listBox;
+    private System.Windows.Forms.Button tickAllButton;
+    private System.Windows.Forms.Button untickAllButton;
+    private System.Windows.Forms.LinkLabel importListLink;
+    private System.Windows.Forms.LinkLabel removeListLink;
+    private System.Windows.Forms.Button copyToCustomButton;
+    private System.Windows.Forms.Label checklistHintLabel;
     private System.Windows.Forms.Panel resultsHeader;
     private System.Windows.Forms.Label resultsTitleLabel;
     private System.Windows.Forms.Label resultsCountLabel;

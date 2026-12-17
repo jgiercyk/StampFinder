@@ -4,6 +4,16 @@ namespace StampFinder.Core;
 public sealed class AppSettings
 {
     public string DefaultCountry { get; set; } = "US";
+    /// <summary>Column headings of a checklist spreadsheet (the ATA's layout).</summary>
+    public string ChecklistColumnCountry { get; set; } = "Country";
+    public string ChecklistColumnNumber { get; set; } = "Scott";
+    public string ChecklistColumnDescription { get; set; } = "Description";
+    public string ChecklistColumnYear { get; set; } = "Year";
+    public string ChecklistColumnDenomination { get; set; } = "Denom";
+
+    /// <summary>Country names a checklist may use for DefaultCountry, so "United States 1260" and "US 1260" are one stamp.</summary>
+    public List<string> HomeCountryNames { get; set; } = new() { "US", "USA", "U.S.", "United States", "United States of America" };
+
     public string DefaultQueryFormat { get; set; } = "{country} Scott {number}";
     public string ResearchSampleNumber { get; set; } = "65";
     public string UserAgent { get; set; } = "Mozilla/5.0 (compatible; StampFinder/1.0)";
@@ -213,6 +223,8 @@ public sealed class WantedStamp
     public string PicturePageUrl { get; set; } = "";
 
     public string Key => (Country.Trim() + " " + Number.Trim()).Trim().ToUpperInvariant();
+
+    public WantedStamp Clone() => (WantedStamp)MemberwiseClone();
 }
 
 public sealed class SiteConfig
@@ -254,8 +266,36 @@ public sealed class AppConfig
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public AppSettings Settings { get; set; } = new();
+    /// <summary>The owner's own wanted list (the "custom list").</summary>
     public List<WantedStamp> Wanted { get; set; } = new();
+
+    /// <summary>Wanted lists imported from checklist spreadsheets, one per checklist.</summary>
+    public List<WantedList> Checklists { get; set; } = new();
+
+    /// <summary>The name of the checklist in use; empty means the custom list. Only one list is in use at a time.</summary>
+    public string ActiveList { get; set; } = "";
+
     public List<SiteConfig> Sites { get; set; } = new();
+
+    /// <summary>The checklist in use, or null when the custom list is.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public WantedList? ActiveChecklist =>
+        ActiveList.Length == 0 ? null : Checklists.FirstOrDefault(l => string.Equals(l.Name, ActiveList, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The stamps of the list in use: searches, results and filters work on these only.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public List<WantedStamp> ActiveWanted => ActiveChecklist?.Stamps ?? Wanted;
+}
+
+/// <summary>A wanted list imported from a checklist spreadsheet. Kept in the data folder only.</summary>
+public sealed class WantedList
+{
+    public string Name { get; set; } = "";
+
+    /// <summary>The file it was imported from, for the owner's reference.</summary>
+    public string Source { get; set; } = "";
+
+    public List<WantedStamp> Stamps { get; set; } = new();
 }
 
 /// <summary>One listing currently offered on a site for one wanted stamp.</summary>

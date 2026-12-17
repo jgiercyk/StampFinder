@@ -29,7 +29,7 @@ internal static class Theme
     private const float TextPoints = 9F;
     private const float TitlePoints = 11F;
     private const int GlyphPixels = 16;
-    private const int StandardDpi = 96;
+    public const int StandardDpi = 96;
     private const int GridRowHeight = 28;
     private const int GridHeaderHeight = 32;
     private static readonly Padding GridCellPadding = new(4, 0, 4, 0);

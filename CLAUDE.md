@@ -43,6 +43,8 @@ Core files, each the single owner of its concern:
 | `SiteResearcher.cs` | "Research" for a website name: eBay -> API instructions; otherwise plain pass, then browser pass if refused/empty; robots.txt, search address discovery, listing link pattern, instructions. |
 | `LinkShape.cs`, `RobotsRules.cs` | Helpers for research. |
 | `ListingClassifier.cs` | Condition and type of a listing from its title and the website's own details; number ranges; unwanted-word check. All words from settings. |
+| `XlsxReader.cs` | Cell text of an .xlsx workbook using only the framework (zip + XML); no Excel package. Size cap, no DTD. |
+| `ChecklistImporter.cs` | ATA checklist workbook -> `WantedList` (finds the sheet by its Country/Scott headings from settings; nothing ticked; counts skipped rows). |
 | `CatalogPictureFinder.cs` | Stamp picture from a dealer catalogue's search page (Mystic): the image whose caption starts with exactly "`<number> - `". Mystic's results are script-rendered, so the page must be read through the built-in browser. |
 
 App files beyond the forms:
@@ -69,13 +71,25 @@ Only the .NET 6 SDK is installed on the owner's PC, so projects target `net6.0` 
 Stored in `%APPDATA%\StampFinder` (override with the `STAMPFINDER_HOME` environment variable;
 use that for any manual testing so real data is untouched):
 
-- `config.json` - settings, wanted stamps, websites. Settings have no UI; edit the file.
+- `config.json` - settings, wanted stamps (`Wanted` = the custom list), imported checklists
+  (`Checklists`), the list in use (`ActiveList`, empty = custom), websites. Settings have no UI.
+- **Imported ATA checklists are copyrighted member material.** They live only in the data folder.
+  Never commit checklist data, copy it into the repo, publish folder, tests, logs or reports, or
+  send it anywhere. Tests build their own synthetic workbook.
 - `results.json` - current listings and each website's last search status.
 - `stampfinder.log` - activity log, one rotated backup.
 - `view.json` - filter choices above the results.
 - `credentials.json` - eBay keys (secret encrypted). `browser/` - WebView2 profile.
 
 ## Behaviour that must not regress
+
+- One wanted list is in use at a time: `AppConfig.ActiveWanted` (the custom list or one
+  checklist). Search, merge, prune, filters and counts all read `ActiveWanted`, never `Wanted`
+  directly. A checklist is read-only except for its ticks; add/edit/delete work on the custom
+  list only. Switching lists saves through `ChangeLists`, which never prunes saved listings (only
+  a finished search does). Copy to custom list clones the stamp ticked and skips ones already
+  there. Re-importing a checklist keeps existing ticks. Tick All / Untick All are user actions on
+  the list in use; the app still never ticks on its own.
 
 - A listing is matched between searches by website + wanted stamp + item key (host and the part of
   the address the item link pattern matched), never by title or full URL. Each stored listing has

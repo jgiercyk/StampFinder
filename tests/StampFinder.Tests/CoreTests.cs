@@ -1395,3 +1395,128 @@ public class EbayTopicSuggestionTests
         }
     }
 }
+
+public class ChecklistTests
+{
+    private static readonly AppSettings Settings = new();
+
+    /// <summary>A small workbook in the checklists' layout: a cover sheet, then the list with title lines above the headings.</summary>
+    private static string WriteWorkbook(string folder, string listRows)
+    {
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, "list.xlsx");
+        using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        void Part(string name, string xml)
+        {
+            using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+            writer.Write(xml);
+        }
+        const string ns = "xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"";
+        Part("xl/sharedStrings.xml", $"<sst {ns}><si><t>Test Checklist 7: Technology - Widgets</t></si><si><t>Country</t></si><si><t>Scott</t></si>" +
+            "<si><t>Description</t></si><si><t>Year</t></si><si><t>Denom</t></si><si><r><t>United </t></r><r><t>States</t></r></si><si><t>Bolivia</t></si></sst>");
+        Part("xl/worksheets/sheet1.xml", $"<worksheet {ns}><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Policy text</t></is></c></row></sheetData></worksheet>");
+        Part("xl/worksheets/sheet2.xml", $"<worksheet {ns}><sheetData>" +
+            "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row>" +
+            "<row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>Stamp ID</t></is></c><c r=\"C2\" t=\"s\"><v>1</v></c><c r=\"D2\" t=\"s\"><v>4</v></c><c r=\"G2\" t=\"s\"><v>5</v></c><c r=\"H2\" t=\"s\"><v>2</v></c><c r=\"I2\" t=\"s\"><v>3</v></c></row>" +
+            listRows + "</sheetData></worksheet>");
+        return path;
+    }
+
+    private static string Row(int r, string countryIndex, string year, string denom, string scott, string description) =>
+        $"<row r=\"{r}\"><c r=\"A{r}\"><v>{r}</v></c><c r=\"C{r}\" t=\"s\"><v>{countryIndex}</v></c><c r=\"D{r}\"><v>{year}</v></c>" +
+        $"<c r=\"G{r}\" t=\"inlineStr\"><is><t>{denom}</t></is></c><c r=\"H{r}\" t=\"str\"><v>{scott}</v></c><c r=\"I{r}\" t=\"inlineStr\"><is><t>{description}</t></is></c></row>";
+
+    [Fact]
+    public void A_checklist_workbook_becomes_an_unticked_wanted_list()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "sf-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var path = WriteWorkbook(folder,
+                Row(3, "6", "1964", "5c", "1260", "Amateur Radio") +
+                Row(4, "7", "1979", "3 b", "638", "Radio Club") +
+                Row(5, "7", "0", "Various", "938-41", "A set") +
+                Row(6, "7", "1980", "1 b", "", "No number") +
+                Row(7, "7", "1981", "2 b", "638", "The same number again"));
+            var import = ChecklistImporter.Read(path, Settings);
+
+            Assert.Equal("Test Checklist 7: Technology - Widgets", import.Name);
+            Assert.Equal(new[] { "US 1260", "BOLIVIA 638", "BOLIVIA 938-41" }, import.Stamps.Select(s => s.Key));
+            Assert.Equal("1964 5c: Amateur Radio", import.Stamps[0].Notes);
+            Assert.Equal("Various: A set", import.Stamps[2].Notes);
+            Assert.All(import.Stamps, s => Assert.False(s.Include));
+            Assert.Equal(1, import.WithoutNumber);
+            Assert.Equal(1, import.Repeats);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_file_that_is_not_a_checklist_is_refused_with_a_reason()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "sf-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var notZip = Path.Combine(folder, "a.xlsx");
+            File.WriteAllText(notZip, "not a workbook");
+            Assert.ThrowsAny<InvalidDataException>(() => ChecklistImporter.Read(notZip, Settings));
+
+            var other = Path.Combine(folder, "b.xlsx");
+            using (var zip = System.IO.Compression.ZipFile.Open(other, System.IO.Compression.ZipArchiveMode.Create))
+            using (var writer = new StreamWriter(zip.CreateEntry("xl/worksheets/sheet1.xml").Open()))
+                writer.Write("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row><c t=\"inlineStr\"><is><t>Shopping</t></is></c></row></sheetData></worksheet>");
+            Assert.Contains("does not look like a checklist", Assert.Throws<InvalidDataException>(() => ChecklistImporter.Read(other, Settings)).Message);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Only_the_list_in_use_is_searched_and_keeps_results()
+    {
+        var config = new AppConfig { Sites = { new SiteConfig { Name = "site" } } };
+        config.Wanted.Add(new WantedStamp { Country = "US", Number = "65" });
+        config.Checklists.Add(new WantedList { Name = "Radio", Stamps = { new WantedStamp { Country = "Bolivia", Number = "638" } } });
+        Assert.Same(config.Wanted, config.ActiveWanted);
+
+        config.ActiveList = "radio";
+        Assert.Equal(new[] { "BOLIVIA 638" }, config.ActiveWanted.Select(s => s.Key));
+        Assert.Empty(ConfigValidator.Validate(config));
+
+        var previous = new ResultsFile();
+        previous.Listings.Add(new Listing { Site = "site", WantedKey = "US 65", ItemKey = "a", Url = "https://example.com/a" });
+        var outcome = new PairOutcome { Site = "site", WantedKey = "BOLIVIA 638", Success = true, Items = new[] { new FoundItem("b", "https://example.com/b", "Bolivia 638", "") } };
+        var merged = ResultMerger.Merge(previous, new[] { outcome }, config, DateTime.UtcNow).Results;
+        Assert.Equal(new[] { "BOLIVIA 638" }, merged.Listings.Select(l => l.WantedKey));
+
+        config.ActiveList = "gone";
+        Assert.Contains(ConfigValidator.Validate(config), e => e.Contains("does not exist"));
+    }
+
+    [Fact]
+    public void Lists_survive_a_save_and_load()
+    {
+        var home = Path.Combine(Path.GetTempPath(), "sf-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new DataStore(home);
+            var config = new AppConfig { ActiveList = "Radio" };
+            config.Checklists.Add(new WantedList { Name = "Radio", Source = "r.xlsx", Stamps = { new WantedStamp { Country = "Bolivia", Number = "638", Include = false } } });
+            store.SaveConfig(config);
+            var loaded = store.LoadConfig();
+            Assert.Equal("Radio", loaded.ActiveList);
+            Assert.Equal("BOLIVIA 638", loaded.ActiveWanted.Single().Key);
+            Assert.DoesNotContain("ActiveWanted", File.ReadAllText(store.ConfigPath));
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
+}

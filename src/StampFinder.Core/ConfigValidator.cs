@@ -18,6 +18,8 @@ public static class ConfigValidator
     public static Regex CompileItemPattern(string pattern) =>
         new(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
 
+    private const int MaxListNameLength = 120;
+
     public static List<string> Validate(AppConfig config)
     {
         var errors = new List<string>();
@@ -29,6 +31,20 @@ public static class ConfigValidator
             errors.AddRange(ValidateWanted(stamp));
             if (!wantedKeys.Add(stamp.Key)) errors.Add($"Wanted stamp '{stamp.Key}' is listed more than once.");
         }
+
+        var listNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var list in config.Checklists)
+        {
+            if (string.IsNullOrWhiteSpace(list.Name) || list.Name.Length > MaxListNameLength) errors.Add($"A checklist's name must be 1-{MaxListNameLength} characters.");
+            if (!listNames.Add(list.Name.Trim())) errors.Add($"Checklist '{list.Name}' is listed more than once.");
+            var keys = new HashSet<string>();
+            foreach (var stamp in list.Stamps)
+            {
+                errors.AddRange(ValidateWanted(stamp));
+                if (!keys.Add(stamp.Key)) errors.Add($"'{stamp.Key}' is in checklist '{list.Name}' more than once.");
+            }
+        }
+        if (config.ActiveList.Length > 0 && config.ActiveChecklist is null) errors.Add($"The list in use, '{config.ActiveList}', does not exist.");
 
         var siteNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var site in config.Sites)
@@ -79,6 +95,8 @@ public static class ConfigValidator
         if (s.EbayTopicMaxPages is < 1 or > 50 || s.EbayTopicMinSellers < 1) errors.Add("Settings.EbayTopicMaxPages must be 1-50 and EbayTopicMinSellers at least 1.");
         if (string.IsNullOrWhiteSpace(s.EbayTopicCategoryId) || string.IsNullOrWhiteSpace(s.EbayTopicAspectName) || s.EbayTopicIgnoredValues is null)
             errors.Add("Settings.EbayTopicCategoryId and EbayTopicAspectName must not be empty and EbayTopicIgnoredValues must be a list.");
+        if (new[] { s.ChecklistColumnCountry, s.ChecklistColumnNumber }.Any(string.IsNullOrWhiteSpace) || s.HomeCountryNames is null)
+            errors.Add("Settings.ChecklistColumnCountry and ChecklistColumnNumber must not be empty and HomeCountryNames must be a list.");
         if (s.TopicMaxPagesPerKeyword is < 1 or > 50) errors.Add("Settings.TopicMaxPagesPerKeyword must be 1-50.");
         if (string.IsNullOrWhiteSpace(s.TopicIndexNameSelector) || s.TopicFillerWords is null || s.TopicHouseNumberPrefixes is null) errors.Add("Settings.TopicIndexNameSelector must not be empty; TopicFillerWords and TopicHouseNumberPrefixes must be lists.");
         if (s.ListedThisWeekDays < 1 || s.ListedThisMonthDays < 1) errors.Add("Settings.ListedThisWeekDays and ListedThisMonthDays must be at least 1.");

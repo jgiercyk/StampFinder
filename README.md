@@ -26,8 +26,22 @@ dotnet test
      listings are not shown, and the next finished search removes them for good.
    - **Edit**: click a stamp's row, change the boxes below, click **Save Changes**. Changing the
      country or number makes it a different stamp, so listings saved for the old one are dropped.
+   - **List** (top of the tab): the list in use. **Custom list** is your own list, the one you
+     add to and edit. **Import checklist...** (also File > Import ATA Checklist...) reads an ATA
+     checklist spreadsheet (.xlsx) you own and makes a separate wanted list from it, named after
+     the checklist. Only one list is in use at a time: searches and results are for the ticked
+     stamps of that list. A checklist arrives with nothing ticked and is not edited here; you
+     only tick what to search for. Importing the same checklist again replaces it and keeps your
+     ticks. **Remove list** takes a checklist out of StampFinder (the spreadsheet is untouched).
+   - **Tick All / Untick All**: tick or untick every stamp on the list in use.
+   - **Copy Selected to Custom List** (shown for a checklist): select one or more rows (Ctrl or
+     Shift for several) and click it. The stamps are added to the custom list, ticked; stamps
+     already there are skipped.
+   - Changing the list hides the listings found for the other list. They are not deleted by the
+     change, but the next finished search keeps listings only for the list then in use.
    - **Picture**: click the Scott number to open a pop-up with the stamp's catalogue picture from
-     mysticstamp.com, with a link to that stamp's page there. The first look-up of a stamp takes a
+     mysticstamp.com. Click the picture (or the link under it) to open that stamp's page at
+     Mystic in your browser. The first look-up of a stamp takes a
      few seconds; after that the picture is remembered. Mystic sells United States stamps and has
      one picture per catalogue number, so for other countries, or a number Mystic does not picture,
      the pop-up shows an image search instead and says so (those are other people's photos).
@@ -200,6 +214,13 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `StampPictureQueryFormat` | `{country} Scott {number} stamp` | Search words used for that image search |
 
 ## Known limitations
+
+- **ATA checklists belong to the American Topical Association** and are for its members. An
+  imported checklist is kept only in your own data folder (`config.json`); it is never sent
+  anywhere and must not be shared. The importer expects the ATA layout: a sheet with `Country`
+  and `Scott` column headings. Rows without a usable Scott number are skipped and counted.
+- Checklist countries are spelled out ("Argentina"); how well a website finds a non-US stamp
+  depends on that website's search.
 
 - **The stamp picture is Mystic's one catalogue picture for that number.** Mystic does not publish
   separate mint and used photos; the picture is whichever example they photographed (usually an
