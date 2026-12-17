@@ -25,6 +25,9 @@ public partial class MainForm : Form
     private const string CustomListHint = "Tick the stamps to search for. Select one to edit it below.";
     private const string ChecklistHint = "A checklist: tick the stamps to search for.";
     private const string AllCountriesName = "All countries";
+    private const string ExportDateFormat = "yyyy-MM-dd";
+    private const string ExportNewHeading = "New";
+    private const string ExportLinkHeading = "Link";
     private const string SuggestedListSource = "Topic suggestions";
     private const string OnCustomListTip = "Already on your custom list";
     private const int HeaderBoxGap = 6;                   // space either side of the tick box in the Search heading
@@ -120,6 +123,7 @@ public partial class MainForm : Form
         Theme.StyleSecondary(cancelButton, Theme.CancelGlyph);
         Theme.StyleSecondary(clearResultsButton, Theme.ClearGlyph);
         Theme.StyleSecondary(topicButton, Theme.TopicGlyph);
+        Theme.StyleSecondary(exportButton, Theme.ExportGlyph);
         foreach (var button in new[] { addWantedButton, updateWantedButton, removeWantedButton, addSiteButton, editSiteButton, removeSiteButton })
             Theme.StyleSecondary(button);
         Theme.StyleGrid(resultsGrid);
@@ -1187,6 +1191,77 @@ public partial class MainForm : Form
     private void stampFilterBox_SelectedIndexChanged(object sender, EventArgs e)
     {
         if (!_refreshingFilter) RefreshResults();
+    }
+
+    // ---- export ------------------------------------------------------------------
+
+    /// <summary>
+    /// Saves the listings on show as an Excel workbook: the same rows, columns and order as the
+    /// results list, so the filters and the sort apply. Each row links to its listing.
+    /// </summary>
+    private void exportResults_Click(object? sender, EventArgs e)
+    {
+        if (_searchCancel is not null) return;
+        var rows = resultsGrid.Rows.Cast<DataGridViewRow>().Where(r => r.Tag is Listing).ToList();
+        if (rows.Count == 0)
+        {
+            ShowProblem("There are no listings on show to export. Run a search, or widen the filters above the list.");
+            return;
+        }
+
+        var listName = _config.ActiveChecklist?.Name ?? CustomListName;
+        var safeName = string.Concat(listName.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? ' ' : c)).Trim();
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Export the listings shown",
+            Filter = "Excel workbook (*.xlsx)|*.xlsx",
+            DefaultExt = "xlsx",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = $"StampFinder {safeName} {DateTime.Now.ToString(ExportDateFormat)}.xlsx",
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+        var columns = resultsGrid.Columns.Cast<DataGridViewColumn>().Where(c => c.Visible).OrderBy(c => c.DisplayIndex).ToList();
+        var headers = columns.Select(c => c == newColumn ? ExportNewHeading : c == urlColumn ? ExportLinkHeading : c.HeaderText).ToList();
+        var table = rows.Select(row =>
+        {
+            var listing = (Listing)row.Tag!;
+            return (IReadOnlyList<SheetCell>)columns.Select(c =>
+                c == urlColumn ? new SheetCell(listing.Url, listing.Url)
+                : c == idColumn ? new SheetCell(listing.Id.ToString(), Number: listing.Id)
+                : c == titleColumn ? new SheetCell(listing.Title, listing.Url)
+                : new SheetCell(Convert.ToString(row.Cells[c.Index].Value) ?? "")).ToList();
+        }).ToList();
+
+        try
+        {
+            XlsxWriter.Write(dialog.FileName, listName, headers, table);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowProblem($"The spreadsheet could not be saved: {ex.Message}\n\nIf it is open in Excel, close it there and export again.");
+            return;
+        }
+
+        var ticked = _config.ActiveWanted.Where(w => w.Include).Select(w => w.Key).ToHashSet();
+        var found = _results.Listings.Count(l => ticked.Contains(l.WantedKey) && !_classifier.IsExcluded(l.Title));
+        var left = found - rows.Count;
+        Log($"Exported {rows.Count} listing(s) to {dialog.FileName}.");
+        var answer = MessageBox.Show(this,
+            $"{rows.Count} listing(s) saved to\n{dialog.FileName}"
+            + (left > 0 ? $"\n\n{left} more listing(s) are hidden by the filters and were not exported." : "")
+            + "\n\nOpen it now?",
+            Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+        if (answer != DialogResult.Yes) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            ShowProblem("The spreadsheet was saved but could not be opened: " + ex.Message);
+        }
     }
 
     private void clearResultsButton_Click(object sender, EventArgs e)

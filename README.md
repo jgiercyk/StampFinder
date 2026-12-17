@@ -85,6 +85,11 @@ dotnet test
      Type). Filters never change what a search fetches or saves: they only choose which of the
      found listings are shown, and the heading says "Showing X of Y found". **Reset filters**
      puts them all back.
+   - **Export Results...** (top bar, or File > Export Results to Excel...) saves the listings
+     on show as an Excel spreadsheet: the same rows, columns and order as the list, so the
+     filters and sort apply (it tells you if filters left any out). The listing title and the
+     Link column open the listing's page. Use it to keep a search: results are replaced by the
+     next search, the spreadsheet is yours.
    - **Click a column heading** to sort by it; click again to reverse. Prices, dates, IDs and
      Scott numbers sort by value. The order is remembered. Right-click a listing and choose
      **Default order** to go back to new listings first.

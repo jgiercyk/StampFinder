@@ -37,6 +37,8 @@ partial class MainForm
         this.searchButton = new System.Windows.Forms.Button();
         this.cancelButton = new System.Windows.Forms.Button();
         this.clearResultsButton = new System.Windows.Forms.Button();
+        this.exportButton = new System.Windows.Forms.Button();
+        this.exportItem = new System.Windows.Forms.ToolStripMenuItem();
         this.topicButton = new System.Windows.Forms.Button();
         this.topicItem = new System.Windows.Forms.ToolStripMenuItem();
         this.importChecklistItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -155,12 +157,17 @@ partial class MainForm
         this.fileMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.openDataFolderItem,
             this.importChecklistItem,
+            this.exportItem,
             this.ebayKeysItem,
             this.exitItem});
         this.importChecklistItem.Name = "importChecklistItem";
         this.importChecklistItem.Size = new System.Drawing.Size(180, 22);
         this.importChecklistItem.Text = "&Import ATA Checklist...";
         this.importChecklistItem.Click += new System.EventHandler(this.importChecklist_Click);
+        this.exportItem.Name = "exportItem";
+        this.exportItem.Size = new System.Drawing.Size(180, 22);
+        this.exportItem.Text = "&Export Results to Excel...";
+        this.exportItem.Click += new System.EventHandler(this.exportResults_Click);
         this.fileMenu.Name = "fileMenu";
         this.fileMenu.Size = new System.Drawing.Size(37, 20);
         this.fileMenu.Text = "&File";
@@ -237,6 +244,7 @@ partial class MainForm
         this.commandBar.Controls.Add(this.searchButton);
         this.commandBar.Controls.Add(this.cancelButton);
         this.commandBar.Controls.Add(this.clearResultsButton);
+        this.commandBar.Controls.Add(this.exportButton);
         this.commandBar.Controls.Add(this.topicButton);
         this.commandBar.Controls.Add(this.commandBarLine);
         this.commandBar.Dock = System.Windows.Forms.DockStyle.Top;
@@ -292,6 +300,16 @@ partial class MainForm
         this.topicButton.Text = "Suggest by Topic...";
         this.toolTip.SetToolTip(this.topicButton, "Find stamps for a topic (lighthouses, radio...) and add the ones you want to the wanted list");
         this.topicButton.Click += new System.EventHandler(this.topicItem_Click);
+        //
+        // exportButton
+        //
+        this.exportButton.Location = new System.Drawing.Point(576, 9);
+        this.exportButton.Name = "exportButton";
+        this.exportButton.Size = new System.Drawing.Size(150, 34);
+        this.exportButton.TabIndex = 5;
+        this.exportButton.Text = "Export Results...";
+        this.toolTip.SetToolTip(this.exportButton, "Save the listings shown below as an Excel spreadsheet, with a link to each listing");
+        this.exportButton.Click += new System.EventHandler(this.exportResults_Click);
         //
         // topicItem
         //
@@ -1206,6 +1224,8 @@ partial class MainForm
     private System.Windows.Forms.Button searchButton;
     private System.Windows.Forms.Button cancelButton;
     private System.Windows.Forms.Button clearResultsButton;
+    private System.Windows.Forms.Button exportButton;
+    private System.Windows.Forms.ToolStripMenuItem exportItem;
     private System.Windows.Forms.Button topicButton;
     private System.Windows.Forms.ToolStripMenuItem topicItem;
     private System.Windows.Forms.ToolStripMenuItem importChecklistItem;

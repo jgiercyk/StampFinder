@@ -43,6 +43,7 @@ Core files, each the single owner of its concern:
 | `SiteResearcher.cs` | "Research" for a website name: eBay -> API instructions; otherwise plain pass, then browser pass if refused/empty; robots.txt, search address discovery, listing link pattern, instructions. |
 | `LinkShape.cs`, `RobotsRules.cs` | Helpers for research. |
 | `ListingClassifier.cs` | Condition and type of a listing from its title and the website's own details; number ranges; unwanted-word check. All words from settings. |
+| `XlsxWriter.cs` | One table -> .xlsx (zip + XML, no Excel package): bold frozen header with filter, inline text, numbers, external hyperlinks; temp file then move. Used by Export Results, which exports the grid rows as shown. |
 | `XlsxReader.cs` | Cell text of an .xlsx workbook using only the framework (zip + XML); no Excel package. Size cap, no DTD. |
 | `ChecklistImporter.cs` | ATA checklist workbook -> `WantedList` (finds the sheet by its Country/Scott headings from settings; nothing ticked; counts skipped rows). |
 | `ListingPictureFinder.cs` | Seller photos usable as a stamp's picture, from the listings one website returned (`FoundItem.ImageUrl`: eBay `thumbnailImages`, page data `image`, or an `img` in the listing block). |

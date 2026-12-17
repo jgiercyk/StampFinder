@@ -1396,6 +1396,41 @@ public class EbayTopicSuggestionTests
     }
 }
 
+public class XlsxWriterTests
+{
+    [Fact]
+    public void A_written_workbook_reads_back_with_its_text_numbers_and_links()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "stampfinder-test-" + Guid.NewGuid().ToString("N") + ".xlsx");
+        try
+        {
+            var rows = new List<IReadOnlyList<SheetCell>>
+            {
+                new[] { new SheetCell("7", Number: 7), new SheetCell("US 924"), new SheetCell("Telegraph <b> & \"quotes\"\u0001!", "https://shop.test/item/1?a=1&b=2"), new SheetCell("") },
+                new[] { new SheetCell("8", Number: 8), new SheetCell("CHILE 631"), new SheetCell("no link", "not a web address"), new SheetCell("$2.00") },
+            };
+            XlsxWriter.Write(path, "ATA: Radio / Telegraph [list] that is far too long for a sheet", new[] { "ID", "Stamp", "Listing", "Price" }, rows);
+
+            var sheet = XlsxReader.Read(path).Single();
+            Assert.Equal(3, sheet.Count);
+            Assert.Equal(new[] { "ID", "Stamp", "Listing", "Price" }, new[] { "A", "B", "C", "D" }.Select(c => sheet[0][c]));
+            Assert.Equal(("7", "US 924", "Telegraph <b> & \"quotes\"!"), (sheet[1]["A"], sheet[1]["B"], sheet[1]["C"]));
+            Assert.False(sheet[1].ContainsKey("D"));
+            Assert.Equal("$2.00", sheet[2]["D"]);
+
+            using var zip = System.IO.Compression.ZipFile.OpenRead(path);
+            using var reader = new StreamReader(zip.GetEntry("xl/worksheets/_rels/sheet1.xml.rels")!.Open());
+            var links = System.Xml.Linq.XDocument.Parse(reader.ReadToEnd()).Root!.Elements().Select(e => (string)e.Attribute("Target")!).ToList();
+            Assert.Equal(new[] { "https://shop.test/item/1?a=1&b=2" }, links);   // only real web addresses become links
+            Assert.False(File.Exists(path + ".tmp"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}
+
 public class WorldwideSuggestionTests
 {
     private static readonly AppSettings Settings = new();

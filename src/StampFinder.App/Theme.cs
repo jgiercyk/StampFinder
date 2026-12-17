@@ -25,6 +25,7 @@ internal static class Theme
     public const string CancelGlyph = "\uE711";
     public const string ClearGlyph = "\uE74D";
     public const string TopicGlyph = "\uE8FD";
+    public const string ExportGlyph = "\uE74E";
 
     private const string TextFontName = "Segoe UI";
     private const string StrongFontName = "Segoe UI Semibold";
