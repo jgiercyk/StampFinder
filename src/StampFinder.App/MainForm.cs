@@ -25,6 +25,7 @@ public partial class MainForm : Form
     private const string CustomListHint = "Tick the stamps to search for. Select one to edit it below.";
     private const string ChecklistHint = "A checklist: tick the stamps to search for.";
     private const string AllCountriesName = "All countries";
+    private const string SuggestedListSource = "Topic suggestions";
     private const string OnCustomListTip = "Already on your custom list";
     private const int HeaderBoxGap = 6;                   // space either side of the tick box in the Search heading
     private const int CountryColumnWidth = 62;            // room for a short code such as US
@@ -137,9 +138,9 @@ public partial class MainForm : Form
 
     private void addWantedButton_Click(object sender, EventArgs e)
     {
-        if (_config.ActiveChecklist is not null) return;   // stamps are typed into the custom list only
+        if (!_config.ActiveIsEditable) return;   // a checklist is not typed into
         if (ReadWantedBoxes(replacing: null) is not { } stamp) return;
-        if (!ChangeConfig(c => c.Wanted.Add(stamp))) return;
+        if (!ChangeConfig(c => c.ActiveWanted.Add(stamp))) return;
         numberBox.Clear();
         notesBox.Clear();
         numberBox.Focus();
@@ -148,7 +149,7 @@ public partial class MainForm : Form
 
     private void updateWantedButton_Click(object sender, EventArgs e)
     {
-        if (_config.ActiveChecklist is not null) return;
+        if (!_config.ActiveIsEditable) return;
         if (SelectedWanted() is not { } original)
         {
             ShowProblem("Select one stamp in the list first, change it in the boxes below, then click Save Changes.");
@@ -181,7 +182,7 @@ public partial class MainForm : Form
             Notes = notesBox.Text.Trim(),
         };
         var errors = ConfigValidator.ValidateWanted(stamp);
-        if (_config.Wanted.Any(w => w != replacing && w.Key == stamp.Key)) errors.Add($"{stamp.Key} is already on the list.");
+        if (_config.ActiveWanted.Any(w => w != replacing && w.Key == stamp.Key)) errors.Add($"{stamp.Key} is already on the list.");
         if (errors.Count == 0) return stamp;
         ShowProblem(string.Join("\n", errors));
         return null;
@@ -379,10 +380,9 @@ public partial class MainForm : Form
     private void topicItem_Click(object sender, EventArgs e)
     {
         if (_searchCancel is not null) return;
-        var country = _config.Settings.TopicSuggestionCountry;
         using var dialog = new TopicForm(_config.Settings, _store, _browser.GetAsync, _ebay,
-            number => _config.Wanted.Any(w => w.Key == new WantedStamp { Country = country, Number = number }.Key),
-            AddSuggested);
+            (country, number) => _config.Wanted.Any(w => w.Key == new WantedStamp { Country = country, Number = number }.Key),
+            AddSuggested, AddSuggestedToList);
         dialog.ShowDialog(this);
     }
 
@@ -395,12 +395,36 @@ public partial class MainForm : Form
         return true;
     }
 
+    /// <summary>
+    /// Puts suggested stamps on a list of their own: a new one, or one made this way before.
+    /// The list in use does not change. Returns the line to show the user.
+    /// </summary>
+    private string AddSuggestedToList(string name, IReadOnlyList<WantedStamp> stamps)
+    {
+        if (string.Equals(name, CustomListName, StringComparison.OrdinalIgnoreCase))
+            return $"\"{CustomListName}\" is your main list; use Add Ticked to Custom List for it, or type another name.";
+        var existing = _config.Checklists.FirstOrDefault(l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (existing is { Editable: false }) return $"\"{existing.Name}\" is an imported checklist and is not added to. Type another name.";
+
+        var keys = (existing?.Stamps ?? new List<WantedStamp>()).Select(w => w.Key).ToHashSet();
+        var fresh = stamps.Where(s => ConfigValidator.ValidateWanted(s).Count == 0 && keys.Add(s.Key)).ToList();
+        if (fresh.Count == 0) return $"Those stamps are already on the list \"{name}\".";
+        var saved = ChangeLists(c =>
+        {
+            if (existing is null) c.Checklists.Add(new WantedList { Name = name, Source = SuggestedListSource, Editable = true, Stamps = fresh });
+            else existing.Stamps.AddRange(fresh);
+        });
+        if (!saved) return "The list could not be saved.";
+        Log($"{fresh.Count} suggested stamp(s) {(existing is null ? "put on the new list" : "added to the list")} \"{name}\".");
+        return $"{fresh.Count} stamp(s) {(existing is null ? "put on the new list" : "added to the list")} \"{name}\", ticked. Choose it in the List box on the Wanted Stamps tab to search for them.";
+    }
+
     private void removeWantedButton_Click(object sender, EventArgs e)
     {
-        if (_config.ActiveChecklist is not null) return;
+        if (!_config.ActiveIsEditable) return;
         var keys = wantedGrid.SelectedRows.Cast<DataGridViewRow>().Select(r => ((WantedStamp)r.Tag!).Key).ToHashSet();
         if (keys.Count == 0) return;
-        if (ChangeConfig(c => c.Wanted.RemoveAll(w => keys.Contains(w.Key))))
+        if (ChangeConfig(c => c.ActiveWanted.RemoveAll(w => keys.Contains(w.Key))))
             Log($"Removed wanted stamp(s): {string.Join(", ", keys)}.");
     }
 
@@ -505,10 +529,11 @@ public partial class MainForm : Form
         listBox.SelectedIndex = active is null ? 0 : _config.Checklists.IndexOf(active) + 1;
         _refreshingLists = false;
 
-        var custom = active is null;
+        var custom = _config.ActiveIsEditable;   // the custom list or a list of the user's own
         foreach (var control in new Control[] { countryLabel, countryBox, numberLabel, numberBox, notesLabel, notesBox, addWantedButton, updateWantedButton, removeWantedButton })
             control.Visible = custom;
-        copyToCustomButton.Visible = checklistHintLabel.Visible = removeListLink.Visible = !custom;
+        copyToCustomButton.Visible = checklistHintLabel.Visible = !custom;
+        removeListLink.Visible = active is not null;
 
         var countries = _config.ActiveWanted.Select(w => w.Country).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(c => c, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -521,7 +546,7 @@ public partial class MainForm : Form
         countryFilterBox.SelectedIndex = chosen + 1;
         _refreshingLists = false;
         ShowTickCount();
-        wantedCountryColumn.Width = (custom ? CountryColumnWidth : ChecklistCountryColumnWidth) * DeviceDpi / Theme.StandardDpi;
+        wantedCountryColumn.Width = (active is null ? CountryColumnWidth : ChecklistCountryColumnWidth) * DeviceDpi / Theme.StandardDpi;
     }
 
     /// <summary>
@@ -558,7 +583,7 @@ public partial class MainForm : Form
     private void ShowTickCount()
     {
         var all = _config.ActiveWanted;
-        wantedHintLabel.Text = $"{(_config.ActiveChecklist is null ? CustomListHint : ChecklistHint)} {all.Count(s => s.Include)} of {all.Count} ticked.";
+        wantedHintLabel.Text = $"{(_config.ActiveIsEditable ? CustomListHint : ChecklistHint)} {all.Count(s => s.Include)} of {all.Count} ticked.";
     }
 
     /// <summary>Choosing a country only changes which rows are shown; nothing is saved or searched differently.</summary>
@@ -641,7 +666,9 @@ public partial class MainForm : Form
     {
         if (_searchCancel is not null || _config.ActiveChecklist is not { } list) return;
         var answer = MessageBox.Show(this,
-            $"Remove the list \"{list.Name}\" from StampFinder?\n\nYour spreadsheet is not touched; you can import it again.",
+            $"Remove the list \"{list.Name}\" from StampFinder?\n\n" + (list.Editable
+                ? "It is a list you made here, so its stamps and ticks are gone for good."
+                : "Your spreadsheet is not touched; you can import it again."),
             Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
         if (answer != DialogResult.OK) return;
         if (ChangeLists(c => { c.Checklists.Remove(list); c.ActiveList = ""; }))

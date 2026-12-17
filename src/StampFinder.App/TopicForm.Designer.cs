@@ -30,6 +30,7 @@ partial class TopicForm
         this.ebayHintLabel = new System.Windows.Forms.Label();
         this.grid = new System.Windows.Forms.DataGridView();
         this.tickColumn = new System.Windows.Forms.DataGridViewCheckBoxColumn();
+        this.countryColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.numberColumn = new System.Windows.Forms.DataGridViewLinkColumn();
         this.descriptionColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.keywordColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -38,6 +39,9 @@ partial class TopicForm
         this.statusLabel = new System.Windows.Forms.Label();
         this.tickAllButton = new System.Windows.Forms.Button();
         this.addButton = new System.Windows.Forms.Button();
+        this.listNameLabel = new System.Windows.Forms.Label();
+        this.listNameBox = new System.Windows.Forms.TextBox();
+        this.addToListButton = new System.Windows.Forms.Button();
         this.closeButton = new System.Windows.Forms.Button();
         this.topPanel.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)(this.grid)).BeginInit();
@@ -70,7 +74,7 @@ partial class TopicForm
         this.hintLabel.Name = "hintLabel";
         this.hintLabel.Size = new System.Drawing.Size(860, 34);
         this.hintLabel.TabIndex = 0;
-        this.hintLabel.Text = "Pick a topic from the American Topical Association's list of checklist topics, or type your own. StampFinder searches the Mystic catalogue for the search words, reads the Scott numbers in eBay listings filed under the eBay topic, and suggests the US stamps it finds. A starting point, not a complete checklist.";
+        this.hintLabel.Text = "Pick a topic from the American Topical Association's list of checklist topics, or type your own. StampFinder searches the Mystic catalogue (US stamps) and eBay listings of every country for the search words, and reads the Scott numbers in eBay listings filed under the eBay topic. A starting point, not a complete checklist.";
         //
         // topicLabel
         //
@@ -174,6 +178,7 @@ partial class TopicForm
         this.grid.AllowUserToResizeRows = false;
         this.grid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
             this.tickColumn,
+            this.countryColumn,
             this.numberColumn,
             this.descriptionColumn,
             this.keywordColumn,
@@ -195,6 +200,13 @@ partial class TopicForm
         this.tickColumn.HeaderText = "Add";
         this.tickColumn.Name = "tickColumn";
         this.tickColumn.Width = 50;
+        //
+        // countryColumn
+        //
+        this.countryColumn.HeaderText = "Country";
+        this.countryColumn.Name = "countryColumn";
+        this.countryColumn.ReadOnly = true;
+        this.countryColumn.Width = 120;
         //
         // numberColumn
         //
@@ -232,10 +244,13 @@ partial class TopicForm
         this.bottomPanel.Controls.Add(this.tickAllButton);
         this.bottomPanel.Controls.Add(this.addButton);
         this.bottomPanel.Controls.Add(this.closeButton);
+        this.bottomPanel.Controls.Add(this.listNameLabel);
+        this.bottomPanel.Controls.Add(this.listNameBox);
+        this.bottomPanel.Controls.Add(this.addToListButton);
         this.bottomPanel.Dock = System.Windows.Forms.DockStyle.Bottom;
-        this.bottomPanel.Location = new System.Drawing.Point(0, 505);
+        this.bottomPanel.Location = new System.Drawing.Point(0, 465);
         this.bottomPanel.Name = "bottomPanel";
-        this.bottomPanel.Size = new System.Drawing.Size(884, 56);
+        this.bottomPanel.Size = new System.Drawing.Size(884, 96);
         this.bottomPanel.TabIndex = 2;
         //
         // statusLabel
@@ -266,8 +281,39 @@ partial class TopicForm
         this.addButton.Name = "addButton";
         this.addButton.Size = new System.Drawing.Size(196, 34);
         this.addButton.TabIndex = 2;
-        this.addButton.Text = "&Add Ticked to Wanted List";
+        this.addButton.Text = "&Add Ticked to Custom List";
         this.addButton.Click += new System.EventHandler(this.addButton_Click);
+        //
+        // listNameLabel
+        //
+        this.listNameLabel.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+        this.listNameLabel.Location = new System.Drawing.Point(250, 60);
+        this.listNameLabel.Name = "listNameLabel";
+        this.listNameLabel.Size = new System.Drawing.Size(120, 20);
+        this.listNameLabel.TabIndex = 4;
+        this.listNameLabel.Text = "Or a list of its &own:";
+        this.listNameLabel.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+        //
+        // listNameBox
+        //
+        this.listNameBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+        this.listNameBox.Location = new System.Drawing.Point(376, 58);
+        this.listNameBox.MaxLength = 120;
+        this.listNameBox.Name = "listNameBox";
+        this.listNameBox.PlaceholderText = "List name, for example Telegraph";
+        this.listNameBox.Size = new System.Drawing.Size(194, 23);
+        this.listNameBox.TabIndex = 5;
+        this.listNameBox.TextChanged += new System.EventHandler(this.listNameBox_TextChanged);
+        //
+        // addToListButton
+        //
+        this.addToListButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+        this.addToListButton.Location = new System.Drawing.Point(578, 52);
+        this.addToListButton.Name = "addToListButton";
+        this.addToListButton.Size = new System.Drawing.Size(196, 34);
+        this.addToListButton.TabIndex = 6;
+        this.addToListButton.Text = "Add Ticked to &This List";
+        this.addToListButton.Click += new System.EventHandler(this.addToListButton_Click);
         //
         // closeButton
         //
@@ -318,7 +364,11 @@ partial class TopicForm
     private System.Windows.Forms.Label ebayHintLabel;
     private System.Windows.Forms.DataGridView grid;
     private System.Windows.Forms.DataGridViewCheckBoxColumn tickColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn countryColumn;
     private System.Windows.Forms.DataGridViewLinkColumn numberColumn;
+    private System.Windows.Forms.Label listNameLabel;
+    private System.Windows.Forms.TextBox listNameBox;
+    private System.Windows.Forms.Button addToListButton;
     private System.Windows.Forms.DataGridViewTextBoxColumn descriptionColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn keywordColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn statusColumn;

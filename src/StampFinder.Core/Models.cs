@@ -177,6 +177,31 @@ public sealed class AppSettings
     /// <summary>Most pages of eBay listings read for one topic (a page is EbayPageSize listings).</summary>
     public int EbayTopicMaxPages { get; set; } = 3;
 
+    /// <summary>
+    /// eBay categories searched for the search words themselves, one request each (eBay takes one
+    /// category per request): all stamps, then each part of the world on its own, because eBay's
+    /// best-match order fills the all-stamps answer with home-country listings. In order: Stamps,
+    /// Canada, Great Britain, Europe, Topical, British Colonies, Caribbean, Asia, Latin America,
+    /// Worldwide, Middle East, Africa, Australia and Oceania.
+    /// </summary>
+    public List<string> EbayKeywordCategoryIds { get; set; } = new()
+        { "260", "3478", "3499", "4742", "4752", "65174", "179377", "181416", "181417", "181420", "181422", "181423", "181424" };
+
+    /// <summary>Most pages of eBay listings read for one search word in one category.</summary>
+    public int EbayKeywordMaxPages { get; set; } = 1;
+
+    /// <summary>Sellers that must name a number in a search-word listing for it to be suggested; the search word is in the title, so one is enough.</summary>
+    public int EbayKeywordMinSellers { get; set; } = 1;
+
+    /// <summary>
+    /// Country names looked for in a listing's title, and at the start of the category a seller
+    /// filed it under, to tell which country a suggested stamp belongs to.
+    /// </summary>
+    public List<string> TopicCountryNames { get; set; } = new() { "Afghanistan", "Aland", "Albania", "Algeria", "Andorra", "Angola", "Anguilla", "Antigua", "Argentina", "Armenia", "Aruba", "Ascension", "Australia", "Austria", "Azerbaijan", "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Barbuda", "Belarus", "Belgium", "Belize", "Benin", "Bermuda", "Bhutan", "Bolivia", "Bosnia", "Botswana", "Brazil", "British Antarctic Territory", "British Virgin Islands", "Brunei", "Bulgaria", "Burkina Faso", "Burma", "Burundi", "Cambodia", "Cameroon", "Cameroun", "Canada", "Cape Verde", "Cayman Islands", "Central African Republic", "Ceylon", "Chad", "Chile", "China", "Christmas Island", "Cocos Islands", "Colombia", "Comoro Islands", "Comoros", "Congo", "Cook Islands", "Costa Rica", "Croatia", "Cuba", "Curacao", "Cyprus", "Czech Republic", "Czechoslovakia", "Dahomey", "Denmark", "Djibouti", "Dominica", "Dominican Republic", "Ecuador", "Egypt", "El Salvador", "Equatorial Guinea", "Eritrea", "Estonia", "Ethiopia", "Falkland Islands", "Faroe Islands", "Fiji", "Finland", "France", "French Polynesia", "French Southern and Antarctic Territories", "Gabon", "Gambia", "Georgia", "Germany", "Ghana", "Gibraltar", "Great Britain", "Greece", "Greenland", "Grenada", "Guatemala", "Guernsey", "Guinea", "Guinea-Bissau", "Guyana", "Haiti", "Honduras", "Hong Kong", "Hungary", "Iceland", "India", "Indonesia", "Iran", "Iraq", "Ireland", "Isle of Man", "Israel", "Italy", "Ivory Coast", "Jamaica", "Japan", "Jersey", "Jordan", "Kazakhstan", "Kenya", "Kiribati", "Korea", "Kuwait", "Kyrgyzstan", "Laos", "Latvia", "Lebanon", "Lesotho", "Liberia", "Libya", "Liechtenstein", "Lithuania", "Luxembourg", "Macao", "Macau", "Macedonia", "Madagascar", "Malagasy", "Malawi", "Malaysia", "Maldives", "Mali", "Malta", "Marshall Islands", "Mauritania", "Mauritius", "Mexico", "Micronesia", "Moldova", "Monaco", "Mongolia", "Montenegro", "Montserrat", "Morocco", "Mozambique", "Namibia", "Nauru", "Nepal", "Netherlands", "Netherlands Antilles", "Nevis", "New Caledonia", "New Zealand", "Nicaragua", "Niger", "Nigeria", "Niue", "Norfolk Island", "North Korea", "Norway", "Oman", "Pakistan", "Palau", "Panama", "Papua New Guinea", "Paraguay", "Peru", "Philippines", "Pitcairn Islands", "Poland", "Portugal", "Qatar", "Rhodesia", "Romania", "Russia", "Rwanda", "Samoa", "San Marino", "Saudi Arabia", "Senegal", "Serbia", "Seychelles", "Sierra Leone", "Singapore", "Slovakia", "Slovenia", "Solomon Islands", "Somalia", "South Africa", "South Korea", "Soviet Union", "Spain", "Sri Lanka", "St. Helena", "St. Kitts", "St. Lucia", "St. Vincent", "Sudan", "Suriname", "Surinam", "Swaziland", "Sweden", "Switzerland", "Syria", "Taiwan", "Tajikistan", "Tanzania", "Thailand", "Togo", "Tonga", "Trinidad", "Tristan da Cunha", "Tunisia", "Turkey", "Turkmenistan", "Turks and Caicos", "Tuvalu", "Uganda", "Ukraine", "United Arab Emirates", "United Nations", "Upper Volta", "Uruguay", "USSR", "Uzbekistan", "Vanuatu", "Vatican City", "Vatican", "Venezuela", "Vietnam", "Wallis and Futuna", "Yemen", "Yugoslavia", "Zaire", "Zambia", "Zimbabwe" };
+
+    /// <summary>Words that show a title's numbers are from another catalogue (Michel, Stanley Gibbons, Yvert), not Scott.</summary>
+    public List<string> TitleOtherCatalogWords { get; set; } = new() { "Mi", "Mi.", "Michel", "SG", "Gibbons", "Yv", "Yvert", "YT", "Facit", "Zumstein", "COB", "Cob" };
+
     /// <summary>A number must be named by at least this many different eBay sellers under the topic to be suggested; a seller mislabels the odd item.</summary>
     public int EbayTopicMinSellers { get; set; } = 2;
 
@@ -289,15 +314,22 @@ public sealed class AppConfig
     /// <summary>The stamps of the list in use: searches, results and filters work on these only.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public List<WantedStamp> ActiveWanted => ActiveChecklist?.Stamps ?? Wanted;
+
+    /// <summary>False only while an imported checklist is the list in use.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ActiveIsEditable => ActiveChecklist?.Editable ?? true;
 }
 
-/// <summary>A wanted list imported from a checklist spreadsheet. Kept in the data folder only.</summary>
+/// <summary>A wanted list besides the custom list: imported from a checklist spreadsheet, or made by the user from topic suggestions. Kept in the data folder only.</summary>
 public sealed class WantedList
 {
     public string Name { get; set; } = "";
 
     /// <summary>The file it was imported from, for the owner's reference.</summary>
     public string Source { get; set; } = "";
+
+    /// <summary>True for a list the user made (from topic suggestions): stamps can be added, changed and removed. A checklist is not edited.</summary>
+    public bool Editable { get; set; }
 
     public List<WantedStamp> Stamps { get; set; } = new();
 }

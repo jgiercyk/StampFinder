@@ -72,10 +72,15 @@ dotnet test
      which you can edit, and lists the US stamps it finds. With eBay keys stored it also reads
      the eBay listings filed under an **eBay topic** (eBay has about a hundred for US stamps;
      the nearest is picked for you and you can change it) and suggests the Scott numbers named
-     in their titles by at least two different sellers. Tick the ones you want and click
-     **Add Ticked to Wanted List**; stamps already on your list are marked. The suggestions are
-     a starting point, not a complete checklist: they only include stamps whose catalogue name
-     contains a search word.
+     in their titles by at least two different sellers. For **stamps of every country** it also
+     searches eBay's stamp listings for each search word, once for all stamps and once for each
+     part of the world, and suggests the Scott numbers in the titles; the country comes from the title or from the country category the seller
+     used, and listings that quote Michel, Gibbons or Yvert numbers are skipped. Tick the ones
+     you want and click **Add Ticked to Custom List** (stamps already on it are marked), or type
+     a name such as "Telegraph" and click **Add Ticked to This List** to put them on a list of
+     their own. Such a list appears in the List box next to your checklists; unlike a checklist
+     you can add to it, change it and remove stamps from it, and adding to the same name again
+     extends it. The suggestions are a starting point, not a complete checklist.
    - Every filter sits in the framed boxes above the results (Show, Condition, Website, Listed,
      Type). Filters never change what a search fetches or saves: they only choose which of the
      found listings are shown, and the heading says "Showing X of Y found". **Reset filters**

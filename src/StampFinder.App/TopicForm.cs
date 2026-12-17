@@ -18,14 +18,17 @@ public partial class TopicForm : Form
     private readonly DataStore _store;
     private readonly Func<Uri, CancellationToken, Task<FetchResult>> _fetch;
     private readonly EbayClient _ebay;
-    private readonly Func<string, bool> _isWanted;
+    private readonly Func<string, string, bool> _isWanted;
     private readonly Func<IReadOnlyList<WantedStamp>, bool> _add;
+    private readonly Func<string, IReadOnlyList<WantedStamp>, string> _addToList;
+    private string _suggestedListName = "";
     private readonly CancellationTokenSource _closing = new();
     private bool _busy;
 
     public TopicForm(AppSettings settings, DataStore store, Func<Uri, CancellationToken, Task<FetchResult>> fetch, EbayClient ebay,
-        Func<string, bool> isWanted, Func<IReadOnlyList<WantedStamp>, bool> add)
+        Func<string, string, bool> isWanted, Func<IReadOnlyList<WantedStamp>, bool> add, Func<string, IReadOnlyList<WantedStamp>, string> addToList)
     {
+        _addToList = addToList;
         InitializeComponent();
         _settings = settings;
         _store = store;
@@ -37,6 +40,7 @@ public partial class TopicForm : Form
         _add = add;
         Theme.StylePrimary(findButton, Theme.SearchGlyph);
         Theme.StyleSecondary(addButton);
+        Theme.StyleSecondary(addToListButton);
         Theme.StyleSecondary(closeButton);
         Theme.StyleSecondary(tickAllButton);
         Theme.StyleGrid(grid);
@@ -73,7 +77,7 @@ public partial class TopicForm : Form
             var names = result.Topics.Select(t => t.Name)
                 .Where(n => !_settings.EbayTopicIgnoredValues.Contains(n, StringComparer.OrdinalIgnoreCase)).ToArray();
             ebayTopicBox.Items.AddRange(names.Cast<object>().ToArray());
-            ebayHintLabel.Text = $"eBay sellers file US stamps under {names.Length} topics; the nearest one is picked for you.";
+            ebayHintLabel.Text = $"eBay files US stamps under {names.Length} topics (nearest picked). Stamps of every country come from an eBay search for the search words.";
             PickEbayTopic();
         }
         catch (OperationCanceledException)
@@ -186,14 +190,14 @@ public partial class TopicForm : Form
                     var added = 0;
                     foreach (var stamp in stamps)
                     {
-                        if (found.TryGetValue(stamp.Number, out var existing))
+                        if (found.TryGetValue(KeyOf(stamp), out var existing))
                         {
                             var words = (string)existing.Cells[keywordColumn.Index].Value;
                             if (!words.Split(", ").Contains(keyword, StringComparer.OrdinalIgnoreCase))
                                 existing.Cells[keywordColumn.Index].Value = words + ", " + keyword;
                             continue;
                         }
-                        found[stamp.Number] = AddRow(stamp, keyword);
+                        found[KeyOf(stamp)] = AddRow(stamp, keyword);
                         added++;
                     }
                     // A page that brings nothing new means the catalogue has run out (or repeats its last page).
@@ -209,12 +213,42 @@ public partial class TopicForm : Form
                 foreach (var stamp in TopicSuggester.FromListingTitles(listings.Items, _settings, _settings.EbayTopicMinSellers))
                 {
                     var source = $"eBay \"{ebayTopic}\" ({stamp.Sellers} sellers)";
-                    if (found.TryGetValue(stamp.Number, out var existing))
-                        existing.Cells[keywordColumn.Index].Value = (string)existing.Cells[keywordColumn.Index].Value + "; " + source;
-                    else
-                        found[stamp.Number] = AddRow(stamp, source);
+                    Merge(stamp, source);
                 }
             }
+            // The search words themselves, across every country's stamps on eBay.
+            if (_ebay.HasCredentials)
+            {
+                foreach (var keyword in keywords)
+                {
+                    // One request per part of the world; the same listing can come back from two of them.
+                    var listings = new Dictionary<string, FoundItem>();
+                    var failed = false;
+                    for (var part = 0; part < _settings.EbayKeywordCategoryIds.Count && !failed; part++)
+                    {
+                        statusLabel.Text = $"Searching eBay's stamps of every country for \"{keyword}\" ({part + 1} of {_settings.EbayKeywordCategoryIds.Count})...";
+                        var answer = await _ebay.SearchAsync(keyword, _settings.EbayDefaultMarketplaceId, _settings.EbayKeywordCategoryIds[part],
+                            _settings.EbayKeywordMaxPages, _closing.Token);
+                        if (!answer.Ok)
+                        {
+                            problems.Add($"eBay \"{keyword}\": {answer.Error}");
+                            failed = true;
+                        }
+                        foreach (var item in answer.Items) listings.TryAdd(item.ItemKey, item);
+                    }
+                    foreach (var stamp in TopicSuggester.FromListingTitles(listings.Values, _settings, _settings.EbayKeywordMinSellers, worldwide: true))
+                        Merge(stamp, $"eBay search \"{keyword}\"");
+                    if (failed) break;
+                }
+            }
+            void Merge(SuggestedStamp stamp, string source)
+            {
+                if (found.TryGetValue(KeyOf(stamp), out var existing))
+                    existing.Cells[keywordColumn.Index].Value = (string)existing.Cells[keywordColumn.Index].Value + "; " + source;
+                else
+                    found[KeyOf(stamp)] = AddRow(stamp, source);
+            }
+            SuggestListName(keywords);
             statusLabel.Text = found.Count == 0
                 ? "No stamps were found. Try other words (singular often works better) or another eBay topic."
                 : $"{found.Count} suggested stamp(s). Tick the ones you want and click Add."
@@ -233,28 +267,59 @@ public partial class TopicForm : Form
 
     private DataGridViewRow AddRow(SuggestedStamp stamp, string keyword)
     {
-        var wanted = _isWanted(stamp.Number);
-        var index = grid.Rows.Add(false, stamp.Number, stamp.Description, keyword, wanted ? AlreadyWanted : "");
+        var wanted = _isWanted(CountryOf(stamp), stamp.Number);
+        var index = grid.Rows.Add(false, CountryOf(stamp), stamp.Number, stamp.Description, keyword, wanted ? AlreadyWanted : "");
         var row = grid.Rows[index];
         row.Tag = stamp;
         if (wanted) MarkWanted(row);
         return row;
     }
 
-    private static void MarkWanted(DataGridViewRow row)
+    /// <summary>A catalogue suggestion carries no country: the catalogue lists the suggestion country's stamps.</summary>
+    private string CountryOf(SuggestedStamp stamp) => stamp.Country.Length > 0 ? stamp.Country : _settings.TopicSuggestionCountry;
+
+    private string KeyOf(SuggestedStamp stamp) => new WantedStamp { Country = CountryOf(stamp), Number = stamp.Number }.Key;
+
+    private WantedStamp ToWanted(SuggestedStamp stamp) => new()
     {
-        row.Cells[0].Value = false;
-        row.Cells[0].ReadOnly = true;
-        row.Cells[4].Value = AlreadyWanted;
+        Country = CountryOf(stamp),
+        Number = stamp.Number,
+        Notes = stamp.Description.Length > NotesMaxLength ? stamp.Description[..NotesMaxLength] : stamp.Description,
+    };
+
+    /// <summary>Marks a row as on the custom list. It can still be ticked, for a list of its own.</summary>
+    private void MarkWanted(DataGridViewRow row)
+    {
+        row.Cells[statusColumn.Index].Value = AlreadyWanted;
         row.DefaultCellStyle.ForeColor = Theme.MutedText;
     }
 
     private IEnumerable<DataGridViewRow> TickedRows() =>
-        grid.Rows.Cast<DataGridViewRow>().Where(r => r.Cells[tickColumn.Index].Value is true && !r.Cells[tickColumn.Index].ReadOnly);
+        grid.Rows.Cast<DataGridViewRow>().Where(r => r.Cells[tickColumn.Index].Value is true);
+
+    /// <summary>Offers the first search word as the name for a list of its own, unless the user has typed one.</summary>
+    private void SuggestListName(IReadOnlyList<string> keywords)
+    {
+        if (keywords.Count == 0 || (listNameBox.Text.Length > 0 && listNameBox.Text != _suggestedListName)) return;
+        var word = keywords[0];
+        _suggestedListName = char.ToUpper(word[0], System.Globalization.CultureInfo.CurrentCulture) + word[1..];
+        listNameBox.Text = _suggestedListName;
+    }
+
+    private void listNameBox_TextChanged(object sender, EventArgs e) => UpdateButtons();
+
+    /// <summary>Puts the ticked stamps on a list of their own (new, or one made here before) without touching the custom list.</summary>
+    private void addToListButton_Click(object sender, EventArgs e)
+    {
+        var rows = TickedRows().ToList();
+        var name = listNameBox.Text.Trim();
+        if (rows.Count == 0 || name.Length == 0) return;
+        statusLabel.Text = _addToList(name, rows.Select(r => ToWanted((SuggestedStamp)r.Tag!)).ToList());
+    }
 
     private void tickAllButton_Click(object sender, EventArgs e)
     {
-        var open = grid.Rows.Cast<DataGridViewRow>().Where(r => !r.Cells[tickColumn.Index].ReadOnly).ToList();
+        var open = grid.Rows.Cast<DataGridViewRow>().ToList();
         var tick = open.Any(r => r.Cells[tickColumn.Index].Value is not true);
         foreach (var row in open) row.Cells[tickColumn.Index].Value = tick;
         UpdateButtons();
@@ -262,17 +327,16 @@ public partial class TopicForm : Form
 
     private void addButton_Click(object sender, EventArgs e)
     {
-        var rows = TickedRows().ToList();
-        if (rows.Count == 0) return;
-        var stamps = rows.Select(r => (SuggestedStamp)r.Tag!).Select(s => new WantedStamp
+        var rows = TickedRows().Where(r => (string)r.Cells[statusColumn.Index].Value != AlreadyWanted).ToList();
+        if (rows.Count == 0)
         {
-            Country = _settings.TopicSuggestionCountry,
-            Number = s.Number,
-            Notes = s.Description.Length > NotesMaxLength ? s.Description[..NotesMaxLength] : s.Description,
-        }).ToList();
+            statusLabel.Text = "The ticked stamps are already on your custom list.";
+            return;
+        }
+        var stamps = rows.Select(r => ToWanted((SuggestedStamp)r.Tag!)).ToList();
         if (!_add(stamps)) return;
         foreach (var row in rows) MarkWanted(row);
-        statusLabel.Text = $"{stamps.Count} stamp(s) added to the wanted list, ticked for searching.";
+        statusLabel.Text = $"{stamps.Count} stamp(s) added to the custom list, ticked for searching.";
         UpdateButtons();
     }
 
@@ -313,6 +377,7 @@ public partial class TopicForm : Form
         findButton.Enabled = !_busy && (TopicSuggester.SplitKeywords(keywordsBox.Text).Count > 0 || EbayTopic.Length > 0);
         tickAllButton.Enabled = !_busy && grid.Rows.Count > 0;
         addButton.Enabled = !_busy && TickedRows().Any();
+        addToListButton.Enabled = addButton.Enabled && listNameBox.Text.Trim().Length > 0;
     }
 
     private void ebayTopicBox_SelectedIndexChanged(object sender, EventArgs e) => UpdateButtons();

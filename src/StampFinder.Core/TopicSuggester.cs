@@ -7,7 +7,8 @@ namespace StampFinder.Core;
 /// A stamp suggested for a topic: listed by a dealer catalogue under the topic's search words, or
 /// named in the titles of marketplace listings filed under the topic (Sellers says by how many sellers).
 /// </summary>
-public sealed record SuggestedStamp(string Number, string Description, string PageUrl, int Sellers = 0);
+/// <param name="Country">Empty when the source only lists the suggestion country's stamps (the catalogue).</param>
+public sealed record SuggestedStamp(string Number, string Description, string PageUrl, int Sellers = 0, string Country = "");
 
 /// <summary>
 /// Suggests stamps for a topic. The topic names come from a public topic index (the American
@@ -60,28 +61,88 @@ public static class TopicSuggester
     /// Numbers named by fewer than minSellers sellers are left out. A listing without a seller
     /// name counts as its own seller.
     /// </summary>
-    public static IReadOnlyList<SuggestedStamp> FromListingTitles(IEnumerable<FoundItem> listings, AppSettings settings, int minSellers)
+    /// <param name="worldwide">
+    /// False: every listing is a stamp of the suggestion country (the listings came from that country's category).
+    /// True: each listing's country is worked out by <see cref="CountryOf"/>; listings whose country
+    /// cannot be told, or that quote another catalogue's numbers, are left out.
+    /// </param>
+    public static IReadOnlyList<SuggestedStamp> FromListingTitles(IEnumerable<FoundItem> listings, AppSettings settings, int minSellers, bool worldwide = false)
     {
         var inTitle = new Regex(settings.TitleScottNumberPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
         var shape = new Regex(settings.TopicNumberPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
-        var found = new Dictionary<string, (string Number, FoundItem Example, HashSet<string> Sellers)>(StringComparer.OrdinalIgnoreCase);
+        var found = new Dictionary<string, (string Country, string Number, FoundItem Example, HashSet<string> Sellers)>(StringComparer.OrdinalIgnoreCase);
         foreach (var listing in listings)
         {
+            var country = settings.TopicSuggestionCountry;
+            if (worldwide)
+            {
+                if (settings.TitleOtherCatalogWords.Any(w => IndexOfWord(listing.Title ?? "", w, caseSensitive: true) >= 0)) continue;
+                if (CountryOf(listing, settings) is not { } told) continue;
+                country = told;
+            }
             var numbers = inTitle.Matches(listing.Title ?? "").Select(m => m.Groups[1].Value)
                 .Where(n => shape.IsMatch(n) && ScottNumber.IsValid(n) && !IsHouseNumber(n, settings))
                 .Distinct(StringComparer.OrdinalIgnoreCase);
             var seller = string.IsNullOrWhiteSpace(listing.Seller) ? listing.ItemKey : listing.Seller.Trim();
             foreach (var number in numbers)
             {
-                if (!found.TryGetValue(number, out var seen))
-                    found[number] = seen = (number, listing, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+                var key = country + "|" + number;
+                if (!found.TryGetValue(key, out var seen))
+                    found[key] = seen = (country, number, listing, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
                 seen.Sellers.Add(seller);
             }
         }
         return found.Values.Where(f => f.Sellers.Count >= minSellers)
-            .OrderByDescending(f => f.Sellers.Count).ThenBy(f => f.Number, StringComparer.OrdinalIgnoreCase)
-            .Select(f => new SuggestedStamp(f.Number, f.Example.Title, f.Example.Url, f.Sellers.Count))
+            .OrderByDescending(f => f.Sellers.Count).ThenBy(f => f.Country, StringComparer.OrdinalIgnoreCase).ThenBy(f => f.Number, StringComparer.OrdinalIgnoreCase)
+            .Select(f => new SuggestedStamp(f.Number, f.Example.Title, f.Example.Url, f.Sellers.Count, f.Country))
             .ToList();
+    }
+
+    /// <summary>
+    /// The country a marketplace listing's stamp belongs to, or null when it cannot be told.
+    /// The category the seller filed it under decides for the home country ("United States"),
+    /// because home-country titles name states and places that are also countries ("Georgia").
+    /// Otherwise the first country named in the title, and failing that the country category.
+    /// </summary>
+    public static string? CountryOf(FoundItem listing, AppSettings settings)
+    {
+        var categories = (listing.Format ?? "").Split(" > ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (categories.Any(c => settings.HomeCountryNames.Contains(c, StringComparer.OrdinalIgnoreCase))) return settings.DefaultCountry;
+
+        var title = listing.Title ?? "";
+        (int At, int Length, string Country)? first = null;
+        void Consider(string name, string country, bool caseSensitive)
+        {
+            var at = IndexOfWord(title, name, caseSensitive);
+            if (at < 0) return;
+            if (first is null || at < first.Value.At || (at == first.Value.At && name.Length > first.Value.Length)) first = (at, name.Length, country);
+        }
+        foreach (var name in settings.TopicCountryNames) Consider(name, name, caseSensitive: false);
+        // "US" is also an everyday word, so short all-capital names must be written that way.
+        foreach (var name in settings.HomeCountryNames) Consider(name, settings.DefaultCountry, caseSensitive: name.ToUpperInvariant() == name);
+        if (first is not null) return first.Value.Country;
+
+        foreach (var category in categories.Reverse())
+        {
+            var named = settings.TopicCountryNames
+                .Where(n => category.StartsWith(n, StringComparison.OrdinalIgnoreCase) && (category.Length == n.Length || !char.IsLetter(category[n.Length])))
+                .OrderByDescending(n => n.Length).FirstOrDefault();
+            if (named is not null) return named;
+        }
+        return null;
+    }
+
+    /// <summary>Where a word or phrase stands on its own in the text (not inside a longer word); -1 when it does not.</summary>
+    private static int IndexOfWord(string text, string word, bool caseSensitive)
+    {
+        if (string.IsNullOrWhiteSpace(word)) return -1;
+        var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        for (var at = text.IndexOf(word, comparison); at >= 0; at = text.IndexOf(word, at + 1, comparison))
+        {
+            var end = at + word.Length;
+            if ((at == 0 || !char.IsLetterOrDigit(text[at - 1])) && (end == text.Length || !char.IsLetterOrDigit(text[end]))) return at;
+        }
+        return -1;
     }
 
     /// <summary>The eBay topic a topic's search words point at: the one whose name is one of the words, else one sharing a word with them; null when none does.</summary>

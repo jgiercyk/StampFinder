@@ -1396,6 +1396,63 @@ public class EbayTopicSuggestionTests
     }
 }
 
+public class WorldwideSuggestionTests
+{
+    private static readonly AppSettings Settings = new();
+
+    private static FoundItem Listing(string title, string category, string seller = "s") =>
+        new("ebay/" + title.GetHashCode(), "https://www.ebay.com/itm/1", title, "", seller, "", category);
+
+    [Theory]
+    [InlineData("Scott 726 Georgia Bicentennial MNH", "United States > Stamps > 1901-40: Unused", "US")]   // the US category wins over a state's name
+    [InlineData("Chile Scott 631 Telegraph centenary MNH", "Latin America > Stamps > Chile", "Chile")]
+    [InlineData("1968 Antarctica radio station Scott 851 MNH", "Latin America > Stamps > Argentina", "Argentina")]   // country only from the category
+    [InlineData("Papua New Guinea Sc 512 telegraph", "Australia & Oceania > Stamps > Other", "Papua New Guinea")]
+    [InlineData("Guinea-Bissau #400 Marconi", "Africa > Stamps > Other", "Guinea-Bissau")]
+    [InlineData("Dominican Republic Scott 500", "Caribbean > Stamps > Other", "Dominican Republic")]
+    [InlineData("Nigeria Scott 200 telegraph", "Africa > Stamps > Nigeria", "Nigeria")]
+    [InlineData("Old telegraph stamp Scott 12", "Europe > Stamps > Germany & Colonies", "Germany")]
+    [InlineData("US Scott 1260 Amateur Radio", "Worldwide > Stamps > Collections, Lots", "US")]
+    [InlineData("Join us! telegraph stamp Scott 12", "Worldwide > Stamps > Other", null)]
+    public void A_listings_country_comes_from_its_category_and_title(string title, string category, string? expected) =>
+        Assert.Equal(expected, TopicSuggester.CountryOf(Listing(title, category), Settings));
+
+    [Fact]
+    public void Worldwide_suggestions_carry_the_country_and_skip_other_catalogues_and_unknown_countries()
+    {
+        var listings = new[]
+        {
+            Listing("Chile Scott 631 Telegraph centenary MNH", "Latin America > Stamps > Chile", "a"),
+            Listing("CHILE Sc 631 telegraph used", "Latin America > Stamps > Chile", "b"),
+            Listing("US 1944 Telegraph Centenary Scott #924 MNH", "United States > Stamps > 1941-Now: Unused", "a"),
+            Listing("BOLIVIA Mi# 1059B telegraph imperf", "Latin America > Stamps > Bolivia", "c"),
+            Listing("Telegraph stamp Scott 77 nice", "Worldwide > Stamps > Other", "d"),
+        };
+
+        var stamps = TopicSuggester.FromListingTitles(listings, Settings, minSellers: 1, worldwide: true);
+
+        Assert.Equal(new[] { ("Chile", "631", 2), ("US", "924", 1) }, stamps.Select(s => (s.Country, s.Number, s.Sellers)));
+        // Without worldwide every listing is taken as a stamp of the suggestion country, as for the US topic category.
+        Assert.All(TopicSuggester.FromListingTitles(listings, Settings, minSellers: 1), s => Assert.Equal("US", s.Country));
+    }
+
+    [Fact]
+    public void A_list_the_user_made_is_editable_and_a_checklist_is_not()
+    {
+        var config = Make.Config("65");
+        config.Checklists.Add(new WantedList { Name = "Checklist", Stamps = { new WantedStamp { Country = "Chile", Number = "631" } } });
+        config.Checklists.Add(new WantedList { Name = "Telegraph", Editable = true, Stamps = { new WantedStamp { Country = "US", Number = "924" } } });
+        Assert.Empty(ConfigValidator.Validate(config));
+
+        Assert.True(config.ActiveIsEditable);
+        config.ActiveList = "Checklist";
+        Assert.False(config.ActiveIsEditable);
+        config.ActiveList = "telegraph";
+        Assert.True(config.ActiveIsEditable);
+        Assert.Equal("US 924", config.ActiveWanted.Single().Key);
+    }
+}
+
 public class ListingPictureTests
 {
     private static readonly System.Text.RegularExpressions.Regex ItemPattern = new(Make.Site().ItemLinkPattern);
