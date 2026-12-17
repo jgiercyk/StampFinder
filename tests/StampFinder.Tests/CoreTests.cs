@@ -1315,9 +1315,10 @@ public class TopicSuggesterTests
         // The catalogue also sells other countries' stamps: those carry their country, not the home one.
         var foreign = TopicSuggester.FromCatalogPage(
             "<img alt='2706 - 1992 29c Wild Animals: Giant Panda'><img alt='731 - 2000 Marshall Islands'>" +
-            "<img alt=\"1983 - 1985 China, People's Republic of\"><img alt='731 - 1933 3c Century of Progress'>",
+            "<img alt=\"1983 - 1985 China, People's Republic of\"><img alt='731 - 1933 3c Century of Progress'>" +
+            "<img alt='UN1042 - 2012 45c UN New York - Giant Panda'>",
             new Uri("https://www.example.com/shop/"), Settings);
-        Assert.Equal(new[] { ("", "2706"), ("Marshall Islands", "731"), ("China", "1983"), ("", "731") }, foreign.Select(s => (s.Country, s.Number)));
+        Assert.Equal(new[] { ("", "2706"), ("Marshall Islands", "731"), ("China", "1983"), ("", "731"), ("United Nations", "1042") }, foreign.Select(s => (s.Country, s.Number)));
     }
 
     [Fact]
@@ -1496,8 +1497,12 @@ public class WorldwideSuggestionTests
             Listing("China PRC 1973 Stamp Set +Panda +MNH OG +SCV14=230$", "Asia > Stamps > China", "c"),
             Listing("TONGA, SC 1225, 2013 Giant Panda souvenir sheet", "Australia & Oceania > Stamps > Tonga", "d"),
             Listing("#B7 Healing PTSD FDC on Panda Cachet", "United States > Stamps > Covers", "e"),
+            Listing("#5557 Chien-Shiung Wu, addressed, on Panda cachet", "United States > Stamps > Covers", "f"),
+            Listing("Germany Scott 2611 on cover, World Wildlife Fund panda", "Europe > Stamps > Germany", "g"),
+            Listing("US Scott #2706 Giant Panda 29c MNH", "United States > Stamps > 1941-Now: Unused", "h"),
         };
-        Assert.Equal(new[] { ("Tonga", "1225"), ("US", "B7") },
+        // Covers are no source: there the topic word describes the envelope, not the stamp.
+        Assert.Equal(new[] { ("Tonga", "1225"), ("US", "2706") },
             TopicSuggester.FromListingTitles(noise, Settings, minSellers: 1, worldwide: true).Select(s => (s.Country, s.Number)));
         // Without worldwide every listing is taken as a stamp of the suggestion country, as for the US topic category.
         Assert.All(TopicSuggester.FromListingTitles(listings, Settings, minSellers: 1), s => Assert.Equal("US", s.Country));

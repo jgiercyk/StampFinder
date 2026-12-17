@@ -223,6 +223,18 @@ public sealed class AppSettings
     /// </summary>
     public string CatalogForeignCaptionPattern { get; set; } = @"^\d{4}\s+(.+)$";
 
+    /// <summary>
+    /// A listing whose title has one of these is not a source of suggestions: on a cover the topic
+    /// word usually describes the envelope's picture or its maker ("on Panda cachet"), not the stamp.
+    /// </summary>
+    public List<string> TopicSuggestionSkipWords { get; set; } = new() { "FDC", "FDCs", "cachet", "cachets", "cacheted", "cover", "covers", "first day", "postal history", "postmark", "cancel" };
+
+    /// <summary>
+    /// Letter prefixes the catalogue puts on another issuer's Scott numbers, and that issuer:
+    /// its "UN1042" is United Nations 1042.
+    /// </summary>
+    public Dictionary<string, string> CatalogCountryPrefixes { get; set; } = new() { ["UN"] = "United Nations" };
+
     /// <summary>Most result pages read for one search word.</summary>
     public int TopicMaxPagesPerKeyword { get; set; } = 6;
 

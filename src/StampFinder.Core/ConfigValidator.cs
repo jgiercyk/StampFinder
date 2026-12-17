@@ -93,6 +93,7 @@ public static class ConfigValidator
         if (!IsPattern(s.TopicNumberPattern)) errors.Add("Settings.TopicNumberPattern must be a valid pattern.");
         if (!IsPattern(s.TitleScottNumberPattern)) errors.Add("Settings.TitleScottNumberPattern must be a valid pattern.");
         if (!IsPattern(s.TitleForeignScottNumberPattern)) errors.Add("Settings.TitleForeignScottNumberPattern must be a valid pattern.");
+        if (s.TopicSuggestionSkipWords is null || s.CatalogCountryPrefixes is null) errors.Add("Settings.TopicSuggestionSkipWords must be a list and CatalogCountryPrefixes a table.");
         if (!IsPattern(s.CatalogForeignCaptionPattern)) errors.Add("Settings.CatalogForeignCaptionPattern must be a valid pattern.");
         if (s.EbayKeywordCategoryIds is null || s.EbayKeywordCategoryIds.Count == 0 || s.EbayKeywordCategoryIds.Any(string.IsNullOrWhiteSpace) || s.EbayKeywordMaxPages is < 1 or > 50 || s.EbayKeywordMinSellers < 1 || s.TopicCountryNames is null || s.TitleOtherCatalogWords is null)
             errors.Add("Settings.EbayKeywordCategoryIds must list at least one category, EbayKeywordMaxPages must be 1-50, EbayKeywordMinSellers at least 1, and TopicCountryNames and TitleOtherCatalogWords must be lists.");

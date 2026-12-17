@@ -77,6 +77,8 @@ public static class TopicSuggester
             var country = settings.TopicSuggestionCountry;
             if (worldwide)
             {
+                // Found by a word in the title, not filed under the topic: a cover's title has the word for its envelope.
+                if (settings.TopicSuggestionSkipWords.Any(w => IndexOfWord(listing.Title ?? "", w, caseSensitive: false) >= 0)) continue;
                 if (settings.TitleOtherCatalogWords.Any(w => IndexOfWord(listing.Title ?? "", w, caseSensitive: true) >= 0)) continue;
                 if (CountryOf(listing, settings) is not { } told) continue;
                 country = told;
@@ -207,6 +209,9 @@ public static class TopicSuggester
             if (!number.IsMatch(scott) || !ScottNumber.IsValid(scott) || IsHouseNumber(scott, settings)) continue;
             var description = caption[(cut + settings.CatalogPictureCaptionSeparator.Length)..].Trim();
             var country = CatalogCountry(description, settings);
+            var letters = new string(scott.TakeWhile(char.IsLetter).ToArray());
+            var issuer = settings.CatalogCountryPrefixes.FirstOrDefault(p => string.Equals(p.Key, letters, StringComparison.OrdinalIgnoreCase));
+            if (issuer.Key is not null && scott.Length > letters.Length) (country, scott) = (issuer.Value, scott[letters.Length..]);
             if (!seen.Add(country + "|" + scott)) continue;
             stamps.Add(new SuggestedStamp(scott, description, CatalogPictureFinder.ProductPageFor(image, pageUri), Country: country));
         }
