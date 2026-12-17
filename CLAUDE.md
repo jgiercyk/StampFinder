@@ -140,7 +140,7 @@ use that for any manual testing so real data is untouched):
   `topics.json`. Worldwide suggestions come from eBay keyword searches, one per category in `EbayKeywordCategoryIds`
   (eBay allows one category per request; verified live 2026-12-17)
   (`FromListingTitles(worldwide: true)`, country by `TopicSuggester.CountryOf`: US category first, then a
-  country named in the title, then the country category; other catalogues' numbers skipped). Ticked
+  country named in the title, then the country category; other catalogues' numbers skipped; abroad only a number after "Scott"/"Sc" is taken, never a bare "#35", which is usually a seller's sheet number). Mystic also sells other countries' stamps: a caption that names a country right after the year ("2000 Marshall Islands") gives that country, not US. Ticked
   suggestions can go to a list of their own (`WantedList.Editable`), stored with the checklists but
   editable like the custom list (`AppConfig.ActiveIsEditable`). The second US source is eBay's Topic item detail in category 261 (US stamps):
   `EbayClient.TopicsAsync` lists the topics, a topic search uses `aspect_filter`, and

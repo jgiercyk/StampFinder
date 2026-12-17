@@ -176,7 +176,7 @@ optional eBay category number narrows the search.
 | Search words (format) | What is typed into the site's search. `{country}` and `{number}` are replaced, e.g. `{country} Scott {number}`. |
 | Item link pattern | A regular expression matched against a link's path and query (the part after the site name). Links that match are listings, e.g. `^/item/\d+`. |
 | Max pages | How many result pages to read when the template contains `{page}`. |
-| Listing title must contain the Scott number | Keeps only listings whose title mentions the number as a whole token (`65` matches `SC#65`, not `1865`, `65a`, `$65` or `Lot 65`). |
+| Listing title must contain the Scott number | Keeps only listings whose title mentions the number as a whole token (`65` matches `SC#65`, not `1865`, `65a`, `$65`, `Lot 65` or `set of 65`). A number that reads as a year (`1984`) only counts when the title marks it as a catalogue number (`Scott 1984`, `#1984`), because most titles give the year of issue. |
 
 ## Data files
 

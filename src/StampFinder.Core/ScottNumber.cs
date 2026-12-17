@@ -17,14 +17,34 @@ public static class ScottNumber
         return n.Length <= MaxLength && Shape.IsMatch(n) && n.Any(char.IsDigit);
     }
 
+    /// <summary>Stamps began in 1840; a bare number from then to this year reads as a year of issue in a title.</summary>
+    public const int FirstYearOfIssue = 1840;
+    public const int LastYearOfIssue = 2099;
+
+    private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(2);
+
+    // Not part of a longer token, a price or a decimal, an auction's "Lot 65", or a count ("set of 6", "4 x 2").
+    private const string NotBefore = @"(?<![A-Za-z0-9$])(?<!\d[.,])(?<!\blot\s*#?\s*)(?<!\b(?:of|x)\s+)";
+    // Not part of a longer token or a decimal, and not counting something ("6 stamps", "2 values").
+    private const string NotAfter = @"(?![A-Za-z0-9])(?![.,]\d)(?!\s+(?:stamps?|values?|pieces|pcs|different)\b)";
+    // "Scott", "Sc", "#" or "No." and any run of other numbers it introduces ("Scott 1983-1987", "#2706, 2707").
+    private const string CatalogueMarkerBefore = @"(?<=(?<![A-Za-z])(?:scott|sc\.?|#|no\.)\s*#?\s*(?:[A-Za-z]{0,3}\d+[A-Za-z]?\s*(?:[-\u2013,/&]|and|to)\s*#?\s*)*)";
+
     /// <summary>
     /// True when the text mentions the number as a whole token: "65" matches "Scott #65"
-    /// but not "1865", "65a", "$65", "65.00" or an auction's "Lot 65".
+    /// but not "1865", "65a", "$65", "65.00", an auction's "Lot 65" or "set of 65".
+    /// A number that reads as a year ("1984") only counts when the title marks it as a
+    /// catalogue number ("Scott 1984", "#1984"): most titles give the year of issue.
     /// </summary>
     public static bool IsMentionedIn(string? text, string number)
     {
         if (string.IsNullOrEmpty(text) || string.IsNullOrWhiteSpace(number)) return false;
-        var pattern = @"(?<![A-Za-z0-9$])(?<!\d[.,])(?<!\blot\s*#?\s*)" + Regex.Escape(number.Trim()) + @"(?![A-Za-z0-9])(?![.,]\d)";
-        return Regex.IsMatch(text, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var wanted = number.Trim();
+        var pattern = NotBefore + (LooksLikeAYear(wanted) ? CatalogueMarkerBefore : "") + Regex.Escape(wanted) + NotAfter;
+        return Regex.IsMatch(text, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
     }
+
+    public static bool LooksLikeAYear(string number) =>
+        number.Length == 4 && number.All(char.IsDigit)
+        && int.Parse(number, System.Globalization.CultureInfo.InvariantCulture) is >= FirstYearOfIssue and <= LastYearOfIssue;
 }

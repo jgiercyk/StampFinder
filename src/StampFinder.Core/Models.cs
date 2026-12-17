@@ -211,6 +211,18 @@ public sealed class AppSettings
     /// </summary>
     public string TitleScottNumberPattern { get; set; } = @"(?:scott|sc\.?|#)\s*#?\s*([A-Za-z]{0,2}\d{1,4}[A-Za-z]?)(?![\p{L}\p{N}])(?!\s*[-–/&]\s*#?\d)";
 
+    /// <summary>
+    /// The same for a stamp of another country, where only "Scott" or "Sc" marks a Scott number:
+    /// a bare "#35" there is as often a seller's own sheet number or another catalogue's.
+    /// </summary>
+    public string TitleForeignScottNumberPattern { get; set; } = @"(?<![\p{L}])(?:scott|sc)(?![\p{L}])\.?\s*#?\s*([A-Za-z]{0,2}\d{1,4}[A-Za-z]?)(?![\p{L}\p{N}])(?!\s*[-–/&]\s*#?\d)";
+
+    /// <summary>
+    /// How a catalogue caption for another country's stamp starts: the year, then the country
+    /// ("2000 Marshall Islands"). Group 1 is the rest of the caption after the year.
+    /// </summary>
+    public string CatalogForeignCaptionPattern { get; set; } = @"^\d{4}\s+(.+)$";
+
     /// <summary>Most result pages read for one search word.</summary>
     public int TopicMaxPagesPerKeyword { get; set; } = 6;
 

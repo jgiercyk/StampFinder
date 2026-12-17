@@ -69,6 +69,7 @@ public static class TopicSuggester
     public static IReadOnlyList<SuggestedStamp> FromListingTitles(IEnumerable<FoundItem> listings, AppSettings settings, int minSellers, bool worldwide = false)
     {
         var inTitle = new Regex(settings.TitleScottNumberPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
+        var inForeignTitle = new Regex(settings.TitleForeignScottNumberPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
         var shape = new Regex(settings.TopicNumberPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
         var found = new Dictionary<string, (string Country, string Number, FoundItem Example, HashSet<string> Sellers)>(StringComparer.OrdinalIgnoreCase);
         foreach (var listing in listings)
@@ -80,7 +81,9 @@ public static class TopicSuggester
                 if (CountryOf(listing, settings) is not { } told) continue;
                 country = told;
             }
-            var numbers = inTitle.Matches(listing.Title ?? "").Select(m => m.Groups[1].Value)
+            var isHome = string.Equals(country, settings.TopicSuggestionCountry, StringComparison.OrdinalIgnoreCase)
+                         || string.Equals(country, settings.DefaultCountry, StringComparison.OrdinalIgnoreCase);
+            var numbers = (isHome ? inTitle : inForeignTitle).Matches(listing.Title ?? "").Select(m => m.Groups[1].Value)
                 .Where(n => shape.IsMatch(n) && ScottNumber.IsValid(n) && !IsHouseNumber(n, settings))
                 .Distinct(StringComparer.OrdinalIgnoreCase);
             var seller = string.IsNullOrWhiteSpace(listing.Seller) ? listing.ItemKey : listing.Seller.Trim();
@@ -171,7 +174,25 @@ public static class TopicSuggester
             .Replace("{query}", Uri.EscapeDataString(keyword.Trim()))
             .Replace("{page}", page.ToString(CultureInfo.InvariantCulture)));
 
-    /// <summary>The single stamps captioned on a catalogue results page; sets, coins and foreign items are left out by the number pattern.</summary>
+    /// <summary>
+    /// The country a catalogue caption names right after the year ("2000 Marshall Islands",
+    /// "1985 China, People's Republic of"); empty for the catalogue's own country, whose
+    /// captions give a face value or a subject there ("1992 29c Wild Animals: Giant Panda").
+    /// </summary>
+    public static string CatalogCountry(string description, AppSettings settings)
+    {
+        var caption = Regex.Match(description ?? "", settings.CatalogForeignCaptionPattern, RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
+        if (!caption.Success) return "";
+        var rest = caption.Groups[1].Value.TrimStart();
+        return settings.TopicCountryNames
+            .Where(n => rest.StartsWith(n, StringComparison.OrdinalIgnoreCase) && (rest.Length == n.Length || !char.IsLetterOrDigit(rest[n.Length])))
+            .OrderByDescending(n => n.Length).FirstOrDefault() ?? "";
+    }
+
+    /// <summary>
+    /// The single stamps captioned on a catalogue results page; sets and coins are left out by the
+    /// number pattern. A stamp of another country carries that country and may share its number with a home one.
+    /// </summary>
     public static IReadOnlyList<SuggestedStamp> FromCatalogPage(string html, Uri pageUri, AppSettings settings)
     {
         var number = new Regex(settings.TopicNumberPattern, RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
@@ -183,9 +204,11 @@ public static class TopicSuggester
             var cut = caption.IndexOf(settings.CatalogPictureCaptionSeparator, StringComparison.Ordinal);
             if (cut <= 0) continue;
             var scott = caption[..cut].Trim();
-            if (!number.IsMatch(scott) || !ScottNumber.IsValid(scott) || IsHouseNumber(scott, settings) || !seen.Add(scott)) continue;
+            if (!number.IsMatch(scott) || !ScottNumber.IsValid(scott) || IsHouseNumber(scott, settings)) continue;
             var description = caption[(cut + settings.CatalogPictureCaptionSeparator.Length)..].Trim();
-            stamps.Add(new SuggestedStamp(scott, description, CatalogPictureFinder.ProductPageFor(image, pageUri)));
+            var country = CatalogCountry(description, settings);
+            if (!seen.Add(country + "|" + scott)) continue;
+            stamps.Add(new SuggestedStamp(scott, description, CatalogPictureFinder.ProductPageFor(image, pageUri), Country: country));
         }
         return stamps;
     }

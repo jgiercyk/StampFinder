@@ -147,6 +147,18 @@ public class ScottNumberTests
     [InlineData("Lot 65 United States SC#588", "65", false)]
     [InlineData("Airmail C3a inverted", "c3a", true)]
     [InlineData("", "65", false)]
+    [InlineData("Togo 2001 - Cats - Sheet of 6 - Scott 1971 - MNH", "6", false)]
+    [InlineData("Chad Scott #101-102, Set of 2, MNH", "2", false)]
+    [InlineData("Togo 1980 Olympics 6 Stamps Scott #1050", "6", false)]
+    [InlineData("Togo Scott 6 used", "6", true)]
+    [InlineData("US Scott # 2087, Health Research, 1984 20c Stamp, MNH", "1984", false)]
+    [InlineData("CHINA 1985, LANTERNS FOLK FESTIVAL, Scott 1969-1972, MNH", "1985", false)]
+    [InlineData("PRC CHINA Sc# 1985 Giant Panda First Day Cover", "1985", true)]
+    [InlineData("China Scott 1983-1987 pandas", "1987", true)]
+    [InlineData("US #1983, 1984 and 1985 state birds", "1985", true)]
+    [InlineData("US Cachet - Colorano #1984", "1984", true)]
+    [InlineData("US 1987-1988 year sets", "1987", false)]
+    [InlineData("Scott 3000 MNH", "3000", true)]
     public void Mention_requires_a_whole_token(string title, string number, bool expected) =>
         Assert.Equal(expected, ScottNumber.IsMentionedIn(title, number));
 
@@ -1298,6 +1310,14 @@ public class TopicSuggesterTests
         Assert.Equal(new[] { "1260", "4546g", "17T1", "C86" }, stamps.Select(s => s.Number));
         Assert.Equal("1964 5c Amateur Radio", stamps[0].Description);
         Assert.Equal("https://www.example.com/1260-amateur-radio/", stamps[0].PageUrl);
+        Assert.All(stamps, s => Assert.Equal("", s.Country));
+
+        // The catalogue also sells other countries' stamps: those carry their country, not the home one.
+        var foreign = TopicSuggester.FromCatalogPage(
+            "<img alt='2706 - 1992 29c Wild Animals: Giant Panda'><img alt='731 - 2000 Marshall Islands'>" +
+            "<img alt=\"1983 - 1985 China, People's Republic of\"><img alt='731 - 1933 3c Century of Progress'>",
+            new Uri("https://www.example.com/shop/"), Settings);
+        Assert.Equal(new[] { ("", "2706"), ("Marshall Islands", "731"), ("China", "1983"), ("", "731") }, foreign.Select(s => (s.Country, s.Number)));
     }
 
     [Fact]
@@ -1467,6 +1487,18 @@ public class WorldwideSuggestionTests
         var stamps = TopicSuggester.FromListingTitles(listings, Settings, minSellers: 1, worldwide: true);
 
         Assert.Equal(new[] { ("Chile", "631", 2), ("US", "924", 1) }, stamps.Select(s => (s.Country, s.Number, s.Sellers)));
+
+        // Abroad only "Scott"/"Sc" marks a Scott number: sheet numbers, other catalogues and catalogue values do not.
+        var noise = new[]
+        {
+            Listing("PANDAS Giant Panda Bears MNH 1v-Stamp Sheet #6 (2020 Togo)", "Africa > Stamps > Togo", "a"),
+            Listing("China PRC #Mi2631 MNH 1995 Giant Panda [2598]", "Asia > Stamps > China", "b"),
+            Listing("China PRC 1973 Stamp Set +Panda +MNH OG +SCV14=230$", "Asia > Stamps > China", "c"),
+            Listing("TONGA, SC 1225, 2013 Giant Panda souvenir sheet", "Australia & Oceania > Stamps > Tonga", "d"),
+            Listing("#B7 Healing PTSD FDC on Panda Cachet", "United States > Stamps > Covers", "e"),
+        };
+        Assert.Equal(new[] { ("Tonga", "1225"), ("US", "B7") },
+            TopicSuggester.FromListingTitles(noise, Settings, minSellers: 1, worldwide: true).Select(s => (s.Country, s.Number)));
         // Without worldwide every listing is taken as a stamp of the suggestion country, as for the US topic category.
         Assert.All(TopicSuggester.FromListingTitles(listings, Settings, minSellers: 1), s => Assert.Equal("US", s.Country));
     }
