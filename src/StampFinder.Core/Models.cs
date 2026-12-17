@@ -199,6 +199,44 @@ public sealed class AppSettings
     /// </summary>
     public List<string> TopicCountryNames { get; set; } = new() { "Afghanistan", "Aland", "Albania", "Algeria", "Andorra", "Angola", "Anguilla", "Antigua", "Argentina", "Armenia", "Aruba", "Ascension", "Australia", "Austria", "Azerbaijan", "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Barbuda", "Belarus", "Belgium", "Belize", "Benin", "Bermuda", "Bhutan", "Bolivia", "Bosnia", "Botswana", "Brazil", "British Antarctic Territory", "British Virgin Islands", "Brunei", "Bulgaria", "Burkina Faso", "Burma", "Burundi", "Cambodia", "Cameroon", "Cameroun", "Canada", "Cape Verde", "Cayman Islands", "Central African Republic", "Ceylon", "Chad", "Chile", "China", "Christmas Island", "Cocos Islands", "Colombia", "Comoro Islands", "Comoros", "Congo", "Cook Islands", "Costa Rica", "Croatia", "Cuba", "Curacao", "Cyprus", "Czech Republic", "Czechoslovakia", "Dahomey", "Denmark", "Djibouti", "Dominica", "Dominican Republic", "Ecuador", "Egypt", "El Salvador", "Equatorial Guinea", "Eritrea", "Estonia", "Ethiopia", "Falkland Islands", "Faroe Islands", "Fiji", "Finland", "France", "French Polynesia", "French Southern and Antarctic Territories", "Gabon", "Gambia", "Georgia", "Germany", "Ghana", "Gibraltar", "Great Britain", "Greece", "Greenland", "Grenada", "Guatemala", "Guernsey", "Guinea", "Guinea-Bissau", "Guyana", "Haiti", "Honduras", "Hong Kong", "Hungary", "Iceland", "India", "Indonesia", "Iran", "Iraq", "Ireland", "Isle of Man", "Israel", "Italy", "Ivory Coast", "Jamaica", "Japan", "Jersey", "Jordan", "Kazakhstan", "Kenya", "Kiribati", "Korea", "Kuwait", "Kyrgyzstan", "Laos", "Latvia", "Lebanon", "Lesotho", "Liberia", "Libya", "Liechtenstein", "Lithuania", "Luxembourg", "Macao", "Macau", "Macedonia", "Madagascar", "Malagasy", "Malawi", "Malaysia", "Maldives", "Mali", "Malta", "Marshall Islands", "Mauritania", "Mauritius", "Mexico", "Micronesia", "Moldova", "Monaco", "Mongolia", "Montenegro", "Montserrat", "Morocco", "Mozambique", "Namibia", "Nauru", "Nepal", "Netherlands", "Netherlands Antilles", "Nevis", "New Caledonia", "New Zealand", "Nicaragua", "Niger", "Nigeria", "Niue", "Norfolk Island", "North Korea", "Norway", "Oman", "Pakistan", "Palau", "Panama", "Papua New Guinea", "Paraguay", "Peru", "Philippines", "Pitcairn Islands", "Poland", "Portugal", "Qatar", "Rhodesia", "Romania", "Russia", "Rwanda", "Samoa", "San Marino", "Saudi Arabia", "Senegal", "Serbia", "Seychelles", "Sierra Leone", "Singapore", "Slovakia", "Slovenia", "Solomon Islands", "Somalia", "South Africa", "South Korea", "Soviet Union", "Spain", "Sri Lanka", "St. Helena", "St. Kitts", "St. Lucia", "St. Vincent", "Sudan", "Suriname", "Surinam", "Swaziland", "Sweden", "Switzerland", "Syria", "Taiwan", "Tajikistan", "Tanzania", "Thailand", "Togo", "Tonga", "Trinidad", "Tristan da Cunha", "Tunisia", "Turkey", "Turkmenistan", "Turks and Caicos", "Tuvalu", "Uganda", "Ukraine", "United Arab Emirates", "United Nations", "Upper Volta", "Uruguay", "USSR", "Uzbekistan", "Vanuatu", "Vatican City", "Vatican", "Venezuela", "Vietnam", "Wallis and Futuna", "Yemen", "Yugoslavia", "Zaire", "Zambia", "Zimbabwe" };
 
+    /// <summary>
+    /// Keep a found listing only when it is a stamp of the wanted country (see ListingCountry):
+    /// every country numbers its stamps from 1, and a website's search mixes them.
+    /// </summary>
+    public bool MatchListingCountry { get; set; } = true;
+
+    /// <summary>Other names sellers write for a country on a wanted list; any of them in a title names that country.</summary>
+    public Dictionary<string, List<string>> CountryOtherNames { get; set; } = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["United Nations"] = new() { "UN", "U.N.", "UNO" },
+        ["China"] = new() { "PRC", "P.R.C.", "P.R. China", "PR China", "Chinese" },
+        ["Taiwan"] = new() { "ROC", "Formosa", "Republic of China" },
+        ["Russia"] = new() { "USSR", "Soviet Union", "CCCP", "Russian" },
+        ["Great Britain"] = new() { "GB", "UK", "U.K.", "United Kingdom", "Britain", "England", "British" },
+        ["Germany"] = new() { "German", "Deutschland", "DDR", "GDR", "Berlin", "Reich" },
+        ["Korea"] = new() { "DPRK", "Korean" },
+        ["North Korea"] = new() { "DPRK", "Korea" },
+        ["South Korea"] = new() { "Korea" },
+        ["Central African Republic"] = new() { "Central Africa", "Central African", "Centrafricaine", "CAR" },
+        ["Netherlands"] = new() { "Holland", "Nederland", "Dutch" },
+        ["St. Vincent"] = new() { "St Vincent", "Saint Vincent" },
+        ["St. Lucia"] = new() { "St Lucia", "Saint Lucia" },
+        ["St. Kitts"] = new() { "St Kitts", "Saint Kitts" },
+        ["St. Helena"] = new() { "St Helena", "Saint Helena" },
+        ["Ivory Coast"] = new() { "Cote d'Ivoire", "Côte d'Ivoire" },
+        ["Macao"] = new() { "Macau" },
+        ["Macau"] = new() { "Macao" },
+        ["Vatican City"] = new() { "Vatican" },
+        ["Japan"] = new() { "Japanese", "Nippon" },
+        ["Guinea-Bissau"] = new() { "Guinea Bissau", "Guine-Bissau" },
+        ["Congo"] = new() { "Zaire" },
+        ["Antigua"] = new() { "Barbuda" },
+        ["Maldives"] = new() { "Maldive", "Maldive Islands" },
+        ["Australia"] = new() { "Australian" },
+        ["Canada"] = new() { "Canadian" },
+        ["France"] = new() { "French" },
+    };
+
     /// <summary>Words that show a title's numbers are from another catalogue (Michel, Stanley Gibbons, Yvert), not Scott.</summary>
     public List<string> TitleOtherCatalogWords { get; set; } = new() { "Mi", "Mi.", "Michel", "SG", "Gibbons", "Yv", "Yvert", "YT", "Facit", "Zumstein", "COB", "Cob" };
 

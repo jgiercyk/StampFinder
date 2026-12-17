@@ -1327,6 +1327,37 @@ public class TopicSuggesterTests
             TopicSuggester.PageUrl(Settings, " amateur radio ", 2).AbsoluteUri);
 }
 
+public class ListingCountryTests
+{
+    private static readonly AppSettings Settings = new();
+    private static bool Fits(string country, string title, string category = "") =>
+        ListingCountry.Fits(new FoundItem("k", "https://example.com/1", title, "", Format: category), new WantedStamp { Country = country, Number = "1042" }, Settings);
+
+    [Theory]
+    // The stamps a search for United Nations 1042 really returned.
+    [InlineData("United Nations", "UNITED NATIONS NY, SCOTT # 1042-1045, MNH PLATE BLOCKS - ENDANGERED SPECIES", "Worldwide > Stamps > United Nations", true)]
+    [InlineData("United Nations", "Scott 1042- MNH- 8c Statue of Liberty- Liberty Series, 1958- unused mint stamp", "United States > Stamps > 1941-Now: Unused", false)]
+    [InlineData("United Nations", "US SCOTT 1042 FDC BLOCK OF FOUR FLEETWOOD", "United States > Stamps > Covers", false)]
+    [InlineData("United Nations", "Ghana 1987 - Musical Instruments - Souvenir Stamp Sheet - Scott #1042 - MNH", "Africa > Stamps > Ghana", false)]
+    [InlineData("United Nations", "Statue Of Liberty FDC 1958 Farnam Cachet Cover Scott #1042 8c Stamp", "", false)]
+    [InlineData("United Nations", "UN NY Scott 1042 Giant Panda MNH", "", true)]
+    [InlineData("United Nations", "Scott 1042 Giant Panda MNH, un-hinged", "", false)]
+    [InlineData("United Nations", "Scott 1042 Giant Panda MNH", "Worldwide > Stamps > United Nations", true)]
+    [InlineData("China", "PRC Sc# 1042 MNH", "", true)]
+    [InlineData("Marshall Islands", "Reduced-Marshall Is.-Sc#1042-unused NH set-Animals-Pandas-2000-", "", true)]
+    [InlineData("Marshall Islands", "Marshall Islands 1042 MNH Giant Pandas", "United States > Stamps > Possessions", true)]
+    [InlineData("China", "US Stamp Scott #C125, 1042, 44c, China Clipper, Single, MNH", "United States > Stamps > Collections, Lots", false)]
+    [InlineData("Central African Republic", "Central Africa 1042 MNH", "", true)]
+    // Home stamps: titles seldom say so and name places that are countries; only another country's category rules one out.
+    [InlineData("US", "Scott 1042 8c Statue of Liberty", "", true)]
+    [InlineData("US", "New Mexico Statehood Scott 1042", "", true)]
+    [InlineData("US", "Scott 1042 Statue of Liberty", "United States > Stamps > 1941-Now: Unused", true)]
+    [InlineData("US", "Ghana 1987 Scott #1042", "Africa > Stamps > Ghana", false)]
+    [InlineData("US", "Scott 1042 FDC", "Stamps > Topical Stamps > Animals", true)]
+    public void A_listing_must_be_a_stamp_of_the_wanted_country(string country, string title, string category, bool expected) =>
+        Assert.Equal(expected, Fits(country, title, category));
+}
+
 public class EbayTopicSuggestionTests
 {
     private static readonly AppSettings Settings = new();

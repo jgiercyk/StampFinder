@@ -138,7 +138,7 @@ public static class TopicSuggester
     }
 
     /// <summary>Where a word or phrase stands on its own in the text (not inside a longer word); -1 when it does not.</summary>
-    private static int IndexOfWord(string text, string word, bool caseSensitive)
+    internal static int IndexOfWord(string text, string word, bool caseSensitive)
     {
         if (string.IsNullOrWhiteSpace(word)) return -1;
         var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;

@@ -99,7 +99,7 @@ public sealed class SearchRunner
 
             var fresh = found.Where(f => seenKeys.Add(f.ItemKey)).ToList();
             if (fresh.Count == 0) break;
-            items.AddRange(fresh.Where(f => !site.RequireNumberInTitle || ScottNumber.IsMentionedIn(f.Title, stamp.Number)));
+            items.AddRange(fresh.Where(f => Fits(site, stamp, f)));
         }
 
         return new PairOutcome { Site = site.Name, WantedKey = stamp.Key, Success = true, Items = items };
@@ -114,10 +114,14 @@ public sealed class SearchRunner
         if (!result.Ok) return Failed(site, stamp, result.Error);
 
         var items = result.Items
-            .Where(i => !site.RequireNumberInTitle || ScottNumber.IsMentionedIn(i.Title, stamp.Number))
+            .Where(i => Fits(site, stamp, i))
             .ToList();
         return new PairOutcome { Site = site.Name, WantedKey = stamp.Key, Success = true, Items = items };
     }
+
+    private bool Fits(SiteConfig site, WantedStamp stamp, FoundItem item) =>
+        (!site.RequireNumberInTitle || ScottNumber.IsMentionedIn(item.Title, stamp.Number))
+        && (!_settings.MatchListingCountry || ListingCountry.Fits(item, stamp, _settings));
 
     private static PairOutcome Failed(SiteConfig site, WantedStamp stamp, string error) =>
         new() { Site = site.Name, WantedKey = stamp.Key, Success = false, Error = error };
