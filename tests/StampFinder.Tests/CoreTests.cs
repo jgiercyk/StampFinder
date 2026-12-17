@@ -1580,6 +1580,26 @@ public class WorldwideSuggestionTests
         Assert.Equal(expected, TopicSuggester.CountryOf(Listing(title, category), Settings));
 
     [Fact]
+    public void Telegraph_numbers_are_read_from_home_titles_but_not_from_a_run()
+    {
+        const string us = "United States > Stamps > Back of Book > Telegraph";
+        var listings = new[]
+        {
+            Listing("Scott 16T99 - Telegraph Stamp Single. MNH. OG. 16T99", us, "a"),
+            Listing("US Scott #16T99 Western Union 1c Green Morse Telegraph Stamps - Pane of 5", us, "b"),
+            Listing("Revenue telegraph #16t101 Western Union Collection", us, "c"),
+            Listing("Scott 16T99 - 16T103 - Telegraph Stamp Set Of 5. MNH. OG. 16T99s5c", us, "d"),
+            Listing("16T100-16T102 Western Union Intact Booklet of 8 Panes of Stamps", us, "e"),
+            Listing("US Telegraph 15T49, 15T50 & 15T51 used", us, "f"),
+            Listing("Chile telegraph 16T55 Scott 631", "Latin America > Stamps > Chile", "g"),
+        };
+
+        var stamps = TopicSuggester.FromListingTitles(listings, Settings, minSellers: 1, worldwide: true);
+
+        Assert.Equal(new[] { ("US", "16T99", 2), ("Chile", "631", 1), ("US", "16T101", 1) }, stamps.Select(s => (s.Country, s.Number, s.Sellers)));
+    }
+
+    [Fact]
     public void Worldwide_suggestions_carry_the_country_and_skip_other_catalogues_and_unknown_countries()
     {
         var listings = new[]

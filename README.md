@@ -75,7 +75,8 @@ dotnet test
      in their titles by at least two different sellers. For **stamps of every country** it also
      searches eBay's stamp listings for each search word, once for all stamps and once for each
      part of the world, and suggests the Scott numbers in the titles; the country comes from the title or from the country category the seller
-     used, and listings that quote Michel, Gibbons or Yvert numbers are skipped. Tick the ones
+     used, and listings that quote Michel, Gibbons or Yvert numbers are skipped. US telegraph numbers
+     such as "16T99" are read from a title with or without "Scott" or "#" in front. Tick the ones
      you want and click **Add Ticked to Custom List** (stamps already on it are marked), or type
      a name such as "Telegraph" and click **Add Ticked to This List** to put them on a list of
      their own. Such a list appears in the List box next to your checklists; unlike a checklist

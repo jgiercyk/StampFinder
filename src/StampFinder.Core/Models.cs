@@ -265,6 +265,13 @@ public sealed class AppSettings
     public string TitleScottNumberPattern { get; set; } = @"(?:scott|sc\.?|#)\s*#?\s*([A-Za-z]{0,2}\d{1,4}[A-Za-z]?)(?![\p{L}\p{N}])(?!\s*[-–/&]\s*#?\d)";
 
     /// <summary>
+    /// A home-country telegraph stamp's number in a listing title ("16T99", "#16t101"): digits, T, digits.
+    /// The shape is its own mark, so no "Scott" or "#" is needed. Neither end of a run
+    /// ("16T99-16T103") is taken: that is a set or a booklet. Group 1 is the number.
+    /// </summary>
+    public string TitleTelegraphNumberPattern { get; set; } = @"(?<![\p{L}\p{N}])(?<![-–/&,]\s*#?)(\d{1,2}T\d{1,3})(?![\p{L}\p{N}])(?!\s*[-–/&,]\s*#?\d)";
+
+    /// <summary>
     /// The same for a stamp of another country, where only "Scott" or "Sc" marks a Scott number:
     /// a bare "#35" there is as often a seller's own sheet number or another catalogue's.
     /// </summary>

@@ -70,6 +70,7 @@ public static class TopicSuggester
     {
         var inTitle = new Regex(settings.TitleScottNumberPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
         var inForeignTitle = new Regex(settings.TitleForeignScottNumberPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
+        var telegraphInTitle = new Regex(settings.TitleTelegraphNumberPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
         var shape = new Regex(settings.TopicNumberPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, ConfigValidator.RegexTimeout);
         var found = new Dictionary<string, (string Country, string Number, FoundItem Example, HashSet<string> Sellers)>(StringComparer.OrdinalIgnoreCase);
         foreach (var listing in listings)
@@ -85,7 +86,10 @@ public static class TopicSuggester
             }
             var isHome = string.Equals(country, settings.TopicSuggestionCountry, StringComparison.OrdinalIgnoreCase)
                          || string.Equals(country, settings.DefaultCountry, StringComparison.OrdinalIgnoreCase);
-            var numbers = (isHome ? inTitle : inForeignTitle).Matches(listing.Title ?? "").Select(m => m.Groups[1].Value)
+            // Telegraph numbers ("16T99") are the home catalogue's own shape, which the usual title pattern does not read.
+            var named = (isHome ? inTitle : inForeignTitle).Matches(listing.Title ?? "").Select(m => m.Groups[1].Value);
+            if (isHome) named = named.Concat(telegraphInTitle.Matches(listing.Title ?? "").Select(m => m.Groups[1].Value.ToUpperInvariant()));
+            var numbers = named
                 .Where(n => shape.IsMatch(n) && ScottNumber.IsValid(n) && !IsHouseNumber(n, settings))
                 .Distinct(StringComparer.OrdinalIgnoreCase);
             var seller = string.IsNullOrWhiteSpace(listing.Seller) ? listing.ItemKey : listing.Seller.Trim();

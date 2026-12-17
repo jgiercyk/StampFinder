@@ -93,6 +93,7 @@ public static class ConfigValidator
         if (!IsPattern(s.TopicNumberPattern)) errors.Add("Settings.TopicNumberPattern must be a valid pattern.");
         if (!IsPattern(s.TitleScottNumberPattern)) errors.Add("Settings.TitleScottNumberPattern must be a valid pattern.");
         if (!IsPattern(s.TitleForeignScottNumberPattern)) errors.Add("Settings.TitleForeignScottNumberPattern must be a valid pattern.");
+        if (!IsPattern(s.TitleTelegraphNumberPattern)) errors.Add("Settings.TitleTelegraphNumberPattern must be a valid pattern.");
         if (s.TopicSuggestionSkipWords is null || s.CatalogCountryPrefixes is null) errors.Add("Settings.TopicSuggestionSkipWords must be a list and CatalogCountryPrefixes a table.");
         if (s.CountryOtherNames is null || s.CountryOtherNames.Values.Any(v => v is null)) errors.Add("Settings.CountryOtherNames must be a table of lists.");
         if (s.IssueYearTolerance is < 0 or > 50 || s.CountryNamesThatDecide is null) errors.Add("Settings.IssueYearTolerance must be 0-50 and CountryNamesThatDecide must be a list.");
