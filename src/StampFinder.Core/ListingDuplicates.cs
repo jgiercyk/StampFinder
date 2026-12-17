@@ -2,7 +2,7 @@ namespace StampFinder.Core;
 
 /// <summary>
 /// One listing can be found for several wanted stamps: a set "1983-1987" for each of its stamps,
-/// or a listing of "1987" for both 1987 and the lettered 1987a. It is shown once, under the stamp
+/// or a title naming both 1987 and 1987a. It is shown once, under the stamp
 /// whose own number the title names, and failing that under the first of them on the wanted list.
 /// </summary>
 public static class ListingDuplicates

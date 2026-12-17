@@ -62,30 +62,10 @@ public sealed class SearchRunner
         return outcomes;
     }
 
-    /// <summary>
-    /// Searches one site for one stamp. A lettered number ("4546g") is one stamp of a set: the
-    /// set ("4546") is searched for as well and both answers are returned together. If either
-    /// search fails the pair fails, so a half answer never removes saved listings.
-    /// </summary>
+    /// <summary>Searches one site for one stamp, by its number exactly as the wanted list gives it.</summary>
     public async Task<PairOutcome> SearchPairAsync(SiteConfig site, WantedStamp stamp, CancellationToken ct)
     {
-        var own = await SearchNumberAsync(site, stamp, stamp, ct).ConfigureAwait(false);
-        if (!own.Success || ScottNumber.SetOf(stamp.Number, _settings) is not { } set) return own;
-
-        await Task.Delay(_settings.DelayBetweenRequestsMs, ct).ConfigureAwait(false);
-        var whole = await SearchNumberAsync(site, stamp, new WantedStamp { Country = stamp.Country, Number = set, Notes = stamp.Notes }, ct).ConfigureAwait(false);
-        if (!whole.Success) return Failed(site, stamp, $"the search for its set {set} failed: {whole.Error}");
-
-        var seen = own.Items.Select(i => i.ItemKey).ToHashSet();
-        var items = own.Items.Concat(whole.Items.Where(i => seen.Add(i.ItemKey))).ToList();
-        return new PairOutcome { Site = site.Name, WantedKey = stamp.Key, Success = true, Items = items };
-    }
-
-    /// <param name="stamp">The wanted stamp the answer is for.</param>
-    /// <param name="asked">What the site is asked for: the stamp itself, or the set it is in.</param>
-    private async Task<PairOutcome> SearchNumberAsync(SiteConfig site, WantedStamp stamp, WantedStamp asked, CancellationToken ct)
-    {
-        if (site.Access == AccessMode.EbayApi) return await SearchEbayAsync(site, stamp, asked, ct).ConfigureAwait(false);
+        if (site.Access == AccessMode.EbayApi) return await SearchEbayAsync(site, stamp, ct).ConfigureAwait(false);
 
         var fetcher = _access.FetcherFor(site.Access);
         if (fetcher is null) return Failed(site, stamp, "the built-in browser is not available");
@@ -103,7 +83,7 @@ public sealed class SearchRunner
             if (page > 1) await Task.Delay(_settings.DelayBetweenRequestsMs, ct).ConfigureAwait(false);
 
             Uri url;
-            try { url = SearchUrlBuilder.Build(site, asked, page); }
+            try { url = SearchUrlBuilder.Build(site, stamp, page); }
             catch (UriFormatException ex) { return Failed(site, stamp, "bad search address: " + ex.Message); }
 
             var fetched = await fetcher.GetAsync(url, ct).ConfigureAwait(false);
@@ -126,11 +106,11 @@ public sealed class SearchRunner
         return new PairOutcome { Site = site.Name, WantedKey = stamp.Key, Success = true, Items = items };
     }
 
-    private async Task<PairOutcome> SearchEbayAsync(SiteConfig site, WantedStamp stamp, WantedStamp asked, CancellationToken ct)
+    private async Task<PairOutcome> SearchEbayAsync(SiteConfig site, WantedStamp stamp, CancellationToken ct)
     {
         if (_access.Ebay is null) return Failed(site, stamp, "the eBay API is not available");
         var result = await _access.Ebay.SearchAsync(
-            SearchUrlBuilder.BuildQuery(site.QueryFormat, asked), site.EbayMarketplaceId, site.EbayCategoryId, site.MaxPages, ct)
+            SearchUrlBuilder.BuildQuery(site.QueryFormat, stamp), site.EbayMarketplaceId, site.EbayCategoryId, site.MaxPages, ct)
             .ConfigureAwait(false);
         if (!result.Ok) return Failed(site, stamp, result.Error);
 
@@ -141,7 +121,7 @@ public sealed class SearchRunner
     }
 
     private bool Fits(SiteConfig site, WantedStamp stamp, FoundItem item) =>
-        (!site.RequireNumberInTitle || ScottNumber.IsMentionedIn(item.Title, stamp.Number) || ScottNumber.NamesOnlyTheSetOf(item.Title, stamp.Number, _settings))
+        (!site.RequireNumberInTitle || ScottNumber.IsMentionedIn(item.Title, stamp.Number))
         && (!_settings.MatchListingCountry || ListingCountry.Fits(item, stamp, _settings))
         && (!_settings.MatchIssueYear || IssueYear.Fits(item.Title, stamp, _settings));
 

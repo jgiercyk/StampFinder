@@ -269,46 +269,17 @@ public class SearchRunnerTests
     }
 
     [Fact]
-    public async Task A_lettered_number_is_searched_for_with_its_set()
+    public async Task A_lettered_number_is_searched_for_exactly_as_listed()
     {
-        const string own = "https://shop.test/search?q=US%20Scott%204546g", set = "https://shop.test/search?q=US%20Scott%204546";
-        var fetcher = new FakeFetcher()
-            .Add(own, Make.ResultsPage((1, "US Scott 4546g Raymond Loewy single"), (2, "US Scott 4546 Industrial Design pane of 12")))
-            .Add(set, Make.ResultsPage((2, "US Scott 4546 Industrial Design pane of 12"), (3, "US #4546 Pioneers of Industrial Design MNH"), (4, "US Scott 4546a Peter Muller-Munk"), (5, "US Scott 4547 Owney")));
+        const string own = "https://shop.test/search?q=US%20Scott%204546g";
+        var fetcher = new FakeFetcher().Add(own, Make.ResultsPage(
+            (1, "US Scott 4546g Raymond Loewy single"), (2, "US Scott 4546 Industrial Design pane of 12"), (3, "US Scott 4546a-4546l set incl 4546g")));
 
         var outcome = await new SearchRunner(fetcher, Make.FastSettings).SearchPairAsync(Make.Site(), Make.Stamp("4546g"), default);
 
-        Assert.True(outcome.Success);
-        Assert.Equal(new[] { "shop.test/item/1", "shop.test/item/2", "shop.test/item/3" }, outcome.Items.Select(i => i.ItemKey));
-        Assert.Equal(new[] { own, set }, fetcher.Requested);
-
-        // The set listing is a Collection; the stamp itself is not.
-        var classifier = new ListingClassifier(Make.FastSettings);
-        Assert.Equal(ListingType.Collection, classifier.Classify("US #4546 Pioneers of Industrial Design MNH", "4546g").Type);
-        Assert.Equal(ListingType.Individual, classifier.Classify("US Scott 4546g Raymond Loewy single", "4546g").Type);
-        Assert.Equal(ListingType.FirstDayCover, classifier.Classify("US Scott 4546 FDC set", "4546g").Type);
-
-        // Lists are typed in either case ("4546G"); a plain number has no set.
-        Assert.Equal("4546", ScottNumber.SetOf("4546G", Make.FastSettings));
-        Assert.Equal("4546", ScottNumber.SetOf("4546g", Make.FastSettings));
-        // A capital A to D is how Scott numbers a stamp of its own: Maldives 1867A is not part of 1867.
-        Assert.Null(ScottNumber.SetOf("1867A", Make.FastSettings));
-        Assert.Null(ScottNumber.SetOf("631D", Make.FastSettings));
-        Assert.Equal("C3", ScottNumber.SetOf("C3a", Make.FastSettings));
-        Assert.Null(ScottNumber.SetOf("4546", Make.FastSettings));
-        Assert.Null(ScottNumber.SetOf("17T1", Make.FastSettings));
-        var single = new FakeFetcher();
-        await new SearchRunner(single, Make.FastSettings).SearchPairAsync(Make.Site(), Make.Stamp("4546"), default);
-        Assert.Single(single.Requested);
-    }
-
-    [Fact]
-    public async Task A_failed_set_search_fails_the_pair()
-    {
-        var fetcher = new FakeFetcher().Add("https://shop.test/search?q=US%20Scott%204546g", Make.ResultsPage((1, "US Scott 4546g single")));
-        var outcome = await new SearchRunner(fetcher, Make.FastSettings).SearchPairAsync(Make.Site(), Make.Stamp("4546g"), default);
-        Assert.False(outcome.Success);
-        Assert.Contains("4546", outcome.Error);
+        // Only titles that name 4546g itself; the number without its letter is not asked for or kept.
+        Assert.Equal(new[] { "shop.test/item/1", "shop.test/item/3" }, outcome.Items.Select(i => i.ItemKey));
+        Assert.Equal(new[] { own }, fetcher.Requested);
     }
 
     [Fact]
