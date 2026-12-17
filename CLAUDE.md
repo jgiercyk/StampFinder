@@ -88,8 +88,8 @@ use that for any manual testing so real data is untouched):
   directly. A checklist is read-only except for its ticks; add/edit/delete work on the custom
   list only. Switching lists saves through `ChangeLists`, which never prunes saved listings (only
   a finished search does). Copy to custom list clones the stamp ticked and skips ones already
-  there. Re-importing a checklist keeps existing ticks. Tick All / Untick All are user actions on
-  the list in use; the app still never ticks on its own.
+  there. Re-importing a checklist keeps existing ticks. The tick box in the Search heading (owner-drawn
+  in `wantedGrid_CellPainting`) ticks/unticks the whole list in use and is a user action; the app still never ticks on its own.
 
 - A listing is matched between searches by website + wanted stamp + item key (host and the part of
   the address the item link pattern matched), never by title or full URL. Each stored listing has

@@ -377,4 +377,8 @@ public sealed class ViewState
     /// <summary>The results column the user sorted by (its name); empty for the built-in order, new listings first.</summary>
     public string SortColumn { get; set; } = "";
     public bool SortDescending { get; set; }
+
+    /// <summary>Column the wanted list is sorted by; empty = country then Scott number.</summary>
+    public string WantedSortColumn { get; set; } = "";
+    public bool WantedSortDescending { get; set; }
 }

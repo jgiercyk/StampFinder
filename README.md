@@ -33,7 +33,12 @@ dotnet test
      stamps of that list. A checklist arrives with nothing ticked and is not edited here; you
      only tick what to search for. Importing the same checklist again replaces it and keeps your
      ticks. **Remove list** takes a checklist out of StampFinder (the spreadsheet is untouched).
-   - **Tick All / Untick All**: tick or untick every stamp on the list in use.
+   - **The tick box in the Search heading** ticks every stamp on the list in use, or unticks
+     them all when every one is already ticked. It shows a filled box when only some are ticked.
+   - **Click the Country, Scott # or Notes heading** to sort the list by it; click again to
+     reverse. The order is remembered.
+   - On a checklist, a check mark in the **Mine** column means the stamp is already on your
+     custom list. Click the Mine heading to bring those together.
    - **Copy Selected to Custom List** (shown for a checklist): select one or more rows (Ctrl or
      Shift for several) and click it. The stamps are added to the custom list, ticked; stamps
      already there are skipped.

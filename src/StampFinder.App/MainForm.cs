@@ -24,6 +24,9 @@ public partial class MainForm : Form
     private const string CustomListName = "Custom list";
     private const string CustomListHint = "Tick the stamps to search for. Select one to edit it below.";
     private const string ChecklistHint = "A checklist: tick the stamps to search for.";
+    private const string OnCustomListMark = "\u2713";     // check mark
+    private const string OnCustomListTip = "Already on your custom list";
+    private const int HeaderBoxGap = 6;                   // space either side of the tick box in the Search heading
     private const int CountryColumnWidth = 62;            // room for a short code such as US
     private const int ChecklistCountryColumnWidth = 104;  // checklists spell country names out
     private static readonly (StampCondition Value, string Label, string Hint)[] ConditionChoices =
@@ -62,6 +65,7 @@ public partial class MainForm : Form
     private bool _refreshingLists;
     private bool _refreshingFilter;
     private bool _applyingSort;
+    private bool _applyingWantedSort;
     private StampPictureForm? _pictureForm;
     private int _pictureRequest;
 
@@ -123,8 +127,7 @@ public partial class MainForm : Form
         resultsCountLabel.ForeColor = wantedHintLabel.ForeColor = sitesHintLabel.ForeColor = Theme.MutedText;
         resetFiltersLink.LinkColor = urlColumn.LinkColor = wantedNumberColumn.LinkColor = Theme.Accent;
         importListLink.LinkColor = removeListLink.LinkColor = Theme.Accent;
-        Theme.StyleSecondary(tickAllButton);
-        Theme.StyleSecondary(untickAllButton);
+        wantedCustomColumn.DefaultCellStyle.ForeColor = wantedCustomColumn.DefaultCellStyle.SelectionForeColor = Theme.Accent;
         checklistHintLabel.ForeColor = Theme.MutedText;
         Theme.StyleSecondary(copyToCustomButton);
         newColumn.DefaultCellStyle.ForeColor = Theme.Accent;
@@ -220,6 +223,7 @@ public partial class MainForm : Form
         {
             _store.SaveConfig(_config);
             Log($"{stamp.Key} {(include ? "included in" : "excluded from")} searches.");
+            wantedGrid.InvalidateColumn(wantedIncludeColumn.Index);
             RefreshResults();   // only ticked stamps are listed and offered in "Show stamp"
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -369,13 +373,85 @@ public partial class MainForm : Form
         RefreshLists();
         _refreshingWanted = true;
         wantedGrid.Rows.Clear();
+        var checklist = _config.ActiveChecklist is not null;
+        var onCustom = checklist ? _config.Wanted.Select(w => w.Key).ToHashSet() : new HashSet<string>();
         foreach (var stamp in _config.ActiveWanted.OrderBy(w => w.Country).ThenBy(w => w.Number, new NaturalComparer()))
         {
-            var index = wantedGrid.Rows.Add(stamp.Include, stamp.Country, stamp.Number, stamp.Notes);
+            var mine = onCustom.Contains(stamp.Key);
+            var index = wantedGrid.Rows.Add(stamp.Include, stamp.Country, stamp.Number, mine ? OnCustomListMark : "", stamp.Notes);
             wantedGrid.Rows[index].Tag = stamp;
+            if (mine) wantedGrid.Rows[index].Cells[wantedCustomColumn.Index].ToolTipText = OnCustomListTip;
         }
+        ApplyWantedSort();
         wantedGrid.ClearSelection();
         _refreshingWanted = false;
+    }
+
+    /// <summary>Puts the list back in the order the user last chose by clicking a heading (rows are rebuilt on every change).</summary>
+    private void ApplyWantedSort()
+    {
+        foreach (DataGridViewColumn column in wantedGrid.Columns) column.HeaderCell.SortGlyphDirection = SortOrder.None;
+        if (wantedGrid.Columns[_view.WantedSortColumn] is not { SortMode: DataGridViewColumnSortMode.Automatic, Visible: true } chosen) return;
+        _applyingWantedSort = true;
+        wantedGrid.Sort(chosen, _view.WantedSortDescending ? System.ComponentModel.ListSortDirection.Descending : System.ComponentModel.ListSortDirection.Ascending);
+        _applyingWantedSort = false;
+    }
+
+    /// <summary>Scott numbers sort by value; ties fall back to country then number so the order is always the same.</summary>
+    private void wantedGrid_SortCompare(object sender, DataGridViewSortCompareEventArgs e)
+    {
+        if (wantedGrid.Rows[e.RowIndex1].Tag is not WantedStamp a || wantedGrid.Rows[e.RowIndex2].Tag is not WantedStamp b) return;
+        var natural = new NaturalComparer();
+        var result =
+            e.Column == wantedNumberColumn ? natural.Compare(a.Number, b.Number)
+            // stamps on the custom list first when ascending
+            : e.Column == wantedCustomColumn ? Convert.ToString(e.CellValue2)!.Length.CompareTo(Convert.ToString(e.CellValue1)!.Length)
+            : string.Compare(Convert.ToString(e.CellValue1), Convert.ToString(e.CellValue2), StringComparison.CurrentCultureIgnoreCase);
+        if (result == 0) result = string.Compare(a.Country, b.Country, StringComparison.CurrentCultureIgnoreCase);
+        e.SortResult = result != 0 ? result : natural.Compare(a.Number, b.Number);
+        e.Handled = true;
+    }
+
+    private void wantedGrid_Sorted(object? sender, EventArgs e)
+    {
+        if (_applyingWantedSort || wantedGrid.SortedColumn is not { } column) return;
+        _view.WantedSortColumn = column.Name;
+        _view.WantedSortDescending = wantedGrid.SortOrder == SortOrder.Descending;
+        SaveView();
+    }
+
+    // ---- tick box in the Search heading --------------------------------------------
+
+    /// <summary>Ticked when every stamp on the list is ticked, empty when none is, filled when some are.</summary>
+    private System.Windows.Forms.VisualStyles.CheckBoxState HeaderBoxState()
+    {
+        var stamps = _config.ActiveWanted;
+        var ticked = stamps.Count(s => s.Include);
+        return ticked == 0 ? System.Windows.Forms.VisualStyles.CheckBoxState.UncheckedNormal
+            : ticked == stamps.Count ? System.Windows.Forms.VisualStyles.CheckBoxState.CheckedNormal
+            : System.Windows.Forms.VisualStyles.CheckBoxState.MixedNormal;
+    }
+
+    private void wantedGrid_CellPainting(object? sender, DataGridViewCellPaintingEventArgs e)
+    {
+        if (e.RowIndex != -1 || e.ColumnIndex != wantedIncludeColumn.Index || e.Graphics is null || e.CellStyle is null) return;
+        e.Paint(e.CellBounds, DataGridViewPaintParts.Background | DataGridViewPaintParts.Border);
+        var state = HeaderBoxState();
+        var box = CheckBoxRenderer.GetGlyphSize(e.Graphics, state);
+        var gap = HeaderBoxGap * DeviceDpi / Theme.StandardDpi;
+        var at = new Point(e.CellBounds.Left + gap, e.CellBounds.Top + (e.CellBounds.Height - box.Height) / 2);
+        CheckBoxRenderer.DrawCheckBox(e.Graphics, at, state);
+        var textArea = Rectangle.FromLTRB(at.X + box.Width + gap, e.CellBounds.Top, e.CellBounds.Right, e.CellBounds.Bottom);
+        TextRenderer.DrawText(e.Graphics, wantedIncludeColumn.HeaderText, e.CellStyle.Font, textArea, e.CellStyle.ForeColor,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        e.Handled = true;
+    }
+
+    /// <summary>The heading's box ticks the whole list, or unticks it when everything is already ticked.</summary>
+    private void wantedGrid_ColumnHeaderMouseClick(object? sender, DataGridViewCellMouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left || e.ColumnIndex != wantedIncludeColumn.Index) return;
+        SetAllTicks(HeaderBoxState() != System.Windows.Forms.VisualStyles.CheckBoxState.CheckedNormal);
     }
 
     // ---- wanted lists --------------------------------------------------------------
@@ -394,7 +470,7 @@ public partial class MainForm : Form
         var custom = active is null;
         foreach (var control in new Control[] { countryLabel, countryBox, numberLabel, numberBox, notesLabel, notesBox, addWantedButton, updateWantedButton, removeWantedButton })
             control.Visible = custom;
-        copyToCustomButton.Visible = checklistHintLabel.Visible = removeListLink.Visible = !custom;
+        copyToCustomButton.Visible = checklistHintLabel.Visible = removeListLink.Visible = wantedCustomColumn.Visible = !custom;
         wantedHintLabel.Text = custom ? CustomListHint : ChecklistHint;
         wantedCountryColumn.Width = (custom ? CountryColumnWidth : ChecklistCountryColumnWidth) * DeviceDpi / Theme.StandardDpi;
     }
@@ -432,10 +508,6 @@ public partial class MainForm : Form
         if (ChangeLists(c => c.ActiveList = name))
             Log($"List in use: {(name.Length == 0 ? CustomListName : name)}. Run a search to see its listings.");
     }
-
-    private void tickAllButton_Click(object sender, EventArgs e) => SetAllTicks(true);
-
-    private void untickAllButton_Click(object sender, EventArgs e) => SetAllTicks(false);
 
     private void SetAllTicks(bool include)
     {

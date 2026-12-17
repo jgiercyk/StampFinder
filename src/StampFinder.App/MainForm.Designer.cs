@@ -43,8 +43,6 @@ partial class MainForm
         this.listPanel = new System.Windows.Forms.Panel();
         this.listLabel = new System.Windows.Forms.Label();
         this.listBox = new System.Windows.Forms.ComboBox();
-        this.tickAllButton = new System.Windows.Forms.Button();
-        this.untickAllButton = new System.Windows.Forms.Button();
         this.importListLink = new System.Windows.Forms.LinkLabel();
         this.removeListLink = new System.Windows.Forms.LinkLabel();
         this.copyToCustomButton = new System.Windows.Forms.Button();
@@ -68,6 +66,7 @@ partial class MainForm
         this.wantedGrid = new System.Windows.Forms.DataGridView();
         this.wantedIncludeColumn = new System.Windows.Forms.DataGridViewCheckBoxColumn();
         this.wantedCountryColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+        this.wantedCustomColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.wantedNumberColumn = new System.Windows.Forms.DataGridViewLinkColumn();
         this.wantedNotesColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.wantedHintLabel = new System.Windows.Forms.Label();
@@ -431,7 +430,7 @@ partial class MainForm
         //
         this.mainSplit.Panel2.Controls.Add(this.rightSplit);
         this.mainSplit.Size = new System.Drawing.Size(1184, 648);
-        this.mainSplit.SplitterDistance = 330;
+        this.mainSplit.SplitterDistance = 470;
         this.mainSplit.TabIndex = 2;
         //
         // leftTabs
@@ -471,6 +470,7 @@ partial class MainForm
             this.wantedIncludeColumn,
             this.wantedCountryColumn,
             this.wantedNumberColumn,
+            this.wantedCustomColumn,
             this.wantedNotesColumn});
         this.wantedGrid.Dock = System.Windows.Forms.DockStyle.Fill;
         this.wantedGrid.Location = new System.Drawing.Point(3, 27);
@@ -484,10 +484,16 @@ partial class MainForm
         this.wantedGrid.CellValueChanged += new System.Windows.Forms.DataGridViewCellEventHandler(this.wantedGrid_CellValueChanged);
         this.wantedGrid.CurrentCellDirtyStateChanged += new System.EventHandler(this.wantedGrid_CurrentCellDirtyStateChanged);
         this.wantedGrid.SelectionChanged += new System.EventHandler(this.wantedGrid_SelectionChanged);
+        this.wantedGrid.CellPainting += new System.Windows.Forms.DataGridViewCellPaintingEventHandler(this.wantedGrid_CellPainting);
+        this.wantedGrid.ColumnHeaderMouseClick += new System.Windows.Forms.DataGridViewCellMouseEventHandler(this.wantedGrid_ColumnHeaderMouseClick);
+        this.wantedGrid.SortCompare += new System.Windows.Forms.DataGridViewSortCompareEventHandler(this.wantedGrid_SortCompare);
+        this.wantedGrid.Sorted += new System.EventHandler(this.wantedGrid_Sorted);
         this.wantedIncludeColumn.HeaderText = "Search";
         this.wantedIncludeColumn.Name = "wantedIncludeColumn";
-        this.wantedIncludeColumn.ToolTipText = "Ticked stamps are included in searches";
-        this.wantedIncludeColumn.Width = 58;
+        this.wantedIncludeColumn.Resizable = System.Windows.Forms.DataGridViewTriState.False;
+        this.wantedIncludeColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+        this.wantedIncludeColumn.ToolTipText = "Ticked stamps are included in searches. The box up here ticks or unticks the whole list.";
+        this.wantedIncludeColumn.Width = 82;
         this.wantedCountryColumn.HeaderText = "Country";
         this.wantedCountryColumn.Name = "wantedCountryColumn";
         this.wantedCountryColumn.ReadOnly = true;
@@ -495,9 +501,16 @@ partial class MainForm
         this.wantedNumberColumn.HeaderText = "Scott #";
         this.wantedNumberColumn.Name = "wantedNumberColumn";
         this.wantedNumberColumn.ReadOnly = true;
+        this.wantedNumberColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.Automatic;
         this.wantedNumberColumn.ToolTipText = "Click a number to see pictures of the stamp";
         this.wantedNumberColumn.TrackVisitedState = false;
         this.wantedNumberColumn.Width = 80;
+        this.wantedCustomColumn.DefaultCellStyle = new System.Windows.Forms.DataGridViewCellStyle { Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter };
+        this.wantedCustomColumn.HeaderText = "Mine";
+        this.wantedCustomColumn.Name = "wantedCustomColumn";
+        this.wantedCustomColumn.ReadOnly = true;
+        this.wantedCustomColumn.ToolTipText = "A check mark means the stamp is already on your custom list";
+        this.wantedCustomColumn.Width = 56;
         this.wantedNotesColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
         this.wantedNotesColumn.HeaderText = "Notes";
         this.wantedNotesColumn.Name = "wantedNotesColumn";
@@ -514,14 +527,12 @@ partial class MainForm
         //
         this.listPanel.Controls.Add(this.listLabel);
         this.listPanel.Controls.Add(this.listBox);
-        this.listPanel.Controls.Add(this.tickAllButton);
-        this.listPanel.Controls.Add(this.untickAllButton);
         this.listPanel.Controls.Add(this.importListLink);
         this.listPanel.Controls.Add(this.removeListLink);
         this.listPanel.Dock = System.Windows.Forms.DockStyle.Top;
         this.listPanel.Location = new System.Drawing.Point(3, 3);
         this.listPanel.Name = "listPanel";
-        this.listPanel.Size = new System.Drawing.Size(316, 86);
+        this.listPanel.Size = new System.Drawing.Size(316, 58);
         this.listPanel.TabIndex = 3;
         //
         // listLabel
@@ -545,30 +556,10 @@ partial class MainForm
         this.toolTip.SetToolTip(this.listBox, "The wanted list in use. Searches and results use this list only.");
         this.listBox.SelectedIndexChanged += new System.EventHandler(this.listBox_SelectedIndexChanged);
         //
-        // tickAllButton
-        //
-        this.tickAllButton.Location = new System.Drawing.Point(4, 32);
-        this.tickAllButton.Name = "tickAllButton";
-        this.tickAllButton.Size = new System.Drawing.Size(84, 26);
-        this.tickAllButton.TabIndex = 2;
-        this.tickAllButton.Text = "Tick All";
-        this.toolTip.SetToolTip(this.tickAllButton, "Tick every stamp on this list for searching");
-        this.tickAllButton.Click += new System.EventHandler(this.tickAllButton_Click);
-        //
-        // untickAllButton
-        //
-        this.untickAllButton.Location = new System.Drawing.Point(94, 32);
-        this.untickAllButton.Name = "untickAllButton";
-        this.untickAllButton.Size = new System.Drawing.Size(84, 26);
-        this.untickAllButton.TabIndex = 3;
-        this.untickAllButton.Text = "Untick All";
-        this.toolTip.SetToolTip(this.untickAllButton, "Untick every stamp on this list");
-        this.untickAllButton.Click += new System.EventHandler(this.untickAllButton_Click);
-        //
         // importListLink
         //
         this.importListLink.AutoSize = true;
-        this.importListLink.Location = new System.Drawing.Point(4, 64);
+        this.importListLink.Location = new System.Drawing.Point(4, 36);
         this.importListLink.Name = "importListLink";
         this.importListLink.TabIndex = 4;
         this.importListLink.TabStop = true;
@@ -579,7 +570,7 @@ partial class MainForm
         // removeListLink
         //
         this.removeListLink.AutoSize = true;
-        this.removeListLink.Location = new System.Drawing.Point(124, 64);
+        this.removeListLink.Location = new System.Drawing.Point(124, 36);
         this.removeListLink.Name = "removeListLink";
         this.removeListLink.TabIndex = 5;
         this.removeListLink.TabStop = true;
@@ -605,7 +596,7 @@ partial class MainForm
         this.checklistHintLabel.Name = "checklistHintLabel";
         this.checklistHintLabel.Size = new System.Drawing.Size(308, 54);
         this.checklistHintLabel.TabIndex = 10;
-        this.checklistHintLabel.Text = "A checklist is not edited here. To keep a stamp on your own list, select it (Ctrl or Shift for several) and copy it to the custom list.";
+        this.checklistHintLabel.Text = "A check mark under Mine = already on your custom list. To add others, select them (Ctrl or Shift for several) and copy.";
         this.checklistHintLabel.Visible = false;
         //
         // wantedPanel
@@ -1204,8 +1195,6 @@ partial class MainForm
     private System.Windows.Forms.Panel listPanel;
     private System.Windows.Forms.Label listLabel;
     private System.Windows.Forms.ComboBox listBox;
-    private System.Windows.Forms.Button tickAllButton;
-    private System.Windows.Forms.Button untickAllButton;
     private System.Windows.Forms.LinkLabel importListLink;
     private System.Windows.Forms.LinkLabel removeListLink;
     private System.Windows.Forms.Button copyToCustomButton;
@@ -1230,6 +1219,7 @@ partial class MainForm
     private System.Windows.Forms.DataGridViewCheckBoxColumn wantedIncludeColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn wantedCountryColumn;
     private System.Windows.Forms.DataGridViewLinkColumn wantedNumberColumn;
+    private System.Windows.Forms.DataGridViewTextBoxColumn wantedCustomColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn wantedNotesColumn;
     private System.Windows.Forms.Label wantedHintLabel;
     private System.Windows.Forms.Button updateWantedButton;
