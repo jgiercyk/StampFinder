@@ -41,6 +41,8 @@ public static class ListingCountry
 
         // A short all-capital name ("UN", "GB") is also an everyday word in lower case, so it must be written that way.
         static bool Names(string text, string name) => TopicSuggester.IndexOfWord(text, name, caseSensitive: name.ToUpperInvariant() == name) >= 0;
+        // "CHINA TAIWAN Sc#3851" is Taiwan's: such a name for another country rules the listing out.
+        if (settings.CountryNamesThatDecide.Any(d => Names(title, d) && !names.Contains(d, StringComparer.OrdinalIgnoreCase))) return false;
         var inTitle = names.Any(n => Names(title, n));
         if (filedAtHome) return inTitle && !settings.HomeCountryNames.Any(h => Names(title, h));
         return inTitle || names.Any(n => categories.Any(c => StartsWithName(c, n)));

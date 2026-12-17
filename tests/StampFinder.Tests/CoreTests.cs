@@ -159,6 +159,9 @@ public class ScottNumberTests
     [InlineData("US Cachet - Colorano #1984", "1984", true)]
     [InlineData("US 1987-1988 year sets", "1987", false)]
     [InlineData("Scott 3000 MNH", "3000", true)]
+    [InlineData("CHINA Prc #1998-1999, J115, 1985  release on Governor Lin over opium war, MNH", "1985", false)]
+    [InlineData("Commemorative cover, PRC, Hanicapped census, Scott #B6, 1987", "1987", false)]
+    [InlineData("US Scott 367 368 370 Stamp Lot Used", "370", true)]
     public void Mention_requires_a_whole_token(string title, string number, bool expected) =>
         Assert.Equal(expected, ScottNumber.IsMentionedIn(title, number));
 
@@ -287,6 +290,10 @@ public class SearchRunnerTests
 
         // Lists are typed in either case ("4546G"); a plain number has no set.
         Assert.Equal("4546", ScottNumber.SetOf("4546G", Make.FastSettings));
+        Assert.Equal("4546", ScottNumber.SetOf("4546g", Make.FastSettings));
+        // A capital A to D is how Scott numbers a stamp of its own: Maldives 1867A is not part of 1867.
+        Assert.Null(ScottNumber.SetOf("1867A", Make.FastSettings));
+        Assert.Null(ScottNumber.SetOf("631D", Make.FastSettings));
         Assert.Equal("C3", ScottNumber.SetOf("C3a", Make.FastSettings));
         Assert.Null(ScottNumber.SetOf("4546", Make.FastSettings));
         Assert.Null(ScottNumber.SetOf("17T1", Make.FastSettings));
@@ -1364,6 +1371,64 @@ public class TopicSuggesterTests
     public void Page_address_carries_the_word_and_page() =>
         Assert.Equal("https://www.mysticstamp.com/shop/?tab=products&search_query=amateur%20radio&productsPage=2",
             TopicSuggester.PageUrl(Settings, " amateur radio ", 2).AbsoluteUri);
+}
+
+public class ReportedPandaResultTests
+{
+    private static readonly AppSettings Settings = new();
+    private static Listing Found(long id, string wantedKey, string itemKey, string title) =>
+        new() { Id = id, Site = "hipstamp.com", WantedKey = wantedKey, ItemKey = itemKey, Title = title };
+
+    [Fact]
+    public void A_listing_found_for_several_stamps_is_shown_once_under_the_stamp_it_names()
+    {
+        var wanted = new[]
+        {
+            new WantedStamp { Country = "China", Number = "1983" }, new WantedStamp { Country = "China", Number = "1987" },
+            new WantedStamp { Country = "China", Number = "1987a" },
+        };
+        var listings = new[]
+        {
+            Found(1, "CHINA 1987A", "item/1", "PRC China SC# 1987 Panda mini-sheet MNH"),
+            Found(2, "CHINA 1987", "item/1", "PRC China SC# 1987 Panda mini-sheet MNH"),
+            Found(3, "CHINA 1987", "item/2", "CHINA, PRC Scott 1983-1987 Giant Panda set"),
+            Found(4, "CHINA 1983", "item/2", "CHINA, PRC Scott 1983-1987 Giant Panda set"),
+            Found(5, "CHINA 1987A", "item/2", "CHINA, PRC Scott 1983-1987 Giant Panda set"),
+            Found(6, "CHINA 1987A", "item/3", "China Scott 1987a souvenir sheet"),
+        };
+
+        var shown = ListingDuplicates.Distinct(listings, wanted);
+
+        // item/1 names 1987, not 1987a; item/2 names both ends of the set, so the first on the list has it.
+        Assert.Equal(new long[] { 2, 4, 6 }, shown.Select(l => l.Id));
+    }
+
+    [Theory]
+    [InlineData("Maldives 1993 - Panda Bears - Souvenir Stamp Sheet - Scott #1867A", "Maldive Islands #172-186, Complete Set(15), 1966, SeaShells", false)]
+    [InlineData("China PRC 1963 S59 (3-3) Giant Panda 8f Scott 709 Used", "China 1946 Sc#709- DR. SUN Surcharge", false)]
+    // A few years apart is the same stamp: catalogues and sellers disagree, and overprints are dated later.
+    [InlineData("Laos 1991 Sc # 336 Panda s/s", "Laos Scott 336 Souvenir Sheet (1981) Mint NH", true)]
+    [InlineData("CHINA-1985-SC.1987a.-Overprinted,PANDA HOLOGRAM", "CHINA PRC Sc#1987a S/S 1996 PJZ-4 Giant Panda Ovpt. MNH", true)]
+    // No year on one side, a catalogue number, a run of numbers or a catalogue's year say nothing.
+    [InlineData("1985 China, People's Republic of", "China (PRC) #1987 MNH", true)]
+    [InlineData("Giant Panda", "Maldive Islands 1966 SC 186", true)]
+    [InlineData("1993 Maldives", "Maldives Scott 1966 and #1867 MNH", true)]
+    [InlineData("1985 China, People's Republic of", "China Scott 1960-1962 set", true)]
+    [InlineData("Australia Sc# 1459 Koala & Panda pair 1995", "Australia #1459 used 2026 SCV = $2.25", true)]
+    public void A_listing_from_another_era_is_not_the_wanted_stamp(string notes, string title, bool expected) =>
+        Assert.Equal(expected, IssueYear.Fits(title, new WantedStamp { Country = "X", Number = "1", Notes = notes }, Settings));
+
+    [Fact]
+    public void Taiwan_named_anywhere_in_a_title_decides_the_country()
+    {
+        var taiwan = new FoundItem("k", "https://example.com/1", "CHINA TAIWAN Sc#3851 S/S 2009 Giant Pandas Arriving At Taipei Zoo MNH", "", Format: "Asia > Stamps > Taiwan");
+        Assert.Equal("Taiwan", TopicSuggester.CountryOf(taiwan, Settings));
+        Assert.False(ListingCountry.Fits(taiwan, new WantedStamp { Country = "China", Number = "3851" }, Settings));
+        Assert.True(ListingCountry.Fits(taiwan, new WantedStamp { Country = "Taiwan", Number = "3851" }, Settings));
+        // Hong Kong in another country's title is the subject, not the country.
+        var nevis = new FoundItem("k", "https://example.com/2", "Nevis 1997 - Hong Kong Pandas Bears - Souvenir Stamp Sheet - Scott #996 - MNH", "");
+        Assert.True(ListingCountry.Fits(nevis, new WantedStamp { Country = "Nevis", Number = "996" }, Settings));
+    }
 }
 
 public class ListingCountryTests

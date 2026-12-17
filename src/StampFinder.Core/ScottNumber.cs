@@ -25,10 +25,11 @@ public static class ScottNumber
 
     // Not part of a longer token, a price or a decimal, an auction's "Lot 65", or a count ("set of 6", "4 x 2").
     private const string NotBefore = @"(?<![A-Za-z0-9$])(?<!\d[.,])(?<!\blot\s*#?\s*)(?<!\b(?:of|x)\s+)";
-    // Not part of a longer token or a decimal, and not counting something ("6 stamps", "2 values").
-    private const string NotAfter = @"(?![A-Za-z0-9])(?![.,]\d)(?!\s+(?:stamps?|values?|pieces|pcs|different)\b)";
-    // "Scott", "Sc", "#" or "No." and any run of other numbers it introduces ("Scott 1983-1987", "#2706, 2707").
-    private const string CatalogueMarkerBefore = @"(?<=(?<![A-Za-z])(?:scott|sc\.?|#|no\.)\s*#?\s*(?:[A-Za-z]{0,3}\d+[A-Za-z]?\s*(?:[-\u2013,/&]|and|to)\s*#?\s*)*)";
+    // Not part of a longer token or a decimal, and not counting something ("6 stamps", "2 values"; "370 stamp" names one).
+    private const string NotAfter = @"(?![A-Za-z0-9])(?![.,]\d)(?!\s+(?:stamps|values|pieces|pcs|different)\b)";
+    // "Scott", "Sc", "#" or "No." and any run of plain numbers it introduces ("Scott 1983-1987", "#2706, 2707");
+    // another kind of number in between ("#1998-1999, J115, 1985") ends the run, and what follows is a year.
+    private const string CatalogueMarkerBefore = @"(?<=(?<![A-Za-z])(?:scott|sc\.?|#|no\.)\s*#?\s*(?:\d+[A-Za-z]?\s*(?:[-\u2013,/&]|and|to)\s*#?\s*)*)";
 
     /// <summary>
     /// True when the text mentions the number as a whole token: "65" matches "Scott #65"
@@ -51,7 +52,7 @@ public static class ScottNumber
     public static string? SetOf(string? number, AppSettings settings)
     {
         if (!settings.SearchSetOfLetteredNumber || string.IsNullOrWhiteSpace(number)) return null;
-        var match = Regex.Match(number.Trim(), settings.SetMemberNumberPattern, RegexOptions.CultureInvariant, MatchTimeout);
+        var match = Regex.Match(number.Trim(), settings.SetMemberPattern, RegexOptions.CultureInvariant, MatchTimeout);
         return match.Success && match.Groups[1].Value.Length > 0 ? match.Groups[1].Value : null;
     }
 

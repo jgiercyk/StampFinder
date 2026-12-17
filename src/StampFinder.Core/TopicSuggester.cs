@@ -115,6 +115,9 @@ public static class TopicSuggester
         if (categories.Any(c => settings.HomeCountryNames.Contains(c, StringComparer.OrdinalIgnoreCase))) return settings.DefaultCountry;
 
         var title = listing.Title ?? "";
+        var deciding = settings.CountryNamesThatDecide.FirstOrDefault(n => IndexOfWord(title, n, caseSensitive: false) >= 0);
+        if (deciding is not null)
+            return settings.TopicCountryNames.Contains(deciding, StringComparer.OrdinalIgnoreCase) ? deciding : CountryWithOtherName(deciding, settings) ?? deciding;
         (int At, int Length, string Country)? first = null;
         void Consider(string name, string country, bool caseSensitive)
         {
@@ -136,6 +139,11 @@ public static class TopicSuggester
         }
         return null;
     }
+
+    private static string? CountryWithOtherName(string name, AppSettings settings) =>
+        settings.CountryOtherNames.Where(p => settings.TopicCountryNames.Contains(p.Key, StringComparer.OrdinalIgnoreCase)
+                                              && p.Value.Contains(name, StringComparer.OrdinalIgnoreCase))
+            .Select(p => p.Key).FirstOrDefault();
 
     /// <summary>Where a word or phrase stands on its own in the text (not inside a longer word); -1 when it does not.</summary>
     internal static int IndexOfWord(string text, string word, bool caseSensitive)

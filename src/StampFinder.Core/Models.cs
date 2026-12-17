@@ -200,17 +200,33 @@ public sealed class AppSettings
     public List<string> TopicCountryNames { get; set; } = new() { "Afghanistan", "Aland", "Albania", "Algeria", "Andorra", "Angola", "Anguilla", "Antigua", "Argentina", "Armenia", "Aruba", "Ascension", "Australia", "Austria", "Azerbaijan", "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Barbuda", "Belarus", "Belgium", "Belize", "Benin", "Bermuda", "Bhutan", "Bolivia", "Bosnia", "Botswana", "Brazil", "British Antarctic Territory", "British Virgin Islands", "Brunei", "Bulgaria", "Burkina Faso", "Burma", "Burundi", "Cambodia", "Cameroon", "Cameroun", "Canada", "Cape Verde", "Cayman Islands", "Central African Republic", "Ceylon", "Chad", "Chile", "China", "Christmas Island", "Cocos Islands", "Colombia", "Comoro Islands", "Comoros", "Congo", "Cook Islands", "Costa Rica", "Croatia", "Cuba", "Curacao", "Cyprus", "Czech Republic", "Czechoslovakia", "Dahomey", "Denmark", "Djibouti", "Dominica", "Dominican Republic", "Ecuador", "Egypt", "El Salvador", "Equatorial Guinea", "Eritrea", "Estonia", "Ethiopia", "Falkland Islands", "Faroe Islands", "Fiji", "Finland", "France", "French Polynesia", "French Southern and Antarctic Territories", "Gabon", "Gambia", "Georgia", "Germany", "Ghana", "Gibraltar", "Great Britain", "Greece", "Greenland", "Grenada", "Guatemala", "Guernsey", "Guinea", "Guinea-Bissau", "Guyana", "Haiti", "Honduras", "Hong Kong", "Hungary", "Iceland", "India", "Indonesia", "Iran", "Iraq", "Ireland", "Isle of Man", "Israel", "Italy", "Ivory Coast", "Jamaica", "Japan", "Jersey", "Jordan", "Kazakhstan", "Kenya", "Kiribati", "Korea", "Kuwait", "Kyrgyzstan", "Laos", "Latvia", "Lebanon", "Lesotho", "Liberia", "Libya", "Liechtenstein", "Lithuania", "Luxembourg", "Macao", "Macau", "Macedonia", "Madagascar", "Malagasy", "Malawi", "Malaysia", "Maldives", "Mali", "Malta", "Marshall Islands", "Mauritania", "Mauritius", "Mexico", "Micronesia", "Moldova", "Monaco", "Mongolia", "Montenegro", "Montserrat", "Morocco", "Mozambique", "Namibia", "Nauru", "Nepal", "Netherlands", "Netherlands Antilles", "Nevis", "New Caledonia", "New Zealand", "Nicaragua", "Niger", "Nigeria", "Niue", "Norfolk Island", "North Korea", "Norway", "Oman", "Pakistan", "Palau", "Panama", "Papua New Guinea", "Paraguay", "Peru", "Philippines", "Pitcairn Islands", "Poland", "Portugal", "Qatar", "Rhodesia", "Romania", "Russia", "Rwanda", "Samoa", "San Marino", "Saudi Arabia", "Senegal", "Serbia", "Seychelles", "Sierra Leone", "Singapore", "Slovakia", "Slovenia", "Solomon Islands", "Somalia", "South Africa", "South Korea", "Soviet Union", "Spain", "Sri Lanka", "St. Helena", "St. Kitts", "St. Lucia", "St. Vincent", "Sudan", "Suriname", "Surinam", "Swaziland", "Sweden", "Switzerland", "Syria", "Taiwan", "Tajikistan", "Tanzania", "Thailand", "Togo", "Tonga", "Trinidad", "Tristan da Cunha", "Tunisia", "Turkey", "Turkmenistan", "Turks and Caicos", "Tuvalu", "Uganda", "Ukraine", "United Arab Emirates", "United Nations", "Upper Volta", "Uruguay", "USSR", "Uzbekistan", "Vanuatu", "Vatican City", "Vatican", "Venezuela", "Vietnam", "Wallis and Futuna", "Yemen", "Yugoslavia", "Zaire", "Zambia", "Zimbabwe" };
 
     /// <summary>
-    /// A wanted number that ends in a letter is one stamp of a set ("4546g" is in the set
+    /// A wanted number that ends in a set member's letter is one stamp of a set ("4546g" is in the set
     /// "4546"): the set is searched for too, and a listing that names the set is kept as a Collection.
     /// </summary>
     public bool SearchSetOfLetteredNumber { get; set; } = true;
 
     /// <summary>
-    /// What a set member's number looks like; group 1 is the set's number. Either case: Scott
-    /// writes a set member small ("4546g") and a stamp of its own capital ("1867A"), but
-    /// wanted lists are typed both ways, so the case cannot tell them apart.
+    /// What a set member's number looks like; group 1 is the set's number. Scott writes a set
+    /// member with a small letter ("4546g") and gives a stamp of its own a capital, nearly always
+    /// A to D ("1867A"). Wanted lists are also typed in capitals ("4546G"), so a capital from E on
+    /// is taken as a set member and a capital A to D is not.
     /// </summary>
-    public string SetMemberNumberPattern { get; set; } = @"^([A-Za-z0-9]*\d)[A-Za-z]{1,2}$";
+    public string SetMemberPattern { get; set; } = @"^([A-Za-z0-9]*\d)(?:[a-z]{1,2}|[E-Z])$";
+
+    /// <summary>
+    /// Keep a found listing only when its year can be the wanted stamp's (see IssueYear): the
+    /// years in the stamp's notes against the years in the title, this many years apart at most.
+    /// Wide on purpose: sellers and catalogues disagree by a few years on the same stamp, and a
+    /// reprint or overprint is dated later; only another era's stamp is ruled out.
+    /// </summary>
+    public bool MatchIssueYear { get; set; } = true;
+    public int IssueYearTolerance { get; set; } = 15;
+
+    /// <summary>
+    /// Countries whose name in a title decides, wherever it stands: "CHINA TAIWAN Sc#3851" is a
+    /// Taiwan stamp, not a China one, and Scott numbers the two separately.
+    /// </summary>
+    public List<string> CountryNamesThatDecide { get; set; } = new() { "Taiwan", "Formosa" };
 
     /// <summary>
     /// Keep a found listing only when it is a stamp of the wanted country (see ListingCountry):

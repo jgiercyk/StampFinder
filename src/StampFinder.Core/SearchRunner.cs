@@ -73,7 +73,7 @@ public sealed class SearchRunner
         if (!own.Success || ScottNumber.SetOf(stamp.Number, _settings) is not { } set) return own;
 
         await Task.Delay(_settings.DelayBetweenRequestsMs, ct).ConfigureAwait(false);
-        var whole = await SearchNumberAsync(site, stamp, new WantedStamp { Country = stamp.Country, Number = set }, ct).ConfigureAwait(false);
+        var whole = await SearchNumberAsync(site, stamp, new WantedStamp { Country = stamp.Country, Number = set, Notes = stamp.Notes }, ct).ConfigureAwait(false);
         if (!whole.Success) return Failed(site, stamp, $"the search for its set {set} failed: {whole.Error}");
 
         var seen = own.Items.Select(i => i.ItemKey).ToHashSet();
@@ -142,7 +142,8 @@ public sealed class SearchRunner
 
     private bool Fits(SiteConfig site, WantedStamp stamp, FoundItem item) =>
         (!site.RequireNumberInTitle || ScottNumber.IsMentionedIn(item.Title, stamp.Number) || ScottNumber.NamesOnlyTheSetOf(item.Title, stamp.Number, _settings))
-        && (!_settings.MatchListingCountry || ListingCountry.Fits(item, stamp, _settings));
+        && (!_settings.MatchListingCountry || ListingCountry.Fits(item, stamp, _settings))
+        && (!_settings.MatchIssueYear || IssueYear.Fits(item.Title, stamp, _settings));
 
     private static PairOutcome Failed(SiteConfig site, WantedStamp stamp, string error) =>
         new() { Site = site.Name, WantedKey = stamp.Key, Success = false, Error = error };

@@ -946,6 +946,17 @@ public partial class MainForm : Form
 
     // ---- results -------------------------------------------------------------------
 
+    /// <summary>
+    /// The saved listings that can be shown: for ticked stamps, not an unwanted kind of item
+    /// (baseball cards...), and each listing once even when it was found for several stamps.
+    /// </summary>
+    private List<Listing> ShowableListings()
+    {
+        var ticked = _config.ActiveWanted.Where(w => w.Include).Select(w => w.Key).ToHashSet();
+        return ListingDuplicates.Distinct(
+            _results.Listings.Where(l => ticked.Contains(l.WantedKey) && !_classifier.IsExcluded(l.Title)), _config.ActiveWanted);
+    }
+
     private void RefreshResults()
     {
         if (_searchCancel is not null)
@@ -960,7 +971,7 @@ public partial class MainForm : Form
         // Not shown or counted: listings for stamps unticked in the Search column, and unwanted
         // kinds of item (baseball cards...).
         var ticked = _config.ActiveWanted.Where(w => w.Include).Select(w => w.Key).ToHashSet();
-        var all = _results.Listings.Where(l => ticked.Contains(l.WantedKey) && !_classifier.IsExcluded(l.Title)).ToList();
+        var all = ShowableListings();
         var stamp = RefreshStampFilter();
         var numbers = _config.ActiveWanted.GroupBy(w => w.Key).ToDictionary(g => g.Key, g => g.First().Number);
         var traits = all.ToDictionary(l => l, l => _classifier.Classify(l, WantedNumberOf(l, numbers)));
@@ -1244,8 +1255,7 @@ public partial class MainForm : Form
             return;
         }
 
-        var ticked = _config.ActiveWanted.Where(w => w.Include).Select(w => w.Key).ToHashSet();
-        var found = _results.Listings.Count(l => ticked.Contains(l.WantedKey) && !_classifier.IsExcluded(l.Title));
+        var found = ShowableListings().Count;
         var left = found - rows.Count;
         Log($"Exported {rows.Count} listing(s) to {dialog.FileName}.");
         var answer = MessageBox.Show(this,
