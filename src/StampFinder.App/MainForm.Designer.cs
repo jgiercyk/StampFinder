@@ -75,6 +75,7 @@ partial class MainForm
         this.wantedIncludeColumn = new System.Windows.Forms.DataGridViewCheckBoxColumn();
         this.wantedCountryColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.wantedNumberColumn = new System.Windows.Forms.DataGridViewLinkColumn();
+        this.wantedListingsColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.wantedNotesColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
         this.wantedHintLabel = new System.Windows.Forms.Label();
         this.updateWantedButton = new System.Windows.Forms.Button();
@@ -510,6 +511,7 @@ partial class MainForm
             this.wantedIncludeColumn,
             this.wantedCountryColumn,
             this.wantedNumberColumn,
+            this.wantedListingsColumn,
             this.wantedNotesColumn});
         this.wantedGrid.Dock = System.Windows.Forms.DockStyle.Fill;
         this.wantedGrid.Location = new System.Drawing.Point(3, 27);
@@ -544,6 +546,13 @@ partial class MainForm
         this.wantedNumberColumn.ToolTipText = "Click a number to see pictures of the stamp";
         this.wantedNumberColumn.TrackVisitedState = false;
         this.wantedNumberColumn.Width = 80;
+        this.wantedListingsColumn.DefaultCellStyle = new System.Windows.Forms.DataGridViewCellStyle { Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter };
+        this.wantedListingsColumn.HeaderText = "Listings";
+        this.wantedListingsColumn.Name = "wantedListingsColumn";
+        this.wantedListingsColumn.ReadOnly = true;
+        this.wantedListingsColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.Automatic;
+        this.wantedListingsColumn.ToolTipText = "How many listings the last searches found for the stamp. NA = every enabled website was searched and none has it. Blank = not searched yet. Click to sort by scarcity.";
+        this.wantedListingsColumn.Width = 66;
         this.wantedNotesColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
         this.wantedNotesColumn.HeaderText = "Notes";
         this.wantedNotesColumn.Name = "wantedNotesColumn";
@@ -1326,6 +1335,7 @@ partial class MainForm
     private System.Windows.Forms.DataGridViewLinkColumn wantedNumberColumn;
     private System.Windows.Forms.Label countryFilterLabel;
     private System.Windows.Forms.ComboBox countryFilterBox;
+    private System.Windows.Forms.DataGridViewTextBoxColumn wantedListingsColumn;
     private System.Windows.Forms.DataGridViewTextBoxColumn wantedNotesColumn;
     private System.Windows.Forms.Label wantedHintLabel;
     private System.Windows.Forms.Button updateWantedButton;

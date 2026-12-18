@@ -52,6 +52,12 @@ dotnet test
      numbers you added from other websites and your ticks stay; a number you removed by hand
      that Mystic still lists comes back. If the catalogue cannot be read in full, the list is
      left exactly as it was and the window says so.
+   - **Listings column**: how many listings the last searches found for each ticked stamp, so
+     scarce stamps stand out. **NA** means not available: every enabled website answered a
+     search for the stamp and none has it. That is a different answer from 1, and from a
+     blank, which means not known yet (the stamp is unticked, was never searched, or a website
+     failed for it). A lot found for several of your stamps counts for each. Click the
+     heading to sort by scarcity: NA first, then fewest listings.
    - **The tick box in the Search heading** ticks every stamp on the list in use, or unticks
      them all when every one is already ticked. It shows a filled box when only some are ticked.
      When a country is chosen (below), the box works on that country's stamps only.

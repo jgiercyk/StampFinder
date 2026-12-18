@@ -29,6 +29,10 @@ public partial class MainForm : Form
     private const string ExportNewHeading = "New";
     private const string ExportLinkHeading = "Link";
     private const string SuggestedListSource = "Topic suggestions";
+    private const string NoneFoundTip = "Not available: every enabled website was searched for this stamp and none has it listed.";
+    private const string ListedTip = "Listings the last searches found for this stamp, counting lots that also hold other stamps on your list.";
+    private const string ListedSoFarTip = "Listings found so far. Not every enabled website has answered a search for this stamp yet.";
+    private const string NotSearchedTip = "Not known yet: not every enabled website has answered a search for this stamp.";
     private const string OnCustomListTip = "Already on your custom list";
     private const int HeaderBoxGap = 6;                   // space either side of the tick box in the Search heading
     private const int CountryColumnWidth = 62;            // room for a short code such as US
@@ -488,7 +492,7 @@ public partial class MainForm : Form
         var onCustom = checklist ? _config.Wanted.Select(w => w.Key).ToHashSet() : new HashSet<string>();
         foreach (var stamp in ShownWanted().OrderBy(w => w.Country).ThenBy(w => w.Number, new NaturalComparer()))
         {
-            var index = wantedGrid.Rows.Add(stamp.Include, stamp.Country, stamp.Number, stamp.Notes);
+            var index = wantedGrid.Rows.Add(stamp.Include, stamp.Country, stamp.Number, "", stamp.Notes);
             var row = wantedGrid.Rows[index];
             row.Tag = stamp;
             if (!onCustom.Contains(stamp.Key)) continue;
@@ -497,9 +501,48 @@ public partial class MainForm : Form
             row.DefaultCellStyle.SelectionBackColor = Theme.OwnedSelected;
             row.Cells[wantedCountryColumn.Index].ToolTipText = row.Cells[wantedNumberColumn.Index].ToolTipText = OnCustomListTip;
         }
+        ShowAvailability();
         ApplyWantedSort();
         wantedGrid.ClearSelection();
         _refreshingWanted = false;
+    }
+
+    /// <summary>
+    /// Fills the Listings column from the saved results: a count, the "none anywhere" mark when
+    /// every enabled website answered and had none, or nothing while that is not known. A lot
+    /// found for several stamps counts for each of them (the results show it once). Returns
+    /// true when a cell changed.
+    /// </summary>
+    private bool ShowAvailability()
+    {
+        var counts = _results.Listings.Where(l => !_classifier.IsExcluded(l.Title))
+            .GroupBy(l => l.WantedKey, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Select(l => l.Site + "|" + l.ItemKey).Distinct(StringComparer.OrdinalIgnoreCase).Count(), StringComparer.OrdinalIgnoreCase);
+        var sites = _config.Sites.Where(s => s.Enabled).Select(s => s.Name).ToList();
+        var changed = false;
+        foreach (DataGridViewRow row in wantedGrid.Rows)
+        {
+            if (row.Tag is not WantedStamp stamp) continue;
+            var availability = StampAvailability.Of(stamp, counts.GetValueOrDefault(stamp.Key), _results, sites);
+            var cell = row.Cells[wantedListingsColumn.Index];
+            var text = availability.State switch
+            {
+                AvailabilityState.Listed => availability.Listings.ToString(),
+                AvailabilityState.NoneFound => _config.Settings.NoListingsText,
+                _ => "",
+            };
+            changed |= !Equals(cell.Value, text);
+            cell.Value = text;
+            cell.Tag = availability;
+            cell.Style.Font = availability.State == AvailabilityState.NoneFound ? Theme.StrongFont : null;
+            cell.ToolTipText = availability.State switch
+            {
+                AvailabilityState.NoneFound => NoneFoundTip,
+                AvailabilityState.Listed => availability.EverySiteAsked ? ListedTip : ListedSoFarTip,
+                _ => stamp.Include ? NotSearchedTip : "",
+            };
+        }
+        return changed;
     }
 
     /// <summary>Puts the list back in the order the user last chose by clicking a heading (rows are rebuilt on every change).</summary>
@@ -519,11 +562,15 @@ public partial class MainForm : Form
         var natural = new NaturalComparer();
         var result =
             e.Column == wantedNumberColumn ? natural.Compare(a.Number, b.Number)
+            : e.Column == wantedListingsColumn ? ScarcityOf(e.RowIndex1).CompareTo(ScarcityOf(e.RowIndex2))
             : string.Compare(Convert.ToString(e.CellValue1), Convert.ToString(e.CellValue2), StringComparison.CurrentCultureIgnoreCase);
         if (result == 0) result = string.Compare(a.Country, b.Country, StringComparison.CurrentCultureIgnoreCase);
         e.SortResult = result != 0 ? result : natural.Compare(a.Number, b.Number);
         e.Handled = true;
     }
+
+    private long ScarcityOf(int rowIndex) =>
+        wantedGrid.Rows[rowIndex].Cells[wantedListingsColumn.Index].Tag is Availability availability ? StampAvailability.SortKey(availability) : long.MaxValue;
 
     private void wantedGrid_Sorted(object? sender, EventArgs e)
     {
@@ -1125,6 +1172,9 @@ public partial class MainForm : Form
             emptyLabel.Visible = true;
             return;
         }
+
+        // The counts beside the wanted stamps follow the results; re-sort only when the list is in scarcity order.
+        if (ShowAvailability() && wantedGrid.SortedColumn == wantedListingsColumn) ApplyWantedSort();
 
         // Not shown or counted: listings for stamps unticked in the Search column, and unwanted
         // kinds of item (baseball cards...).

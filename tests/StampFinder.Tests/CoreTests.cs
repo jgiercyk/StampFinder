@@ -2468,3 +2468,56 @@ public class CatalogTopicTests
         public void Report(string value) => _report(value);
     }
 }
+
+public class StampAvailabilityTests
+{
+    private static readonly string[] Sites = { "ebay.com", "hipstamp.com" };
+    private static WantedStamp Stamp(bool include = true) => new() { Country = "US", Number = "1T7", Include = include };
+
+    private static ResultsFile Searched(params string[] sites)
+    {
+        var results = new ResultsFile();
+        foreach (var site in sites) results.Searched[ResultMerger.PairKey(site, Stamp().Key)] = DateTime.UtcNow;
+        return results;
+    }
+
+    [Fact]
+    public void No_listing_after_every_website_answered_is_none_found()
+    {
+        var availability = StampAvailability.Of(Stamp(), 0, Searched("ebay.com", "HipStamp.com"), Sites);
+        Assert.Equal(AvailabilityState.NoneFound, availability.State);
+    }
+
+    [Theory]
+    [InlineData("")]              // never searched
+    [InlineData("ebay.com")]      // one website failed or has not been asked
+    public void No_listing_is_unknown_until_every_website_has_answered(string searched) =>
+        Assert.Equal(AvailabilityState.Unknown, StampAvailability.Of(Stamp(), 0, Searched(searched.Split(',', StringSplitOptions.RemoveEmptyEntries)), Sites).State);
+
+    [Fact]
+    public void One_listing_is_listed_not_none_and_says_whether_every_website_answered()
+    {
+        var partial = StampAvailability.Of(Stamp(), 1, Searched("ebay.com"), Sites);
+        var full = StampAvailability.Of(Stamp(), 1, Searched(Sites), Sites);
+        Assert.Equal((AvailabilityState.Listed, 1, false), (partial.State, partial.Listings, partial.EverySiteAsked));
+        Assert.Equal((AvailabilityState.Listed, 1, true), (full.State, full.Listings, full.EverySiteAsked));
+    }
+
+    [Fact]
+    public void An_unticked_stamp_and_a_setup_with_no_website_say_nothing()
+    {
+        Assert.Equal(AvailabilityState.Unknown, StampAvailability.Of(Stamp(include: false), 0, Searched(Sites), Sites).State);
+        Assert.Equal(AvailabilityState.Unknown, StampAvailability.Of(Stamp(), 0, Searched(Sites), Array.Empty<string>()).State);
+    }
+
+    [Fact]
+    public void Scarcity_order_is_none_found_then_fewest_listings_then_unknown()
+    {
+        var none = StampAvailability.Of(Stamp(), 0, Searched(Sites), Sites);
+        var one = StampAvailability.Of(Stamp(), 1, Searched(Sites), Sites);
+        var nine = StampAvailability.Of(Stamp(), 9, Searched(Sites), Sites);
+        var unknown = StampAvailability.Of(Stamp(), 0, Searched(), Sites);
+        var ordered = new[] { unknown, nine, none, one }.OrderBy(StampAvailability.SortKey).ToArray();
+        Assert.Equal(new[] { none, one, nine, unknown }, ordered);
+    }
+}

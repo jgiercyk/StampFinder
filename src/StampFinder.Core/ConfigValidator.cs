@@ -121,6 +121,7 @@ public static class ConfigValidator
         if (string.IsNullOrWhiteSpace(s.CatalogTopicFacetField) || string.IsNullOrEmpty(s.CatalogTopicSeparator) || !(s.CatalogTopicListNameFormat ?? "").Contains("{topic}", StringComparison.Ordinal))
             errors.Add("Settings.CatalogTopicFacetField and CatalogTopicSeparator must not be empty and CatalogTopicListNameFormat must contain {topic}.");
         if (s.CatalogTopicRoots is null || s.CatalogTopicRoots.Count == 0 || s.CatalogTopicRoots.Any(string.IsNullOrWhiteSpace)) errors.Add("Settings.CatalogTopicRoots must list at least one category.");
+        if (string.IsNullOrWhiteSpace(s.NoListingsText)) errors.Add("Settings.NoListingsText must not be empty.");
         if (s.CatalogTopicPageSize is < 1 or > 500) errors.Add("Settings.CatalogTopicPageSize must be 1-500.");
         if (s.CatalogTopicMaxPages is < 1 or > 1000) errors.Add("Settings.CatalogTopicMaxPages must be 1-1000.");
         if (s.CatalogTopicDelayMs is < 0 or > 600_000 || s.CatalogTopicCheckDelayMs is < 0 or > 600_000) errors.Add("Settings.CatalogTopicDelayMs and CatalogTopicCheckDelayMs must be 0-600000.");

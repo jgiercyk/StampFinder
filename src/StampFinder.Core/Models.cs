@@ -43,6 +43,9 @@ public sealed class AppSettings
     public int MaxResponseBytes { get; set; } = 5_000_000;
     public int MaxFailuresPerSite { get; set; } = 2;
     public int MaxLogLines { get; set; } = 500;
+
+    /// <summary>Shown beside a wanted stamp that every enabled website was searched for and none has listed.</summary>
+    public string NoListingsText { get; set; } = "NA";
     public int MaxLogFileBytes { get; set; } = 1_000_000;
     public string NewResultColor { get; set; } = "#FFF2A8";
 

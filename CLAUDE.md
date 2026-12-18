@@ -210,6 +210,12 @@ use that for any manual testing so real data is untouched):
   sets and are skipped. Mystic's catalogue is a shop's public listing, not ATA material: ATA
   checklists are never used to fill these lists.
 
+- **Listings column / scarcity** (`StampAvailability`, owner's rule 2026-12-18): zero listings
+  is shown as `NoListingsText` ("NA") and must never be confused with 1, nor with "not known".
+  NA is said only when every enabled website has a `ResultsFile.Searched` entry for the stamp
+  (a failure records none); otherwise the cell is blank. Counts are per stamp before
+  `ListingDuplicates.Distinct`, so a shared lot counts for each stamp it was found for.
+
 ## Ticking a range
 
 Every table with a tick-box column gets `TickRange.Attach(grid, column, apply)` (`src/StampFinder.App/TickRange.cs`): Space or the right-click menu ticks/unticks all highlighted rows. `apply` belongs to the form so a range is saved once (`MainForm.SetTicks`), not once per row, and the rows stay highlighted in place. A new tick table must attach it too. The Websites list is a short ListView and has none.
