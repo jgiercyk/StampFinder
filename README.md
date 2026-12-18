@@ -33,6 +33,18 @@ dotnet test
      stamps of that list. A checklist arrives with nothing ticked and is not edited here; you
      only tick what to search for. Importing the same checklist again replaces it and keeps your
      ticks. **Remove list** takes a checklist out of StampFinder (the spreadsheet is untouched).
+   - **Mystic topic...** (also File > List from a Mystic Topic...) makes a wanted list from a
+     topic of the Mystic Stamp Company catalogue. Open **US Stamps** or **Worldwide**, open the
+     categories below (for example US Stamps > Stamp Types, or Worldwide > Topical Stamps), pick
+     a topic and click **Make List**. The list is called "Mystic: " and the topic's name, holds
+     every stamp the catalogue files under the topic, and arrives with nothing ticked. A set the
+     catalogue sells as one item ("54-55") is listed as its stamps (54 and 55). Packets, coins
+     and partial runs ("431//1258") are left out and counted in the Activity line. Reading takes
+     about 3 seconds per 96 catalogue items.
+   - **Update from Mystic** (shown while a Mystic list is in use) reads the topic again: stamps
+     new to the catalogue are added, your ticks are kept, and a stamp the catalogue no longer
+     lists is removed unless it is ticked. If the catalogue cannot be read in full, the list is
+     left exactly as it was and the window says so.
    - **The tick box in the Search heading** ticks every stamp on the list in use, or unticks
      them all when every one is already ticked. It shows a filled box when only some are ticked.
      When a country is chosen (below), the box works on that country's stamps only.
@@ -272,6 +284,14 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `StampPictureQueryFormat` | `{country} Scott {number} stamp` | Search words used for that image search |
 
 ## Known limitations
+
+- **Mystic topic lists** come from the product search service behind Mystic's own category
+  pages (settings `CatalogTopic...`). If Mystic changes that service, Make List and Update
+  report that the topic was NOT read and change nothing. A topic of more than 5,760 catalogue
+  items (`CatalogTopicMaxPages` x `CatalogTopicPageSize`) is refused; pick a narrower one.
+  Country names are Mystic's spellings ("Korea, Dem. People's Republic"), which a website may
+  know under another name. Only the catalogue's "AC" and "MDS" stock prefixes are known to be
+  its own numbers, not Scott numbers; another such prefix would be listed as a stamp.
 
 - **ATA checklists belong to the American Topical Association** and are for its members. An
   imported checklist is kept only in your own data folder (`config.json`); it is never sent

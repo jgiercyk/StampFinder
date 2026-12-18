@@ -46,6 +46,7 @@ Core files, each the single owner of its concern:
 | `XlsxWriter.cs` | One table -> .xlsx (zip + XML, no Excel package): bold frozen header with filter, inline text, numbers, external hyperlinks; temp file then move. Used by Export Results, which exports the grid rows as shown. |
 | `XlsxReader.cs` | Cell text of an .xlsx workbook using only the framework (zip + XML); no Excel package. Size cap, no DTD. |
 | `ChecklistImporter.cs` | ATA checklist workbook -> `WantedList` (finds the sheet by its Country/Scott headings from settings; nothing ticked; counts skipped rows). |
+| `CatalogTopics.cs` | Mystic catalogue category -> stamps, from the JSON product search service behind Mystic's category pages (Searchspring; address in `CatalogTopicApiUrlTemplate`, verified live 2026-12-18): category tree (`ChildrenAsync`), whole-topic read (`ReadAsync`), update rule (`Apply`). Plain HTTP, no browser needed. |
 | `ListingPictureFinder.cs` | Seller photos usable as a stamp's picture, from the listings one website returned (`FoundItem.ImageUrl`: eBay `thumbnailImages`, page data `image`, or an `img` in the listing block). |
 | `CatalogPictureFinder.cs` | Stamp picture from a dealer catalogue's search page (Mystic): the image whose caption starts with exactly "`<number> - `". Mystic's results are script-rendered, so the page must be read through the built-in browser. |
 
@@ -194,6 +195,17 @@ use that for any manual testing so real data is untouched):
 - The eBay secret never appears in logs, errors, or the UI after entry.
 - All network work is awaited off the UI thread; all control updates happen on the UI thread.
   Config editing is disabled while a search runs.
+
+- **Mystic topic lists** (`WantedList.CatalogTopic` holds the category path; `CatalogTopicForm`
+  picks or re-reads; `MainForm.ReadCatalogTopic` applies). A topic is all or nothing: a page that
+  fails, comes back empty mid-way, or a topic over `CatalogTopicMaxPages` changes no list. Such a
+  list is read-only like a checklist (ticks only), arrives unticked, and an update keeps ticks,
+  adds new stamps, and removes a stamp the catalogue dropped only if it is unticked. One request
+  at a time with `CatalogTopicDelayMs` between pages; do not parallelise it. Stock code
+  "<country> <number>" must end with the number in the name's "<number> - " caption, or the item
+  is not a stamp. Plain sets ("54-55", "C19-20") expand to their stamps; "//", "/" and letter
+  runs are partial sets and are skipped. Mystic's catalogue is a shop's public listing, not ATA
+  material: the two must not be mixed up, and ATA checklists are never used to fill these lists.
 
 ## Ticking a range
 

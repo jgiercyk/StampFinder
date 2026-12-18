@@ -114,6 +114,19 @@ public static class ConfigValidator
         if (new[] { s.ChecklistColumnCountry, s.ChecklistColumnNumber }.Any(string.IsNullOrWhiteSpace) || s.HomeCountryNames is null)
             errors.Add("Settings.ChecklistColumnCountry and ChecklistColumnNumber must not be empty and HomeCountryNames must be a list.");
         if (s.TopicMaxPagesPerKeyword is < 1 or > 50) errors.Add("Settings.TopicMaxPagesPerKeyword must be 1-50.");
+        if (!new[] { "{topic}", "{page}", "{size}" }.All(p => (s.CatalogTopicApiUrlTemplate ?? "").Contains(p, StringComparison.Ordinal))
+            || !SearchUrlBuilder.IsHttpUrl(s.CatalogTopicApiUrlTemplate!.Replace("{topic}", "x").Replace("{page}", "1").Replace("{size}", "1"), out _))
+            errors.Add("Settings.CatalogTopicApiUrlTemplate must be an http(s) address containing {topic}, {page} and {size}.");
+        if (!SearchUrlBuilder.IsHttpUrl(s.CatalogTopicSiteUrl, out _)) errors.Add("Settings.CatalogTopicSiteUrl must be an http(s) address.");
+        if (string.IsNullOrWhiteSpace(s.CatalogTopicFacetField) || string.IsNullOrEmpty(s.CatalogTopicSeparator) || string.IsNullOrWhiteSpace(s.CatalogTopicListPrefix))
+            errors.Add("Settings.CatalogTopicFacetField, CatalogTopicSeparator and CatalogTopicListPrefix must not be empty.");
+        if (s.CatalogTopicRoots is null || s.CatalogTopicRoots.Count == 0 || s.CatalogTopicRoots.Any(string.IsNullOrWhiteSpace)) errors.Add("Settings.CatalogTopicRoots must list at least one category.");
+        if (s.CatalogTopicPageSize is < 1 or > 500) errors.Add("Settings.CatalogTopicPageSize must be 1-500.");
+        if (s.CatalogTopicMaxPages is < 1 or > 1000) errors.Add("Settings.CatalogTopicMaxPages must be 1-1000.");
+        if (s.CatalogTopicDelayMs is < 0 or > 600_000) errors.Add("Settings.CatalogTopicDelayMs must be 0-600000.");
+        if (s.CatalogTopicMaxSetSize is < 2 or > 500) errors.Add("Settings.CatalogTopicMaxSetSize must be 2-500.");
+        if (!IsPattern(s.CatalogTopicNumberPattern) || !IsPattern(s.CatalogTopicSetPattern)) errors.Add("Settings.CatalogTopicNumberPattern and CatalogTopicSetPattern must be valid patterns.");
+        if (s.CatalogTopicHouseNumberPrefixes is null || s.CatalogTopicSkipCountries is null) errors.Add("Settings.CatalogTopicHouseNumberPrefixes and CatalogTopicSkipCountries must be lists.");
         if (string.IsNullOrWhiteSpace(s.TopicIndexNameSelector) || s.TopicFillerWords is null || s.TopicHouseNumberPrefixes is null) errors.Add("Settings.TopicIndexNameSelector must not be empty; TopicFillerWords and TopicHouseNumberPrefixes must be lists.");
         if (s.ListedThisWeekDays < 1 || s.ListedThisMonthDays < 1) errors.Add("Settings.ListedThisWeekDays and ListedThisMonthDays must be at least 1.");
         if (s.MaxScottRangeSpan < 1) errors.Add("Settings.MaxScottRangeSpan must be at least 1.");

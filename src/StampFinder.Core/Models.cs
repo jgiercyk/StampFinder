@@ -341,6 +341,44 @@ public sealed class AppSettings
     /// <summary>Most result pages read for one search word.</summary>
     public int TopicMaxPagesPerKeyword { get; set; } = 6;
 
+    /// <summary>
+    /// The catalogue's product search service, which its category pages load their items from
+    /// (Mystic: Searchspring, read live 2026-12-18). {topic} is the category path, {page} the page
+    /// and {size} the items on a page.
+    /// </summary>
+    public string CatalogTopicApiUrlTemplate { get; set; } =
+        "https://zyfff9.a.searchspring.io/api/search/search.json?siteId=zyfff9&resultsFormat=native&resultsPerPage={size}&page={page}&filter.categories_hierarchy={topic}";
+
+    /// <summary>The field of the service's answer that lists the categories, and what separates the parts of a category path.</summary>
+    public string CatalogTopicFacetField { get; set; } = "categories_hierarchy";
+    public string CatalogTopicSeparator { get; set; } = ">";
+
+    /// <summary>The top categories offered when picking a catalogue topic; the ones below are read from the catalogue.</summary>
+    public List<string> CatalogTopicRoots { get; set; } = new() { "US Stamps", "Worldwide" };
+
+    /// <summary>The catalogue's own address (its item and picture links are relative to it) and what its lists are called here.</summary>
+    public string CatalogTopicSiteUrl { get; set; } = "https://www.mysticstamp.com/";
+    public string CatalogTopicListPrefix { get; set; } = "Mystic: ";
+
+    /// <summary>Items asked for at a time (the catalogue's own page offers 96), the most pages read for one topic, and the pause between pages.</summary>
+    public int CatalogTopicPageSize { get; set; } = 96;
+    public int CatalogTopicMaxPages { get; set; } = 60;
+    public int CatalogTopicDelayMs { get; set; } = 3000;
+
+    /// <summary>What one stamp's number looks like in a catalogue topic ("1909", "C23a", "RW1", "15TO7", "127Cd").</summary>
+    public string CatalogTopicNumberPattern { get; set; } = @"^(?:[A-Z]{1,3}\d{1,4}[A-Za-z]{0,2}|\d{1,4}[A-Za-z]{0,2}|\d{1,2}T[A-Z]?\d{1,3}[a-z]?)$";
+
+    /// <summary>
+    /// A plain set the catalogue sells as one item: letters, first number, last number ("54-55",
+    /// "C19-20"). Each stamp of it goes on the list, up to CatalogTopicMaxSetSize stamps.
+    /// </summary>
+    public string CatalogTopicSetPattern { get; set; } = @"^([A-Z]{0,3})(\d{1,4})-(\d{1,4})$";
+    public int CatalogTopicMaxSetSize { get; set; } = 20;
+
+    /// <summary>The catalogue's own stock prefixes (event covers, Disney sheets) and stock "countries": not Scott-numbered stamps.</summary>
+    public List<string> CatalogTopicHouseNumberPrefixes { get; set; } = new() { "AC", "MDS" };
+    public List<string> CatalogTopicSkipCountries { get; set; } = new() { "Worldwide Stamps" };
+
     /// <summary>Bits of a topic name that are not worth searching for.</summary>
     public List<string> TopicFillerWords { get; set; } = new() { "etc", "misc", "other", "general", "various" };
 
@@ -457,6 +495,9 @@ public sealed class WantedList
 
     /// <summary>True for a list the user made (from topic suggestions): stamps can be added, changed and removed. A checklist is not edited.</summary>
     public bool Editable { get; set; }
+
+    /// <summary>The catalogue category this list was read from ("US Stamps>Stamp Types>Telegraph"); empty for any other list. Such a list can be brought up to date.</summary>
+    public string CatalogTopic { get; set; } = "";
 
     public List<WantedStamp> Stamps { get; set; } = new();
 }

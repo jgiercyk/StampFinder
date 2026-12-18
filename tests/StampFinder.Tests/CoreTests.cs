@@ -2179,3 +2179,289 @@ public class FasterSearchTests
         Assert.Equal(valid, ConfigValidator.Validate(config).Count == 0);
     }
 }
+
+public class CatalogTopicTests
+{
+    private const string Telegraph = "US Stamps>Stamp Types>Telegraph";
+
+    private static AppSettings Settings() => new() { CatalogTopicDelayMs = 0, CatalogTopicPageSize = 2, CatalogTopicMaxPages = 5 };
+
+    private static string Item(string sku, string name, string image = "https://cdn.example/pic.jpg", string url = "/item/") =>
+        $"{{\"sku\":\"{sku}\",\"name\":\"{name}\",\"imageUrl\":\"{image}\",\"url\":\"{url}\"}}";
+
+    private static string Page(int totalPages, int total, string facetValues, params string[] items) =>
+        $"{{\"pagination\":{{\"totalResults\":{total},\"totalPages\":{totalPages}}},\"results\":[{string.Join(",", items)}]," +
+        $"\"facets\":[{{\"field\":\"custom_country\",\"values\":[{{\"value\":\"{Telegraph}>Nope\",\"count\":9}}]}},{{\"field\":\"categories_hierarchy\",\"values\":[{facetValues}]}}]}}";
+
+    private static FetchResult Json(Uri uri, string json) => new() { FinalUri = uri, Status = 200, Html = json };
+
+    [Fact]
+    public void Page_address_carries_the_escaped_topic_the_page_and_the_size()
+    {
+        var uri = CatalogTopics.PageUrl(new AppSettings(), Telegraph, 3, 96);
+        Assert.Contains("filter.categories_hierarchy=US%20Stamps%3EStamp%20Types%3ETelegraph", uri.AbsoluteUri);
+        Assert.Contains("page=3", uri.Query);
+        Assert.Contains("resultsPerPage=96", uri.Query);
+    }
+
+    [Fact]
+    public void A_home_stamp_takes_the_default_country_its_description_and_its_picture_and_is_not_ticked()
+    {
+        var page = CatalogTopics.ParsePage(Page(1, 1, "",
+            Item("United States 1T3", "1T3 - 1881 5c American Rapid, &quot;Prepaid&quot;", url: "/1t3-1881/")), Telegraph, Settings());
+
+        var stamp = Assert.Single(page.Stamps);
+        Assert.Equal("US", stamp.Country);
+        Assert.Equal("1T3", stamp.Number);
+        Assert.Equal("1881 5c American Rapid, \"Prepaid\"", stamp.Notes);
+        Assert.False(stamp.Include);
+        Assert.Equal("https://cdn.example/pic.jpg", stamp.PictureImageUrl);
+        Assert.Equal("https://www.mysticstamp.com/1t3-1881/", stamp.PicturePageUrl);
+        Assert.Equal(0, page.Skipped);
+    }
+
+    [Fact]
+    public void A_foreign_stamp_keeps_its_country_and_gets_no_remembered_picture()
+    {
+        var page = CatalogTopics.ParsePage(Page(1, 1, "", Item("Malaya Negri Sembilan 4", "4 - 1894 Malaya Negri Sembilan")), "Worldwide", Settings());
+
+        var stamp = Assert.Single(page.Stamps);
+        Assert.Equal("Malaya Negri Sembilan", stamp.Country);
+        Assert.Equal("4", stamp.Number);
+        Assert.Equal("", stamp.PictureImageUrl);
+    }
+
+    [Fact]
+    public void A_placeholder_picture_is_not_remembered()
+    {
+        var page = CatalogTopics.ParsePage(Page(1, 1, "", Item("United States 16T1", "16T1 - 1871 Western Union", image: "https://cdn.example/coming-soon.jpg")), Telegraph, Settings());
+        Assert.Equal("", Assert.Single(page.Stamps).PictureImageUrl);
+    }
+
+    [Theory]
+    [InlineData("Bhutan 54-55", "54-55 - 1966 Bhutan", "54,55")]
+    [InlineData("Micronesia C19-20", "C19-20 - 1986 Micronesia", "C19,C20")]
+    [InlineData("United States 2470-74", "2470-74 - 1990 25c Lighthouses", "2470,2471,2472,2473,2474")]
+    [InlineData("United States 15TO7", "15TO7 - 1900 Postal Telegraph", "15TO7")]
+    [InlineData("Bhutan 127Cd", "127Cd - 1971 Bhutan", "127Cd")]
+    public void Plain_sets_become_their_stamps_and_odd_single_numbers_are_kept(string sku, string name, string expected)
+    {
+        var page = CatalogTopics.ParsePage(Page(1, 1, "", Item(sku, name)), "Worldwide", Settings());
+        Assert.Equal(expected, string.Join(",", page.Stamps.Select(s => s.Number)));
+        Assert.Equal(0, page.Skipped);
+        if (page.Stamps.Count > 1) Assert.All(page.Stamps, s => Assert.EndsWith("(set " + name[..name.IndexOf(" - ")] + ")", s.Notes));
+    }
+
+    [Theory]
+    [InlineData("Australia 431//1258", "431//1258 - 1968-92 Australia")]          // some stamps of a run
+    [InlineData("Burkina Faso 298/C168", "298/C168 - 1973 Burkina Faso")]
+    [InlineData("Dubai 118a-b", "118a-b - 1969 Dubai")]
+    [InlineData("Maldive Islands MDS161", "MDS161 - 1988 Disney's Space Exploration")]   // the catalogue's own stock number
+    [InlineData("Worldwide Stamps M12345", "M12345 - 100 Space Stamps")]                 // a packet
+    [InlineData("United States 100-300", "100-300 - too many to be a set")]
+    [InlineData("United States 55-54", "55-54 - backwards")]
+    [InlineData("Mounts 99", "Clear mounts, pack of 22")]                                  // no number caption
+    [InlineData("Something else", "65 - a number the stock code does not end with")]
+    public void Items_that_are_not_single_stamps_or_plain_sets_are_counted_and_left_out(string sku, string name)
+    {
+        var page = CatalogTopics.ParsePage(Page(1, 1, "", Item(sku, name)), "Worldwide", Settings());
+        Assert.Empty(page.Stamps);
+        Assert.Equal(1, page.Skipped);
+        Assert.Equal(1, page.Items);
+    }
+
+    [Fact]
+    public void Children_are_the_categories_directly_below_sorted_by_name()
+    {
+        var values = "{\"value\":\"US Stamps&gt;Stamp Types&gt;Telegraph\",\"count\":200}," +
+                     "{\"value\":\"US Stamps&gt;Stamp Types&gt;Airmails (C)\",\"count\":236}," +
+                     "{\"value\":\"US Stamps&gt;Stamp Types&gt;Telegraph&gt;Deeper\",\"count\":5}," +
+                     "{\"value\":\"US Stamps&gt;Stamp Types\",\"count\":900}," +
+                     "{\"value\":\"Worldwide&gt;Asia\",\"count\":7}";
+        var page = CatalogTopics.ParsePage(Page(1, 0, values), "US Stamps>Stamp Types", Settings());
+
+        Assert.Equal(new[] { "Airmails (C)", "Telegraph" }, page.Children.Select(c => c.Name));
+        Assert.Equal(Telegraph, page.Children[1].Path);
+        Assert.Equal(200, page.Children[1].Count);
+    }
+
+    [Theory]
+    [InlineData("<html>Access denied</html>")]
+    [InlineData("[1,2]")]
+    [InlineData("{\"results\":[]}")]
+    public void An_answer_that_is_not_a_product_list_is_refused(string text) =>
+        Assert.Throws<InvalidDataException>(() => CatalogTopics.ParsePage(text, Telegraph, Settings()));
+
+    [Fact]
+    public async Task Every_page_is_read_and_a_stamp_met_twice_is_listed_once()
+    {
+        var fetcher = new ScriptedFetcher((uri, call) => Task.FromResult(Json(uri, call switch
+        {
+            1 => Page(3, 5, "", Item("United States 1T1", "1T1 - one"), Item("United States 1T2", "1T2 - two")),
+            2 => Page(3, 5, "", Item("United States 1T2", "1T2 - two"), Item("Coins CNS1", "Silver dollar")),
+            _ => Page(3, 5, "", Item("United States 1T3", "1T3 - three")),
+        })));
+        var lines = new List<string>();
+
+        var import = await CatalogTopics.ReadAsync(fetcher, Telegraph, Settings(), new InlineProgress(lines.Add), CancellationToken.None);
+
+        Assert.True(import.Ok);
+        Assert.Equal(new[] { "1T1", "1T2", "1T3" }, import.Stamps.Select(s => s.Number));
+        Assert.Equal(5, import.Items);
+        Assert.Equal(1, import.Skipped);
+        Assert.Equal(3, fetcher.Calls);
+        Assert.Equal(3, lines.Count);
+    }
+
+    [Theory]
+    [InlineData(500)]
+    [InlineData(429)]
+    public async Task A_page_that_fails_gives_no_stamps_at_all(int status)
+    {
+        var fetcher = new ScriptedFetcher((uri, call) => Task.FromResult(call == 1
+            ? Json(uri, Page(2, 3, "", Item("United States 1T1", "1T1 - one"), Item("United States 1T2", "1T2 - two")))
+            : ScriptedFetcher.Status(uri, status)));
+
+        var import = await CatalogTopics.ReadAsync(fetcher, Telegraph, Settings(), null, CancellationToken.None);
+
+        Assert.False(import.Ok);
+        Assert.Contains("page 2", import.Error);
+        Assert.Contains(status.ToString(), import.Error);
+        Assert.Empty(import.Stamps);
+    }
+
+    [Fact]
+    public async Task A_garbled_or_empty_middle_page_fails_the_read()
+    {
+        var garbled = new ScriptedFetcher((uri, call) => Task.FromResult(Json(uri, call == 1 ? Page(2, 3, "", Item("United States 1T1", "1T1 - one")) : "<html>")));
+        var empty = new ScriptedFetcher((uri, call) => Task.FromResult(Json(uri, call == 1 ? Page(3, 5, "", Item("United States 1T1", "1T1 - one")) : Page(3, 5, ""))));
+
+        Assert.False((await CatalogTopics.ReadAsync(garbled, Telegraph, Settings(), null, CancellationToken.None)).Ok);
+        var import = await CatalogTopics.ReadAsync(empty, Telegraph, Settings(), null, CancellationToken.None);
+        Assert.False(import.Ok);
+        Assert.Contains("empty", import.Error);
+    }
+
+    [Fact]
+    public async Task A_topic_with_more_pages_than_allowed_is_refused_not_cut_short()
+    {
+        var fetcher = new ScriptedFetcher((uri, call) => Task.FromResult(Json(uri, Page(9, 18, "", Item("United States " + call, call + " - stamp")))));
+
+        var import = await CatalogTopics.ReadAsync(fetcher, "US Stamps", Settings(), null, CancellationToken.None);
+
+        Assert.False(import.Ok);
+        Assert.Contains("narrower", import.Error);
+        Assert.Empty(import.Stamps);
+        Assert.Equal(5, fetcher.Calls);
+    }
+
+    [Fact]
+    public async Task A_topic_with_nothing_in_it_reads_as_empty_without_error()
+    {
+        var fetcher = new ScriptedFetcher((uri, _) => Task.FromResult(Json(uri, Page(0, 0, ""))));
+        var import = await CatalogTopics.ReadAsync(fetcher, "No Such Thing", Settings(), null, CancellationToken.None);
+        Assert.True(import.Ok);
+        Assert.Empty(import.Stamps);
+        Assert.Equal(1, fetcher.Calls);
+    }
+
+    [Fact]
+    public async Task Cancelling_a_read_throws()
+    {
+        using var cancel = new CancellationTokenSource();
+        var fetcher = new ScriptedFetcher((uri, _) =>
+        {
+            cancel.Cancel();
+            return Task.FromResult(Json(uri, Page(3, 5, "", Item("United States 1T1", "1T1 - one"))));
+        });
+        var settings = Settings();
+        settings.CatalogTopicDelayMs = 60_000;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CatalogTopics.ReadAsync(fetcher, Telegraph, settings, null, cancel.Token));
+    }
+
+    [Fact]
+    public async Task Children_come_back_with_the_reason_when_the_catalogue_does_not_answer()
+    {
+        var down = new ScriptedFetcher((uri, _) => Task.FromResult(ScriptedFetcher.Status(uri, 503)));
+        var (topics, error) = await CatalogTopics.ChildrenAsync(down, "US Stamps", Settings(), CancellationToken.None);
+        Assert.Empty(topics);
+        Assert.Contains("503", error);
+    }
+
+    [Fact]
+    public void An_update_keeps_ticks_adds_new_stamps_and_drops_only_unticked_ones_that_are_gone()
+    {
+        var existing = new[]
+        {
+            new WantedStamp { Country = "US", Number = "1T1", Include = true },
+            new WantedStamp { Country = "US", Number = "1T2", Include = false },
+            new WantedStamp { Country = "US", Number = "1T8", Include = true },    // gone from the catalogue, ticked
+            new WantedStamp { Country = "US", Number = "1T9", Include = false },   // gone, unticked
+        };
+        var fresh = new[]
+        {
+            new WantedStamp { Country = "US", Number = "1T1", Include = false, Notes = "new words" },
+            new WantedStamp { Country = "US", Number = "1T2", Include = false },
+            new WantedStamp { Country = "US", Number = "1T3", Include = false },
+        };
+
+        var change = CatalogTopics.Apply(existing, fresh);
+
+        Assert.Equal(new[] { "1T1", "1T2", "1T3", "1T8" }, change.Stamps.Select(s => s.Number));
+        Assert.Equal(new[] { true, false, false, true }, change.Stamps.Select(s => s.Include));
+        Assert.Equal("new words", change.Stamps[0].Notes);
+        Assert.Equal((1, 1, 1), (change.Added, change.Removed, change.KeptTicked));
+        Assert.False(fresh[0].Include);   // the read itself is not altered
+    }
+
+    [Fact]
+    public void A_first_read_ticks_nothing()
+    {
+        var change = CatalogTopics.Apply(Array.Empty<WantedStamp>(), new[] { new WantedStamp { Country = "US", Number = "1T1", Include = false } });
+        Assert.False(Assert.Single(change.Stamps).Include);
+        Assert.Equal(1, change.Added);
+    }
+
+    [Fact]
+    public void List_name_is_the_prefix_and_the_last_part_of_the_path() =>
+        Assert.Equal("Mystic: Telegraph", CatalogTopics.ListName(new AppSettings(), Telegraph));
+
+    [Fact]
+    public void Default_settings_pass_validation_and_broken_topic_settings_do_not()
+    {
+        Assert.Empty(ConfigValidator.Validate(new AppConfig()));
+        var config = new AppConfig();
+        config.Settings.CatalogTopicApiUrlTemplate = "https://example.com/search?x={topic}";
+        config.Settings.CatalogTopicNumberPattern = "(";
+        config.Settings.CatalogTopicRoots.Clear();
+        var errors = ConfigValidator.Validate(config);
+        Assert.Contains(errors, e => e.Contains("CatalogTopicApiUrlTemplate"));
+        Assert.Contains(errors, e => e.Contains("CatalogTopicNumberPattern"));
+        Assert.Contains(errors, e => e.Contains("CatalogTopicRoots"));
+    }
+
+    [Fact]
+    public void A_list_remembers_its_topic_through_a_save_and_load()
+    {
+        var home = Path.Combine(Path.GetTempPath(), "sf-cat-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new DataStore(home);
+            var config = store.LoadConfig();
+            config.Checklists.Add(new WantedList { Name = "Mystic: Telegraph", CatalogTopic = Telegraph, Stamps = { new WantedStamp { Country = "US", Number = "1T1", Include = false } } });
+            store.SaveConfig(config);
+            Assert.Equal(Telegraph, new DataStore(home).LoadConfig().Checklists.Single().CatalogTopic);
+        }
+        finally
+        {
+            if (Directory.Exists(home)) Directory.Delete(home, true);
+        }
+    }
+
+    private sealed class InlineProgress : IProgress<string>
+    {
+        private readonly Action<string> _report;
+        public InlineProgress(Action<string> report) => _report = report;
+        public void Report(string value) => _report(value);
+    }
+}

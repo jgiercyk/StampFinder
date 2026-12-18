@@ -43,6 +43,9 @@ partial class MainForm
         this.topicButton = new System.Windows.Forms.Button();
         this.topicItem = new System.Windows.Forms.ToolStripMenuItem();
         this.importChecklistItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.catalogTopicItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.catalogTopicLink = new System.Windows.Forms.LinkLabel();
+        this.updateListLink = new System.Windows.Forms.LinkLabel();
         this.listPanel = new System.Windows.Forms.Panel();
         this.listLabel = new System.Windows.Forms.Label();
         this.countryFilterLabel = new System.Windows.Forms.Label();
@@ -160,6 +163,7 @@ partial class MainForm
         this.fileMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.openDataFolderItem,
             this.importChecklistItem,
+            this.catalogTopicItem,
             this.exportItem,
             this.ebayKeysItem,
             this.exitItem});
@@ -167,6 +171,10 @@ partial class MainForm
         this.importChecklistItem.Size = new System.Drawing.Size(180, 22);
         this.importChecklistItem.Text = "&Import ATA Checklist...";
         this.importChecklistItem.Click += new System.EventHandler(this.importChecklist_Click);
+        this.catalogTopicItem.Name = "catalogTopicItem";
+        this.catalogTopicItem.Size = new System.Drawing.Size(180, 22);
+        this.catalogTopicItem.Text = "List from a &Mystic Topic...";
+        this.catalogTopicItem.Click += new System.EventHandler(this.catalogTopic_Click);
         this.exportItem.Name = "exportItem";
         this.exportItem.Size = new System.Drawing.Size(180, 22);
         this.exportItem.Text = "&Export Results to Excel...";
@@ -556,10 +564,12 @@ partial class MainForm
         this.listPanel.Controls.Add(this.listBox);
         this.listPanel.Controls.Add(this.importListLink);
         this.listPanel.Controls.Add(this.removeListLink);
+        this.listPanel.Controls.Add(this.catalogTopicLink);
+        this.listPanel.Controls.Add(this.updateListLink);
         this.listPanel.Dock = System.Windows.Forms.DockStyle.Top;
         this.listPanel.Location = new System.Drawing.Point(3, 3);
         this.listPanel.Name = "listPanel";
-        this.listPanel.Size = new System.Drawing.Size(316, 88);
+        this.listPanel.Size = new System.Drawing.Size(316, 110);
         this.listPanel.TabIndex = 3;
         //
         // listLabel
@@ -625,6 +635,29 @@ partial class MainForm
         this.removeListLink.Text = "Remove list";
         this.toolTip.SetToolTip(this.removeListLink, "Remove this checklist from StampFinder (your spreadsheet is not touched)");
         this.removeListLink.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.removeListLink_LinkClicked);
+        //
+        // catalogTopicLink
+        //
+        this.catalogTopicLink.AutoSize = true;
+        this.catalogTopicLink.Location = new System.Drawing.Point(4, 88);
+        this.catalogTopicLink.Name = "catalogTopicLink";
+        this.catalogTopicLink.TabIndex = 8;
+        this.catalogTopicLink.TabStop = true;
+        this.catalogTopicLink.Text = "Mystic topic...";
+        this.toolTip.SetToolTip(this.catalogTopicLink, "Make a wanted list from a topic of the Mystic catalogue (Telegraph, Space, Birds...)");
+        this.catalogTopicLink.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.catalogTopic_Click);
+        //
+        // updateListLink
+        //
+        this.updateListLink.AutoSize = true;
+        this.updateListLink.Location = new System.Drawing.Point(124, 88);
+        this.updateListLink.Name = "updateListLink";
+        this.updateListLink.TabIndex = 9;
+        this.updateListLink.TabStop = true;
+        this.updateListLink.Text = "Update from Mystic";
+        this.updateListLink.Visible = false;
+        this.toolTip.SetToolTip(this.updateListLink, "Read this topic from the Mystic catalogue again: new stamps are added, your ticks are kept");
+        this.updateListLink.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.updateListLink_LinkClicked);
         //
         // copyToCustomButton
         //
@@ -1266,6 +1299,9 @@ partial class MainForm
     private System.Windows.Forms.ComboBox listBox;
     private System.Windows.Forms.LinkLabel importListLink;
     private System.Windows.Forms.LinkLabel removeListLink;
+    private System.Windows.Forms.ToolStripMenuItem catalogTopicItem;
+    private System.Windows.Forms.LinkLabel catalogTopicLink;
+    private System.Windows.Forms.LinkLabel updateListLink;
     private System.Windows.Forms.Button copyToCustomButton;
     private System.Windows.Forms.Label checklistHintLabel;
     private System.Windows.Forms.Panel resultsHeader;

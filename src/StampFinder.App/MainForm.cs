@@ -585,6 +585,7 @@ public partial class MainForm : Form
             control.Visible = custom;
         copyToCustomButton.Visible = checklistHintLabel.Visible = !custom;
         removeListLink.Visible = active is not null;
+        updateListLink.Visible = active is { CatalogTopic.Length: > 0 };
 
         var countries = _config.ActiveWanted.Select(w => w.Country).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(c => c, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -713,12 +714,68 @@ public partial class MainForm : Form
             (import.Repeats > 0 ? $" {import.Repeats} repeated number(s) were listed once." : ""));
     }
 
+    private void catalogTopic_Click(object sender, EventArgs e) => ReadCatalogTopic(null);
+
+    private void updateListLink_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+    {
+        if (_config.ActiveChecklist is { CatalogTopic.Length: > 0 } list) ReadCatalogTopic(list);
+    }
+
+    /// <summary>
+    /// Makes a list from a catalogue topic the user picks, or (given a list) reads that list's topic
+    /// again. Nothing changes unless the whole topic was read. Ticks are the user's and are kept.
+    /// </summary>
+    private void ReadCatalogTopic(WantedList? update)
+    {
+        if (_searchCancel is not null) return;
+        using var dialog = new CatalogTopicForm(_config.Settings, _fetcher, update?.CatalogTopic);
+        if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Result is not { Ok: true } import) return;
+
+        var topic = CatalogTopics.NameOf(_config.Settings, import.Path);
+        if (import.Stamps.Count == 0)
+        {
+            ShowProblem($"No list was made or changed: none of the {import.Items} catalogue item(s) under \"{topic}\" is a single stamp with a catalogue number.");
+            return;
+        }
+        // A topic picked a second time brings its list up to date instead of making another.
+        var existing = update ?? _config.Checklists.FirstOrDefault(l => string.Equals(l.CatalogTopic, import.Path, StringComparison.OrdinalIgnoreCase));
+        var name = existing?.Name ?? CatalogTopics.ListName(_config.Settings, import.Path);
+        if (existing is null && NameTaken(name))
+            name = _config.Settings.CatalogTopicListPrefix + import.Path.Replace(_config.Settings.CatalogTopicSeparator, " " + _config.Settings.CatalogTopicSeparator + " ");
+        if (existing is null && NameTaken(name))
+        {
+            ShowProblem($"No list was made: another list is already called \"{name}\". Remove or rename that one first.");
+            return;
+        }
+
+        var change = CatalogTopics.Apply(existing is null ? Array.Empty<WantedStamp>() : existing.Stamps, import.Stamps);
+        var saved = ChangeLists(c =>
+        {
+            if (existing is null)
+                c.Checklists.Add(new WantedList { Name = name, Source = _config.Settings.CatalogTopicSiteUrl, CatalogTopic = import.Path, Stamps = change.Stamps });
+            else existing.Stamps = change.Stamps;
+            c.ActiveList = name;
+        });
+        if (!saved) return;
+        var leftOut = import.Skipped > 0 ? $" {import.Skipped} catalogue item(s) that are not single stamps or plain sets were left out." : "";
+        Log(existing is null
+            ? $"Made \"{name}\" from the catalogue: {change.Stamps.Count} stamp(s) from {import.Items} item(s), none ticked yet.{leftOut}"
+            : $"Updated \"{name}\" from the catalogue: {change.Added} new stamp(s), {change.Removed} no longer listed and removed" +
+              (change.KeptTicked > 0 ? $", {change.KeptTicked} ticked stamp(s) kept although the catalogue no longer lists them" : "") +
+              $"; {change.Stamps.Count} stamp(s) now, ticks kept.{leftOut}");
+
+        bool NameTaken(string candidate) =>
+            string.Equals(candidate, CustomListName, StringComparison.OrdinalIgnoreCase)
+            || _config.Checklists.Any(l => string.Equals(l.Name, candidate, StringComparison.OrdinalIgnoreCase));
+    }
+
     private void removeListLink_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
     {
         if (_searchCancel is not null || _config.ActiveChecklist is not { } list) return;
         var answer = MessageBox.Show(this,
             $"Remove the list \"{list.Name}\" from StampFinder?\n\n" + (list.Editable
                 ? "It is a list you made here, so its stamps and ticks are gone for good."
+                : list.CatalogTopic.Length > 0 ? "Its ticks are gone for good; the stamps can be read from the catalogue again."
                 : "Your spreadsheet is not touched; you can import it again."),
             Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
         if (answer != DialogResult.OK) return;
