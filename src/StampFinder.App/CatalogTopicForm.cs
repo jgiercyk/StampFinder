@@ -76,7 +76,12 @@ public partial class CatalogTopicForm : Form
             node.Nodes.Clear();
             node.Nodes.AddRange(children.Select(NodeFor).ToArray());
             tree.EndUpdate();
-            if (children.Count == 0) statusLabel.Text = $"\"{topic.Name}\" has no topics below it. Click Make List to read its stamps.";
+            if (children.Count == 0)
+            {
+                // Nothing to open: the category is itself the topic. Select it, so Make List reads this one and not whatever was selected before.
+                tree.SelectedNode = node;
+                statusLabel.Text = $"\"{topic.Name}\" is a topic on its own, with no topics below it, so there is nothing to open. It is selected: click Make List to read its {topic.Count:N0} catalogue item(s).";
+            }
         }
         catch (OperationCanceledException)
         {
