@@ -17,6 +17,7 @@ public partial class CatalogTopicForm : Form
     private readonly string _updatePath;
     private readonly CancellationTokenSource _closing = new();
     private bool _busy;
+    private readonly HashSet<TreeNode> _loading = new();
 
     public CatalogTopicImport? Result { get; private set; }
 
@@ -62,30 +63,65 @@ public partial class CatalogTopicForm : Form
 
     private async void tree_BeforeExpand(object sender, TreeViewCancelEventArgs e)
     {
-        if (e.Node is not { Tag: CatalogTopic topic } node || !NotReadYet(node)) return;
+        if (e.Node is not { Tag: CatalogTopic } node) return;
+        try
+        {
+            if (NotReadYet(node)) await LoadChildrenAsync(node, opened: true);
+            await CheckChildrenAsync(node);
+        }
+        catch (OperationCanceledException)
+        {
+            // The window is closing.
+        }
+    }
+
+    /// <summary>
+    /// Reads the categories below a node and puts them in place of its stand-in. A node with none
+    /// loses its "+". <paramref name="opened"/> is true when the user opened the node: only then
+    /// is the outcome put in the status line (and an empty node selected, since it is the topic).
+    /// </summary>
+    private async Task LoadChildrenAsync(TreeNode node, bool opened)
+    {
+        if (node.Tag is not CatalogTopic topic || !_loading.Add(node)) return;
         try
         {
             var (children, error) = await CatalogTopics.ChildrenAsync(_fetcher, topic.Path, _settings, _closing.Token);
-            if (!NotReadYet(node)) return;   // opened twice before the first answer came
+            if (!NotReadYet(node)) return;
             if (error.Length > 0)
             {
-                statusLabel.Text = $"The topics under \"{topic.Name}\" could not be read: {error}. Close it and open it to try again.";
+                if (opened) statusLabel.Text = $"The topics under \"{topic.Name}\" could not be read: {error}. Close it and open it to try again.";
                 return;
             }
             tree.BeginUpdate();
             node.Nodes.Clear();
             node.Nodes.AddRange(children.Select(NodeFor).ToArray());
             tree.EndUpdate();
-            if (children.Count == 0)
+            if (children.Count == 0 && opened)
             {
                 // Nothing to open: the category is itself the topic. Select it, so Make List reads this one and not whatever was selected before.
                 tree.SelectedNode = node;
                 statusLabel.Text = $"\"{topic.Name}\" is a topic on its own, with no topics below it, so there is nothing to open. It is selected: click Make List to read its {topic.Count:N0} catalogue item(s).";
             }
         }
-        catch (OperationCanceledException)
+        finally
         {
-            // The window is closing.
+            _loading.Remove(node);
+        }
+    }
+
+    /// <summary>
+    /// Looks below each category just shown, one at a time, so that a "+" stays only on those
+    /// that really have topics below them. Stops while a topic is being read or the window closes;
+    /// a category not looked at keeps its "+" and is read when opened.
+    /// </summary>
+    private async Task CheckChildrenAsync(TreeNode parent)
+    {
+        foreach (var child in parent.Nodes.Cast<TreeNode>().ToList())
+        {
+            if (_busy || !NotReadYet(child)) continue;
+            await Task.Delay(_settings.CatalogTopicCheckDelayMs, _closing.Token);
+            if (_busy) return;
+            await LoadChildrenAsync(child, opened: false);
         }
     }
 

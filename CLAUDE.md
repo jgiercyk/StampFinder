@@ -204,7 +204,7 @@ use that for any manual testing so real data is untouched):
   empty mid-way, or a topic over `CatalogTopicMaxPages` changes no list. **An update only adds**
   (`CatalogTopics.Apply`): it must never remove or alter a stamp, since the list also holds
   numbers from other sources. Stamps arrive unticked. One request at a time with
-  `CatalogTopicDelayMs` between pages; do not parallelise it. Stock code "<country> <number>"
+  `CatalogTopicDelayMs` between pages; do not parallelise it. The picker checks each category it shows for sub-topics (`CheckChildrenAsync`, one at a time, `CatalogTopicCheckDelayMs`) so a "+" stays only on real folders (owner's request 2026-12-18: a "+" that opens nothing reads as a fault). Stock code "<country> <number>"
   must end with the number in the name's "<number> - " caption, or the item is not a stamp.
   Plain sets ("54-55", "C19-20") expand to their stamps; "//", "/" and letter runs are partial
   sets and are skipped. Mystic's catalogue is a shop's public listing, not ATA material: ATA

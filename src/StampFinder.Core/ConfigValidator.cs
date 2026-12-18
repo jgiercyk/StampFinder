@@ -123,7 +123,7 @@ public static class ConfigValidator
         if (s.CatalogTopicRoots is null || s.CatalogTopicRoots.Count == 0 || s.CatalogTopicRoots.Any(string.IsNullOrWhiteSpace)) errors.Add("Settings.CatalogTopicRoots must list at least one category.");
         if (s.CatalogTopicPageSize is < 1 or > 500) errors.Add("Settings.CatalogTopicPageSize must be 1-500.");
         if (s.CatalogTopicMaxPages is < 1 or > 1000) errors.Add("Settings.CatalogTopicMaxPages must be 1-1000.");
-        if (s.CatalogTopicDelayMs is < 0 or > 600_000) errors.Add("Settings.CatalogTopicDelayMs must be 0-600000.");
+        if (s.CatalogTopicDelayMs is < 0 or > 600_000 || s.CatalogTopicCheckDelayMs is < 0 or > 600_000) errors.Add("Settings.CatalogTopicDelayMs and CatalogTopicCheckDelayMs must be 0-600000.");
         if (s.CatalogTopicMaxSetSize is < 2 or > 500) errors.Add("Settings.CatalogTopicMaxSetSize must be 2-500.");
         if (!IsPattern(s.CatalogTopicNumberPattern) || !IsPattern(s.CatalogTopicSetPattern)) errors.Add("Settings.CatalogTopicNumberPattern and CatalogTopicSetPattern must be valid patterns.");
         if (s.CatalogTopicHouseNumberPrefixes is null || s.CatalogTopicSkipCountries is null) errors.Add("Settings.CatalogTopicHouseNumberPrefixes and CatalogTopicSkipCountries must be lists.");

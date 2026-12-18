@@ -365,6 +365,9 @@ public sealed class AppSettings
     public int CatalogTopicMaxPages { get; set; } = 60;
     public int CatalogTopicDelayMs { get; set; } = 3000;
 
+    /// <summary>Pause between the small requests that find out which of the categories on show have topics below them.</summary>
+    public int CatalogTopicCheckDelayMs { get; set; } = 200;
+
     /// <summary>What one stamp's number looks like in a catalogue topic ("1909", "C23a", "RW1", "15TO7", "127Cd").</summary>
     public string CatalogTopicNumberPattern { get; set; } = @"^(?:[A-Z]{1,3}\d{1,4}[A-Za-z]{0,2}|\d{1,4}[A-Za-z]{0,2}|\d{1,2}T[A-Z]?\d{1,3}[a-z]?)$";
 

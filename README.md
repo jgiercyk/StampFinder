@@ -44,6 +44,9 @@ dotnet test
      on the list are skipped). A set the catalogue sells as one item ("54-55") is listed as its
      stamps (54 and 55). Packets, coins and partial runs ("431//1258") are left out and counted
      in the Activity line. Reading takes about 3 seconds per 96 catalogue items.
+     A "+" beside a category means it has topics below it. When a category is opened, the
+     ones below it are checked one by one (a few seconds) and the "+" is taken off those with
+     nothing below; a category without a "+" is a topic itself: click it, then Make List.
    - **Update from Mystic** (shown while such a list is in use) reads the topic again and adds
      the numbers the list does not have yet. Nothing on the list is changed or removed, so the
      numbers you added from other websites and your ticks stay; a number you removed by hand
