@@ -255,6 +255,7 @@ public partial class TopicForm : Form
                     found[KeyOf(stamp)] = AddRow(stamp, source);
             }
             SuggestListName(keywords);
+            ApplyFind();
             statusLabel.Text = found.Count == 0
                 ? "No stamps were found. Try other words (singular often works better) or another eBay topic."
                 : $"{found.Count} suggested stamp(s). Tick the ones you want and click Add."
@@ -323,9 +324,21 @@ public partial class TopicForm : Form
         statusLabel.Text = _addToList(name, rows.Select(r => ToWanted((SuggestedStamp)r.Tag!)).ToList());
     }
 
+    private void findBox_TextChanged(object sender, EventArgs e) => ApplyFind();
+
+    /// <summary>Hides the rows that do not contain the words in the Find box. Ticks are untouched, hidden or not.</summary>
+    private void ApplyFind()
+    {
+        var words = TextFilter.Words(findBox.Text);
+        grid.CurrentCell = null;   // the current row cannot be hidden
+        foreach (DataGridViewRow row in grid.Rows)
+            row.Visible = TextFilter.Matches(words, row.Cells.Cast<DataGridViewCell>().Where(c => c.OwningColumn != tickColumn).Select(c => Convert.ToString(c.Value)).ToArray());
+        UpdateButtons();
+    }
+
     private void tickAllButton_Click(object sender, EventArgs e)
     {
-        var open = grid.Rows.Cast<DataGridViewRow>().ToList();
+        var open = grid.Rows.Cast<DataGridViewRow>().Where(r => r.Visible).ToList();
         var tick = open.Any(r => r.Cells[tickColumn.Index].Value is not true);
         foreach (var row in open) row.Cells[tickColumn.Index].Value = tick;
         UpdateButtons();
@@ -381,7 +394,7 @@ public partial class TopicForm : Form
     private void UpdateButtons()
     {
         findButton.Enabled = !_busy && (TopicSuggester.SplitKeywords(keywordsBox.Text).Count > 0 || EbayTopic.Length > 0);
-        tickAllButton.Enabled = !_busy && grid.Rows.Count > 0;
+        tickAllButton.Enabled = !_busy && grid.Rows.Cast<DataGridViewRow>().Any(r => r.Visible);
         addButton.Enabled = !_busy && TickedRows().Any();
         addToListButton.Enabled = addButton.Enabled && listNameBox.Text.Trim().Length > 0;
     }

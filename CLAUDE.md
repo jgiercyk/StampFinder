@@ -216,6 +216,12 @@ use that for any manual testing so real data is untouched):
   (a failure records none); otherwise the cell is blank. Counts are per stamp before
   `ListingDuplicates.Distinct`, so a shared lot counts for each stamp it was found for.
 
+- **Find boxes** (`TextFilter`; `wantedFindBox`, `resultsFindBox`, `TopicForm.findBox`) are
+  display-only and never saved. The wanted one is part of `ShownWanted`, so the heading tick box
+  works on the found rows; it is cleared when the list changes. The results one sits with the
+  other result filters (`matching`) and is cleared by Reset filters. In Suggest by Topic it
+  hides rows; a hidden ticked row is still added.
+
 ## Ticking a range
 
 Every table with a tick-box column gets `TickRange.Attach(grid, column, apply)` (`src/StampFinder.App/TickRange.cs`): Space or the right-click menu ticks/unticks all highlighted rows. `apply` belongs to the form so a range is saved once (`MainForm.SetTicks`), not once per row, and the rows stay highlighted in place. A new tick table must attach it too. The Websites list is a short ListView and has none.

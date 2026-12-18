@@ -2521,3 +2521,25 @@ public class StampAvailabilityTests
         Assert.Equal(new[] { none, one, nine, unknown }, ordered);
     }
 }
+
+public class TextFilterTests
+{
+    [Theory]
+    [InlineData("1881", true)]
+    [InlineData("  ", true)]                 // nothing typed shows everything
+    [InlineData("rapid 1881", true)]         // every word, any order
+    [InlineData("RAPID", true)]              // capitals do not matter
+    [InlineData("1T3 us", true)]             // words may sit in different columns
+    [InlineData("1881, rapid", true)]        // commas separate words too
+    [InlineData("1882", false)]
+    [InlineData("1881 atlantic", false)]     // one word missing hides the row
+    public void A_row_shows_when_every_word_typed_appears_somewhere_in_it(string typed, bool shown) =>
+        Assert.Equal(shown, TextFilter.Matches(typed, "US", "1T3", "1881 5c American Rapid Telegraph Company", null));
+
+    [Fact]
+    public void A_row_with_no_text_matches_only_an_empty_search()
+    {
+        Assert.True(TextFilter.Matches("", null, ""));
+        Assert.False(TextFilter.Matches("x", null, ""));
+    }
+}

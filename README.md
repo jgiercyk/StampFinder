@@ -52,6 +52,11 @@ dotnet test
      numbers you added from other websites and your ticks stay; a number you removed by hand
      that Mystic still lists comes back. If the catalogue cannot be read in full, the list is
      left exactly as it was and the window says so.
+   - **Find boxes** (under the Country choice, beside "Search results", and at the bottom of
+     Suggest by Topic): type to show only the rows containing those words in any column, for
+     example `1881`. Several words must all appear. It only changes what is shown; searches
+     and saved results are not affected. On the wanted list, the tick box in the Search
+     heading then ticks or unticks just the rows on show. Reset filters clears the results box.
    - **Listings column**: how many listings the last searches found for each ticked stamp, so
      scarce stamps stand out. **NA** means not available: every enabled website answered a
      search for the stamp and none has it. That is a different answer from 1, and from a

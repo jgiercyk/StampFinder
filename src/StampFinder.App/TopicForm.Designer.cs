@@ -43,6 +43,8 @@ partial class TopicForm
         this.addButton = new System.Windows.Forms.Button();
         this.listNameLabel = new System.Windows.Forms.Label();
         this.listNameBox = new System.Windows.Forms.TextBox();
+        this.findLabel = new System.Windows.Forms.Label();
+        this.findBox = new System.Windows.Forms.TextBox();
         this.addToListButton = new System.Windows.Forms.Button();
         this.closeButton = new System.Windows.Forms.Button();
         this.topPanel.SuspendLayout();
@@ -261,6 +263,8 @@ partial class TopicForm
         // bottomPanel
         //
         this.bottomPanel.Controls.Add(this.statusLabel);
+        this.bottomPanel.Controls.Add(this.findLabel);
+        this.bottomPanel.Controls.Add(this.findBox);
         this.bottomPanel.Controls.Add(this.tickAllButton);
         this.bottomPanel.Controls.Add(this.addButton);
         this.bottomPanel.Controls.Add(this.closeButton);
@@ -283,6 +287,24 @@ partial class TopicForm
         this.statusLabel.Size = new System.Drawing.Size(440, 48);
         this.statusLabel.TabIndex = 0;
         this.statusLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+        //
+        // findLabel
+        //
+        this.findLabel.AutoSize = true;
+        this.findLabel.Location = new System.Drawing.Point(12, 62);
+        this.findLabel.Name = "findLabel";
+        this.findLabel.TabIndex = 7;
+        this.findLabel.Text = "F&ind:";
+        //
+        // findBox
+        //
+        this.findBox.Location = new System.Drawing.Point(50, 58);
+        this.findBox.MaxLength = 100;
+        this.findBox.Name = "findBox";
+        this.findBox.Size = new System.Drawing.Size(180, 23);
+        this.findBox.TabIndex = 8;
+        this.toolTip.SetToolTip(this.findBox, "Show only the rows that contain what you type, in any column. Several words: every one must appear (for example 1881 rapid). Clear the box to see everything. Tick / Untick All then works on the rows on show; stamps already ticked stay ticked while hidden.");
+        this.findBox.TextChanged += new System.EventHandler(this.findBox_TextChanged);
         //
         // tickAllButton
         //
@@ -374,6 +396,8 @@ partial class TopicForm
     private System.Windows.Forms.Panel topPanel;
     private System.Windows.Forms.ToolTip toolTip;
     private System.Windows.Forms.Label hintLabel;
+    private System.Windows.Forms.Label findLabel;
+    private System.Windows.Forms.TextBox findBox;
     private System.Windows.Forms.Label topicLabel;
     private System.Windows.Forms.ComboBox topicBox;
     private System.Windows.Forms.LinkLabel refreshTopicsLink;

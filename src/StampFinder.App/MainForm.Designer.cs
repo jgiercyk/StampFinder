@@ -59,6 +59,11 @@ partial class MainForm
         this.resultsTitleLabel = new System.Windows.Forms.Label();
         this.resultsCountLabel = new System.Windows.Forms.Label();
         this.resetFiltersLink = new System.Windows.Forms.LinkLabel();
+        this.resultsFindPanel = new System.Windows.Forms.Panel();
+        this.resultsFindLabel = new System.Windows.Forms.Label();
+        this.resultsFindBox = new System.Windows.Forms.TextBox();
+        this.wantedFindLabel = new System.Windows.Forms.Label();
+        this.wantedFindBox = new System.Windows.Forms.TextBox();
         this.showGroup = new System.Windows.Forms.GroupBox();
         this.showFlow = new System.Windows.Forms.FlowLayoutPanel();
         this.stampFilterBox = new System.Windows.Forms.ComboBox();
@@ -344,6 +349,7 @@ partial class MainForm
         //
         this.resultsHeader.Controls.Add(this.resultsCountLabel);
         this.resultsHeader.Controls.Add(this.resultsTitleLabel);
+        this.resultsHeader.Controls.Add(this.resultsFindPanel);
         this.resultsHeader.Controls.Add(this.resetFiltersLink);
         this.resultsHeader.Dock = System.Windows.Forms.DockStyle.Top;
         this.resultsHeader.Location = new System.Drawing.Point(0, 0);
@@ -367,6 +373,35 @@ partial class MainForm
         this.resultsCountLabel.Name = "resultsCountLabel";
         this.resultsCountLabel.TabIndex = 1;
         this.resultsCountLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+        //
+        // resultsFindPanel
+        //
+        this.resultsFindPanel.Controls.Add(this.resultsFindLabel);
+        this.resultsFindPanel.Controls.Add(this.resultsFindBox);
+        this.resultsFindPanel.Dock = System.Windows.Forms.DockStyle.Right;
+        this.resultsFindPanel.Name = "resultsFindPanel";
+        this.resultsFindPanel.Size = new System.Drawing.Size(270, 36);
+        this.resultsFindPanel.TabIndex = 3;
+        //
+        // resultsFindLabel
+        //
+        this.resultsFindLabel.AutoSize = true;
+        this.resultsFindLabel.Location = new System.Drawing.Point(0, 10);
+        this.resultsFindLabel.Name = "resultsFindLabel";
+        this.resultsFindLabel.TabIndex = 0;
+        this.resultsFindLabel.Text = "Fi&nd:";
+        //
+        // resultsFindBox
+        //
+        this.resultsFindBox.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+        this.resultsFindBox.Location = new System.Drawing.Point(40, 7);
+        this.resultsFindBox.MaxLength = 100;
+        this.resultsFindBox.Name = "resultsFindBox";
+        this.resultsFindBox.Size = new System.Drawing.Size(226, 23);
+        this.resultsFindBox.TabIndex = 1;
+        this.toolTip.SetToolTip(this.resultsFindBox, "Show only the rows that contain what you type, in any column. Several words: every one must appear (for example 1881 rapid). Clear the box to see everything.");
+        this.resultsFindBox.TextChanged += new System.EventHandler(this.resultsFindBox_TextChanged);
         //
         // resetFiltersLink
         //
@@ -573,12 +608,14 @@ partial class MainForm
         this.listPanel.Controls.Add(this.listBox);
         this.listPanel.Controls.Add(this.importListLink);
         this.listPanel.Controls.Add(this.removeListLink);
+        this.listPanel.Controls.Add(this.wantedFindLabel);
+        this.listPanel.Controls.Add(this.wantedFindBox);
         this.listPanel.Controls.Add(this.catalogTopicLink);
         this.listPanel.Controls.Add(this.updateListLink);
         this.listPanel.Dock = System.Windows.Forms.DockStyle.Top;
         this.listPanel.Location = new System.Drawing.Point(3, 3);
         this.listPanel.Name = "listPanel";
-        this.listPanel.Size = new System.Drawing.Size(316, 110);
+        this.listPanel.Size = new System.Drawing.Size(316, 140);
         this.listPanel.TabIndex = 3;
         //
         // listLabel
@@ -623,10 +660,30 @@ partial class MainForm
         this.toolTip.SetToolTip(this.countryFilterBox, "Show only this country's stamps. Ticked stamps of other countries are still searched.");
         this.countryFilterBox.SelectedIndexChanged += new System.EventHandler(this.countryFilterBox_SelectedIndexChanged);
         //
+        // wantedFindLabel
+        //
+        this.wantedFindLabel.AutoSize = true;
+        this.wantedFindLabel.Location = new System.Drawing.Point(4, 69);
+        this.wantedFindLabel.Name = "wantedFindLabel";
+        this.wantedFindLabel.TabIndex = 10;
+        this.wantedFindLabel.Text = "&Find:";
+        //
+        // wantedFindBox
+        //
+        this.wantedFindBox.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+        this.wantedFindBox.Location = new System.Drawing.Point(62, 65);
+        this.wantedFindBox.MaxLength = 100;
+        this.wantedFindBox.Name = "wantedFindBox";
+        this.wantedFindBox.Size = new System.Drawing.Size(250, 23);
+        this.wantedFindBox.TabIndex = 11;
+        this.toolTip.SetToolTip(this.wantedFindBox, "Show only the rows that contain what you type, in any column. Several words: every one must appear (for example 1881 rapid). Clear the box to see everything. The tick box in the Search heading then ticks only the rows on show.");
+        this.wantedFindBox.TextChanged += new System.EventHandler(this.wantedFindBox_TextChanged);
+        //
         // importListLink
         //
         this.importListLink.AutoSize = true;
-        this.importListLink.Location = new System.Drawing.Point(4, 66);
+        this.importListLink.Location = new System.Drawing.Point(4, 96);
         this.importListLink.Name = "importListLink";
         this.importListLink.TabIndex = 4;
         this.importListLink.TabStop = true;
@@ -637,7 +694,7 @@ partial class MainForm
         // removeListLink
         //
         this.removeListLink.AutoSize = true;
-        this.removeListLink.Location = new System.Drawing.Point(124, 66);
+        this.removeListLink.Location = new System.Drawing.Point(124, 96);
         this.removeListLink.Name = "removeListLink";
         this.removeListLink.TabIndex = 5;
         this.removeListLink.TabStop = true;
@@ -648,7 +705,7 @@ partial class MainForm
         // catalogTopicLink
         //
         this.catalogTopicLink.AutoSize = true;
-        this.catalogTopicLink.Location = new System.Drawing.Point(4, 88);
+        this.catalogTopicLink.Location = new System.Drawing.Point(4, 118);
         this.catalogTopicLink.Name = "catalogTopicLink";
         this.catalogTopicLink.TabIndex = 8;
         this.catalogTopicLink.TabStop = true;
@@ -659,7 +716,7 @@ partial class MainForm
         // updateListLink
         //
         this.updateListLink.AutoSize = true;
-        this.updateListLink.Location = new System.Drawing.Point(124, 88);
+        this.updateListLink.Location = new System.Drawing.Point(124, 118);
         this.updateListLink.Name = "updateListLink";
         this.updateListLink.TabIndex = 9;
         this.updateListLink.TabStop = true;
@@ -1317,6 +1374,11 @@ partial class MainForm
     private System.Windows.Forms.Label resultsTitleLabel;
     private System.Windows.Forms.Label resultsCountLabel;
     private System.Windows.Forms.LinkLabel resetFiltersLink;
+    private System.Windows.Forms.Panel resultsFindPanel;
+    private System.Windows.Forms.Label resultsFindLabel;
+    private System.Windows.Forms.TextBox resultsFindBox;
+    private System.Windows.Forms.Label wantedFindLabel;
+    private System.Windows.Forms.TextBox wantedFindBox;
     private System.Windows.Forms.GroupBox showGroup;
     private System.Windows.Forms.FlowLayoutPanel showFlow;
     private System.Windows.Forms.ComboBox stampFilterBox;

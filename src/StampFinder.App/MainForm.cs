@@ -674,9 +674,23 @@ public partial class MainForm : Form
     }
 
     /// <summary>The stamps of the list in use that the country choice lets through.</summary>
-    private List<WantedStamp> ShownWanted() => _countryFilter.Length == 0
-        ? _config.ActiveWanted
-        : _config.ActiveWanted.Where(w => string.Equals(w.Country, _countryFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+    private List<WantedStamp> ShownWanted()
+    {
+        var words = TextFilter.Words(wantedFindBox.Text);
+        if (_countryFilter.Length == 0 && words.Count == 0) return _config.ActiveWanted;
+        return _config.ActiveWanted
+            .Where(w => _countryFilter.Length == 0 || string.Equals(w.Country, _countryFilter, StringComparison.OrdinalIgnoreCase))
+            .Where(w => TextFilter.Matches(words, w.Country, w.Number, w.Notes))
+            .ToList();
+    }
+
+    /// <summary>Typing in Find only changes which rows are shown, like the country choice; nothing is saved or searched differently.</summary>
+    private void wantedFindBox_TextChanged(object sender, EventArgs e) => RefreshWanted();
+
+    private void resultsFindBox_TextChanged(object sender, EventArgs e)
+    {
+        if (!_refreshingFilter) RefreshResults();
+    }
 
     /// <summary>The hint above the list, with how many stamps of the whole list are ticked (a country choice can hide some).</summary>
     private void ShowTickCount()
@@ -699,6 +713,9 @@ public partial class MainForm : Form
         var name = listBox.SelectedIndex == 0 ? "" : (string)listBox.SelectedItem;
         if (string.Equals(name, _config.ActiveList, StringComparison.OrdinalIgnoreCase)) return;
         _countryFilter = "";   // a new list starts with every country shown
+        _refreshingWanted = true;
+        wantedFindBox.Clear();   // and every row
+        _refreshingWanted = false;
         if (ChangeLists(c => c.ActiveList = name))
             Log($"List in use: {(name.Length == 0 ? CustomListName : name)}. Run a search to see its listings.");
     }
@@ -707,7 +724,8 @@ public partial class MainForm : Form
     {
         var stamps = ShownWanted();   // like a filtered spreadsheet: only the rows on show
         if (_searchCancel is not null || stamps.All(s => s.Include == include)) return;
-        var which = _countryFilter.Length == 0 ? "on the list" : $"of {_countryFilter}";
+        var which = (_countryFilter.Length == 0 ? "on the list" : $"of {_countryFilter}")
+            + (wantedFindBox.Text.Trim().Length > 0 ? $" matching \"{wantedFindBox.Text.Trim()}\"" : "");
         if (ChangeLists(_ => stamps.ForEach(s => s.Include = include)))
             Log($"All {stamps.Count} stamp(s) {which} {(include ? "ticked for" : "unticked from")} searching.");
     }
@@ -1184,10 +1202,12 @@ public partial class MainForm : Form
         var numbers = _config.ActiveWanted.GroupBy(w => w.Key).ToDictionary(g => g.Key, g => g.First().Number);
         var traits = all.ToDictionary(l => l, l => _classifier.Classify(l, WantedNumberOf(l, numbers)));
         var hiddenSites = new HashSet<string>(_view.HiddenSites, StringComparer.OrdinalIgnoreCase);
+        var findWords = TextFilter.Words(resultsFindBox.Text);
         var listedRange = ListedFilter.Range(_view.Listed, DateTime.Today, _config.Settings, _view.CustomFrom, _view.CustomTo);
         var matching = all
             .Where(l => _view.Conditions.Contains(traits[l].Condition) && _view.Types.Contains(traits[l].Type))
             .Where(l => !hiddenSites.Contains(l.Site) && ListedFilter.Shows(listedRange, l))
+            .Where(l => TextFilter.Matches(findWords, l.Title, l.WantedKey, l.Site, l.Seller, l.Price))
             .ToList();
         var shown = matching
             .Where(l => stamp is null || l.WantedKey == stamp)
@@ -1317,6 +1337,7 @@ public partial class MainForm : Form
         foreach (var box in websiteFlow.Controls.OfType<CheckBox>()) box.Checked = true;
         listedBox.SelectedIndex = Array.FindIndex(ListedChoices, c => c.Value == defaults.Listed);
         newOnlyBox.Checked = false;
+        resultsFindBox.Clear();
         if (stampFilterBox.Items.Count > 0) stampFilterBox.SelectedIndex = 0;
         ShowCustomDates();
         _refreshingFilter = false;
