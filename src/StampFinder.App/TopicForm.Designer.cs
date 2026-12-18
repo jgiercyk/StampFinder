@@ -18,6 +18,8 @@ partial class TopicForm
     private void InitializeComponent()
     {
         this.topPanel = new System.Windows.Forms.Panel();
+        this.components = new System.ComponentModel.Container();
+        this.toolTip = new System.Windows.Forms.ToolTip(this.components);
         this.hintLabel = new System.Windows.Forms.Label();
         this.topicLabel = new System.Windows.Forms.Label();
         this.topicBox = new System.Windows.Forms.ComboBox();
@@ -65,6 +67,25 @@ partial class TopicForm
         this.topPanel.Name = "topPanel";
         this.topPanel.Size = new System.Drawing.Size(884, 152);
         this.topPanel.TabIndex = 0;
+        //
+        // toolTip
+        //
+        this.toolTip.AutoPopDelay = 30000;
+        this.toolTip.InitialDelay = 400;
+        this.toolTip.ReshowDelay = 100;
+        string topicTip = "A shortcut for filling in the search words. Pick a topic name (from the American Topical Association's public list) or type your own.\nIt is not searched itself: choosing a topic only rewrites the Search words box.";
+        string wordsTip = "What is actually searched, separated by commas. Edit them freely; what is in this box when you click Find Stamps is what counts.\nEach word is searched in the Mystic catalogue and, with eBay keys set, in eBay's stamps of every country.";
+        string ebayTip = "An extra source, used as well as the search words (it does not replace them). eBay lets sellers file US stamps under a topic;\nthe numbers several different sellers filed under this one are suggested too. Picked automatically from the search words. Choose (none) to leave it out.";
+        string listTip = "Name of a list to put the ticked stamps on, instead of the custom list. Type a new name to start a list,\nor the name of a list of your own (for example one started from a Mystic topic) to add to it. Stamps already on it are skipped.";
+        this.toolTip.SetToolTip(this.topicLabel, topicTip);
+        this.toolTip.SetToolTip(this.topicBox, topicTip);
+        this.toolTip.SetToolTip(this.keywordsLabel, wordsTip);
+        this.toolTip.SetToolTip(this.keywordsBox, wordsTip);
+        this.toolTip.SetToolTip(this.ebayTopicLabel, ebayTip);
+        this.toolTip.SetToolTip(this.ebayTopicBox, ebayTip);
+        this.toolTip.SetToolTip(this.listNameLabel, listTip);
+        this.toolTip.SetToolTip(this.listNameBox, listTip);
+        this.toolTip.SetToolTip(this.findButton, "Runs every source one after the other: Mystic for each search word, eBay listings filed under the eBay topic, then eBay worldwide for each search word. The results share one table.");
         //
         // hintLabel
         //
@@ -351,6 +372,7 @@ partial class TopicForm
     #endregion
 
     private System.Windows.Forms.Panel topPanel;
+    private System.Windows.Forms.ToolTip toolTip;
     private System.Windows.Forms.Label hintLabel;
     private System.Windows.Forms.Label topicLabel;
     private System.Windows.Forms.ComboBox topicBox;
