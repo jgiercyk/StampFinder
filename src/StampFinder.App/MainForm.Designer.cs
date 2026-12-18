@@ -30,6 +30,7 @@ partial class MainForm
         this.siteAccessColumn = new System.Windows.Forms.ColumnHeader();
         this.searchMenu = new System.Windows.Forms.ToolStripMenuItem();
         this.searchNowItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.skipFreshBox = new System.Windows.Forms.CheckBox();
         this.cancelItem = new System.Windows.Forms.ToolStripMenuItem();
         this.toolTip = new System.Windows.Forms.ToolTip(this.components);
         this.commandBar = new System.Windows.Forms.Panel();
@@ -247,6 +248,7 @@ partial class MainForm
         this.commandBar.Controls.Add(this.cancelButton);
         this.commandBar.Controls.Add(this.clearResultsButton);
         this.commandBar.Controls.Add(this.exportButton);
+        this.commandBar.Controls.Add(this.skipFreshBox);
         this.commandBar.Controls.Add(this.topicButton);
         this.commandBar.Controls.Add(this.commandBarLine);
         this.commandBar.Dock = System.Windows.Forms.DockStyle.Top;
@@ -280,7 +282,7 @@ partial class MainForm
         this.cancelButton.Size = new System.Drawing.Size(100, 34);
         this.cancelButton.TabIndex = 1;
         this.cancelButton.Text = "Cancel";
-        this.toolTip.SetToolTip(this.cancelButton, "Stop the running search; saved results stay as they were");
+        this.toolTip.SetToolTip(this.cancelButton, "Stop the running search; what it has found so far is kept");
         this.cancelButton.Click += new System.EventHandler(this.cancelSearch_Click);
         //
         // clearResultsButton
@@ -312,6 +314,15 @@ partial class MainForm
         this.exportButton.Text = "Export Results...";
         this.toolTip.SetToolTip(this.exportButton, "Save the listings shown below as an Excel spreadsheet, with a link to each listing");
         this.exportButton.Click += new System.EventHandler(this.exportResults_Click);
+        //
+        // skipFreshBox
+        //
+        this.skipFreshBox.AutoSize = true;
+        this.skipFreshBox.Location = new System.Drawing.Point(740, 17);
+        this.skipFreshBox.Name = "skipFreshBox";
+        this.skipFreshBox.TabIndex = 6;
+        this.skipFreshBox.Text = "Skip stamps searched recently";
+        this.toolTip.SetToolTip(this.skipFreshBox, "Ticked: Search Now leaves alone every stamp it already searched on a website a short while ago, and only does the rest. Untick to search everything again.");
         //
         // topicItem
         //
@@ -1237,6 +1248,7 @@ partial class MainForm
     private System.Windows.Forms.ToolStripMenuItem exitItem;
     private System.Windows.Forms.ToolStripMenuItem searchMenu;
     private System.Windows.Forms.ToolStripMenuItem searchNowItem;
+    private System.Windows.Forms.CheckBox skipFreshBox;
     private System.Windows.Forms.ToolStripMenuItem cancelItem;
     private System.Windows.Forms.ToolTip toolTip;
     private System.Windows.Forms.Panel commandBar;

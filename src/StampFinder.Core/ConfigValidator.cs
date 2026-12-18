@@ -75,6 +75,12 @@ public static class ConfigValidator
         if (string.IsNullOrWhiteSpace(s.UserAgent)) errors.Add("Settings.UserAgent must not be empty.");
         if (s.RequestTimeoutSeconds is < 1 or > 300) errors.Add("Settings.RequestTimeoutSeconds must be 1-300.");
         if (s.DelayBetweenRequestsMs is < 0 or > 600_000) errors.Add("Settings.DelayBetweenRequestsMs must be 0-600000.");
+        if (s.ApiParallelRequests is < 1 or > 16) errors.Add("Settings.ApiParallelRequests must be 1-16.");
+        if (s.ApiDelayBetweenRequestsMs is < 0 or > 600_000) errors.Add("Settings.ApiDelayBetweenRequestsMs must be 0-600000.");
+        if (s.SearchFreshHours is < 0 or > 8760) errors.Add("Settings.SearchFreshHours must be 0-8760.");
+        if (s.SearchSaveEverySeconds is < 5 or > 86_400) errors.Add("Settings.SearchSaveEverySeconds must be 5-86400.");
+        if (s.RateLimitPauseSeconds is < 1 or > 86_400) errors.Add("Settings.RateLimitPauseSeconds must be 1-86400.");
+        if (s.RateLimitMaxPauses is < 0 or > 100) errors.Add("Settings.RateLimitMaxPauses must be 0-100.");
         if (s.MaxResponseBytes < 10_000) errors.Add("Settings.MaxResponseBytes must be at least 10000.");
         if (s.MaxFailuresPerSite < 1) errors.Add("Settings.MaxFailuresPerSite must be at least 1.");
         if (s.MaxLogLines < 10) errors.Add("Settings.MaxLogLines must be at least 10.");

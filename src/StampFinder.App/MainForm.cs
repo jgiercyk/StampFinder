@@ -63,8 +63,11 @@ public partial class MainForm : Form
     private readonly Font _newFont;
     private AppConfig _config;
     private ResultsFile _results;
+    private const string SkipFreshLabel = "Skip stamps searched in the last {0} hours";
     private CancellationTokenSource? _searchCancel;
     private bool _closeAfterSearch;
+    private Action? _saveSearchProgress;   // set while a search runs
+    private readonly System.Diagnostics.Stopwatch _sinceProgressSave = new();
     private bool _refreshingSites;
     private bool _refreshingWanted;
     private bool _refreshingLists;
@@ -104,6 +107,9 @@ public partial class MainForm : Form
         ShowCustomDates();
         _refreshingFilter = false;
         _newFont = new Font(resultsGrid.Font, FontStyle.Bold);
+        skipFreshBox.Text = string.Format(SkipFreshLabel, config.Settings.SearchFreshHours);
+        skipFreshBox.Checked = _view.SkipFreshSearches;
+        skipFreshBox.CheckedChanged += skipFreshBox_CheckedChanged;
 
         countryBox.Text = config.Settings.DefaultCountry;
         RefreshWanted();
@@ -913,30 +919,60 @@ public partial class MainForm : Form
             return;
         }
 
+        // Searches done a short while ago are left alone, so a second run only does what is still owed.
+        var settings = _config.Settings;
+        var startedUtc = DateTime.UtcNow;
+        var freshFor = skipFreshBox.Checked ? TimeSpan.FromHours(settings.SearchFreshHours) : TimeSpan.Zero;
+        var before = _results;
+        bool IsFresh(string site, string wantedKey) => ResultMerger.IsFresh(before, site, wantedKey, startedUtc, freshFor);
+        var searches = sites.Count * wanted.Count;
+        var skipped = sites.Sum(s => wanted.Count(w => IsFresh(s.Name, w.Key)));
+
         _searchCancel = new CancellationTokenSource();
         SetSearching(true);
-        // A new search starts with an empty window; the saved listings are untouched until it finishes.
+        // A new search starts with an empty window; the listings come back when it ends (or is stopped).
         logBox.Clear();
         RefreshResults();
-        Log($"Search started: {wanted.Count} stamp(s) on {sites.Count} website(s).");
+        Log($"Search started: {wanted.Count} stamp(s) on {sites.Count} website(s)." +
+            (skipped > 0 ? $" {skipped} of {searches} search(es) were done within the last {settings.SearchFreshHours} hours and are skipped." : ""));
         var progress = new Progress<SearchProgress>(OnSearchProgress);
+
+        // Finished searches collect here (the runner calls from several threads); the window thread saves them.
+        var finished = new List<PairOutcome>();
+        List<PairOutcome> Snapshot() { lock (finished) return finished.ToList(); }
+        _saveSearchProgress = () => _store.SaveResults(ResultMerger.Merge(before, Snapshot(), _config, DateTime.UtcNow).Results);
+        _sinceProgressSave.Restart();
+        var cancelled = false;
 
         try
         {
-            var runner = new SearchRunner(_access, _config.Settings);
-            var outcomes = await runner.RunAsync(sites, wanted, progress, _searchCancel.Token);
-            var merge = ResultMerger.Merge(_results, outcomes, _config, DateTime.UtcNow);
+            var runner = new SearchRunner(_access, settings);
+            try
+            {
+                await runner.RunAsync(sites, wanted, progress, _searchCancel.Token,
+                    new SearchRunOptions { IsFresh = IsFresh, OnOutcome = o => { lock (finished) finished.Add(o); } });
+            }
+            catch (OperationCanceledException)
+            {
+                cancelled = true;
+            }
+
+            // Stopped or not, what was found is kept: the searches not reached stay as they were.
+            var outcomes = Snapshot();
+            var merge = ResultMerger.Merge(before, outcomes, _config, DateTime.UtcNow);
             _store.SaveResults(merge.Results);
             _results = merge.Results;
 
             var failed = outcomes.Count(o => !o.Success);
-            Log($"Search finished: {merge.Added} new" + (merge.Relisted > 0 ? $" ({merge.Relisted} relisted)" : "") +
-                $", {merge.Removed} no longer listed and removed, {merge.Unchanged} unchanged." +
-                (failed > 0 ? $" {failed} search(es) FAILED; {merge.CarriedOver} earlier listing(s) kept as they were." : ""));
-        }
-        catch (OperationCanceledException)
-        {
-            Log("Search cancelled. Saved results were not changed.");
+            var counts = $"{merge.Added} new" + (merge.Relisted > 0 ? $" ({merge.Relisted} relisted)" : "") +
+                $", {merge.Removed} no longer listed and removed, {merge.Unchanged} unchanged.";
+            if (cancelled)
+                Log($"Search cancelled after {outcomes.Count} of {searches - skipped} search(es); what they found is saved: {counts}" +
+                    (skipFreshBox.Checked ? " Search Now carries on with the rest." : ""));
+            else
+                Log($"Search finished: {counts}" +
+                    (failed > 0 ? $" {failed} search(es) FAILED; {merge.CarriedOver} earlier listing(s) kept. Search Now tries those again." : "") +
+                    (skipped == searches ? $" Nothing was searched: every search was done within the last {settings.SearchFreshHours} hours. Untick \"{skipFreshBox.Text}\" to search anyway." : ""));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -945,6 +981,7 @@ public partial class MainForm : Form
         }
         finally
         {
+            _saveSearchProgress = null;
             _searchCancel.Dispose();
             _searchCancel = null;
             if (_closeAfterSearch) Close();
@@ -964,6 +1001,29 @@ public partial class MainForm : Form
         progressBar.Value = Math.Min(progress.Done, progressBar.Maximum);
         statusLabel.Text = progress.Message;
         if (!progress.Message.EndsWith("...")) Log(progress.Message);
+        SaveSearchProgressWhenDue();
+    }
+
+    /// <summary>Writes what the running search has found so far, so a stop, a crash or a power cut loses a minute at most.</summary>
+    private void SaveSearchProgressWhenDue()
+    {
+        if (_saveSearchProgress is null || _sinceProgressSave.Elapsed.TotalSeconds < _config.Settings.SearchSaveEverySeconds) return;
+        _sinceProgressSave.Restart();
+        try
+        {
+            _saveSearchProgress();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Log("The search carries on, but its progress could NOT be saved just now: " + ex.Message);
+        }
+    }
+
+    private void skipFreshBox_CheckedChanged(object? sender, EventArgs e)
+    {
+        if (_view.SkipFreshSearches == skipFreshBox.Checked) return;
+        _view.SkipFreshSearches = skipFreshBox.Checked;
+        SaveView();
     }
 
     private void cancelSearch_Click(object sender, EventArgs e)
@@ -979,6 +1039,7 @@ public partial class MainForm : Form
         cancelButton.Enabled = cancelItem.Enabled = searching;
         ebayKeysItem.Enabled = !searching;
         clearResultsButton.Enabled = !searching;
+        skipFreshBox.Enabled = !searching;
         topicButton.Enabled = topicItem.Enabled = !searching;
         leftTabs.Enabled = !searching;
         progressBar.Visible = searching;
@@ -1337,6 +1398,7 @@ public partial class MainForm : Form
         try
         {
             _results.Listings.Clear();
+            _results.Searched.Clear();   // nothing is saved any more, so nothing counts as searched recently
             _store.SaveResults(_results);
             logBox.Clear();
             Log($"Results cleared: {removed} saved listing(s) removed.");

@@ -66,6 +66,12 @@ dotnet test
    found and what you should do next. When the sample listings look right, tick **Enabled** and
    click **OK**. **Test Search** re-runs the test with whatever is in the boxes.
 3. Click **Search Now** (F5). Every ticked website is searched for every wanted stamp.
+   The websites are searched at the same time. A website read as pages is asked for one page at a
+   time with a pause between (it is somebody's shop, not a service); eBay's search service takes
+   four searches at once. With **Skip stamps searched in the last 12 hours** ticked (top bar),
+   a stamp a website was already searched for in that time is left alone, so a second click of
+   Search Now only does what is still owed: the stamps you just added or ticked, the ones a site
+   refused, and the ones a stopped search never reached. Untick it to search everything again.
 4. Results appear on the right. Rows marked **NEW** and highlighted first appeared in the most
    recent search. Every row has a **Listing page** link to the listing's own page on the website:
    click the link (or double-click the row) to open it in your browser, or right-click to copy it.
@@ -177,7 +183,14 @@ optional eBay category number narrows the search.
 - A listing no longer returned is removed.
 - If a website's search **fails** (error, timeout, bot-check page), its earlier listings are left
   untouched and the Websites tab shows `FAILED` with the reason. Nothing is removed on a failure.
-- Cancelling a search changes nothing.
+- A search saves what it has found every minute, and again when it is cancelled or the window
+  is closed. The searches it had not reached leave their listings exactly as they were, so
+  Search Now afterwards carries on with the rest.
+- A website that answers "too many requests" (HTTP 429) is given a five-minute rest and then asked
+  again for the same stamp, up to three times in one search. After that it is left alone for the
+  rest of that search; its remaining stamps show as not searched, and the next Search Now picks
+  them up. eBay allows 5,000 searches a day for one set of keys; when that is used up eBay is
+  left alone until the next search.
 
 ### Website settings
 
@@ -217,9 +230,15 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `ResearchSampleNumber` | `65` | Scott number used for test searches when the want list is empty |
 | `UserAgent` | `Mozilla/5.0 (compatible; StampFinder/1.0)` | How the app identifies itself to websites |
 | `RequestTimeoutSeconds` | `30` | Per-request timeout |
-| `DelayBetweenRequestsMs` | `2000` | Pause between requests, to be polite to the sites |
+| `DelayBetweenRequestsMs` | `2000` | Pause between requests to a website read as pages, to be polite to it |
 | `MaxResponseBytes` | `5000000` | Larger pages are skipped |
-| `MaxFailuresPerSite` | `2` | After this many failures in one search, the rest of that site is skipped |
+| `MaxFailuresPerSite` | `2` | After this many failures in a row, the rest of that site is skipped for this search |
+| `ApiParallelRequests` | `4` | Searches of eBay's search service running at once |
+| `ApiDelayBetweenRequestsMs` | `0` | Pause each of them takes between its requests |
+| `SearchFreshHours` | `12` | A website/stamp search done within this many hours is skipped while the Skip box is ticked |
+| `SearchSaveEverySeconds` | `60` | How often a running search saves what it has found |
+| `RateLimitPauseSeconds` | `300` | Rest given to a website that answers "too many requests" |
+| `RateLimitMaxPauses` | `3` | How many such rests one search gives a website before leaving it alone |
 | `MaxLogLines` | `500` | Lines kept in the on-screen log |
 | `MaxLogFileBytes` | `1000000` | Log file size before it is rotated |
 | `NewResultColor` | `#FFF2A8` | Highlight colour for new listings |

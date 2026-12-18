@@ -8,6 +8,12 @@ public sealed class PairOutcome
     public bool Success { get; init; }
     public string Error { get; init; } = "";
     public IReadOnlyList<FoundItem> Items { get; init; } = Array.Empty<FoundItem>();
+
+    /// <summary>The site answered "too many requests" (HTTP 429): it wants a pause, it has not failed.</summary>
+    public bool RateLimited { get; init; }
+
+    /// <summary>When this search was made; a merge uses its own time when this is not given.</summary>
+    public DateTime? SearchedUtc { get; init; }
 }
 
 public sealed class MergeResult
@@ -20,7 +26,7 @@ public sealed class MergeResult
     public int Removed { get; init; }
     public int Unchanged { get; init; }
 
-    /// <summary>Listings carried over untouched because their site/stamp search failed or did not run.</summary>
+    /// <summary>Listings carried over because their site/stamp search failed or did not run.</summary>
     public int CarriedOver { get; init; }
 }
 
@@ -28,6 +34,8 @@ public sealed class MergeResult
 /// Turns the previous results plus a search's outcomes into the new results:
 /// listings no longer returned are dropped, listings returned for the first time are marked new.
 /// Each listing has an application Id (primary key) and a business key (website, item, listing day).
+/// A site/stamp pair with no outcome at all was not searched this time (searched recently, or the
+/// search was stopped first): its listings stay exactly as they were, "new" mark included.
 /// </summary>
 public static class ResultMerger
 {
@@ -40,6 +48,7 @@ public static class ResultMerger
         // Only stamps ticked for searching keep results: a finished search leaves nothing behind for the others.
         var wantedKeys = new HashSet<string>(config.ActiveWanted.Where(w => w.Include).Select(w => w.Key));
         var succeeded = outcomes.Where(o => o.Success).ToDictionary(o => PairKey(o.Site, o.WantedKey), StringComparer.OrdinalIgnoreCase);
+        var attempted = new HashSet<string>(outcomes.Select(o => PairKey(o.Site, o.WantedKey)), StringComparer.OrdinalIgnoreCase);
 
         var merged = new List<Listing>();
         int added = 0, removed = 0, unchanged = 0, carried = 0, relisted = 0;
@@ -60,11 +69,14 @@ public static class ResultMerger
                 continue;
             }
 
-            // A failed search (or a website not searched) proves nothing about these listings, so they stay;
-            // they are no longer "new" because they did not first appear in this search.
+            // A failed search proves nothing about these listings, so they stay; they are no longer
+            // "new" because the stamp was asked for again and they did not first appear this time.
+            // A pair that was not asked for at all (searched recently, or the search was stopped
+            // before reaching it) is left exactly as it was.
+            var asked = attempted.Contains(pairKey);
             foreach (var listing in oldListings)
             {
-                listing.IsNew = false;
+                if (asked) listing.IsNew = false;
                 merged.Add(listing);
                 carried++;
             }
@@ -77,6 +89,7 @@ public static class ResultMerger
                 : new Dictionary<string, Listing>();
 
             var seen = new HashSet<string>();
+            var searchedUtc = outcome.SearchedUtc ?? nowUtc;
             foreach (var item in outcome.Items)
             {
                 // A listing the user cannot open is useless; every stored listing links to its own page.
@@ -103,7 +116,7 @@ public static class ResultMerger
                     Title = item.Title,
                     Price = item.Price,
                     Url = item.Url,
-                    FirstSeenUtc = isNew ? nowUtc : existing!.FirstSeenUtc,
+                    FirstSeenUtc = isNew ? searchedUtc : existing!.FirstSeenUtc,
                     IsNew = isNew,
                 });
                 if (isRelisting) relisted++;
@@ -118,9 +131,16 @@ public static class ResultMerger
         foreach (var group in outcomes.GroupBy(o => o.Site, StringComparer.OrdinalIgnoreCase))
             status[group.Key] = Summarize(group.ToList(), nowUtc);
 
+        // When each pair was last searched: kept for pairs still wanted, renewed by every success.
+        var searched = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (pairKey, when) in previous.Searched)
+            if (SplitPairKey(pairKey) is var (site, wantedKey) && siteNames.Contains(site) && wantedKeys.Contains(wantedKey)) searched[pairKey] = when;
+        foreach (var (pairKey, outcome) in succeeded)
+            searched[pairKey] = outcome.SearchedUtc ?? nowUtc;
+
         return new MergeResult
         {
-            Results = new ResultsFile { LastSearchUtc = nowUtc, Listings = merged, SiteStatus = status, NextListingId = nextId },
+            Results = new ResultsFile { LastSearchUtc = nowUtc, Listings = merged, SiteStatus = status, NextListingId = nextId, Searched = searched },
             Added = added,
             Relisted = relisted,
             Removed = removed,
@@ -155,6 +175,9 @@ public static class ResultMerger
         var wantedKeys = new HashSet<string>(config.ActiveWanted.Select(w => w.Key));
         foreach (var name in results.SiteStatus.Keys.Where(k => !siteNames.Contains(k)).ToList())
             results.SiteStatus.Remove(name);
+        foreach (var pairKey in results.Searched.Keys
+                     .Where(k => !(SplitPairKey(k) is var (site, wantedKey) && siteNames.Contains(site) && wantedKeys.Contains(wantedKey))).ToList())
+            results.Searched.Remove(pairKey);
         return results.Listings.RemoveAll(l =>
             !siteNames.Contains(l.Site) || !wantedKeys.Contains(l.WantedKey) || !SearchUrlBuilder.IsHttpUrl(l.Url, out _));
     }
@@ -169,5 +192,20 @@ public static class ResultMerger
         return new SiteStatus { LastSearchUtc = nowUtc, Ok = failed.Count == 0, Message = message };
     }
 
-    private static string PairKey(string site, string wantedKey) => site + "\u001f" + wantedKey;
+    private const char PairSeparator = '\u001f';
+
+    /// <summary>One website/stamp search, as a key.</summary>
+    public static string PairKey(string site, string wantedKey) => site + PairSeparator + wantedKey;
+
+    private static (string Site, string WantedKey) SplitPairKey(string pairKey)
+    {
+        var at = pairKey.IndexOf(PairSeparator);
+        return at < 0 ? (pairKey, "") : (pairKey[..at], pairKey[(at + 1)..]);
+    }
+
+    /// <summary>Whether this website/stamp search succeeded recently enough to be left alone.</summary>
+    public static bool IsFresh(ResultsFile results, string site, string wantedKey, DateTime nowUtc, TimeSpan freshFor) =>
+        freshFor > TimeSpan.Zero
+        && results.Searched.TryGetValue(PairKey(site, wantedKey), out var when)
+        && nowUtc - when < freshFor;
 }

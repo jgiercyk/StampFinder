@@ -19,6 +19,27 @@ public sealed class AppSettings
     public string UserAgent { get; set; } = "Mozilla/5.0 (compatible; StampFinder/1.0)";
     public int RequestTimeoutSeconds { get; set; } = 30;
     public int DelayBetweenRequestsMs { get; set; } = 2000;
+
+    /// <summary>
+    /// How many searches of a site's official search service (the eBay API) run at once, and the
+    /// pause each takes between its requests. A service is built for this; a website read as pages
+    /// is still asked one page at a time with DelayBetweenRequestsMs.
+    /// </summary>
+    public int ApiParallelRequests { get; set; } = 4;
+    public int ApiDelayBetweenRequestsMs { get; set; } = 0;
+
+    /// <summary>A website/stamp search that succeeded within this many hours is not repeated (when skipping is ticked).</summary>
+    public int SearchFreshHours { get; set; } = 12;
+
+    /// <summary>A running search saves what it has found this often, so stopping it loses nothing.</summary>
+    public int SearchSaveEverySeconds { get; set; } = 60;
+
+    /// <summary>
+    /// When a website answers "too many requests" (HTTP 429): wait this long and carry on, at most
+    /// this many times in one search; after that the site is left alone until the next search.
+    /// </summary>
+    public int RateLimitPauseSeconds { get; set; } = 300;
+    public int RateLimitMaxPauses { get; set; } = 3;
     public int MaxResponseBytes { get; set; } = 5_000_000;
     public int MaxFailuresPerSite { get; set; } = 2;
     public int MaxLogLines { get; set; } = 500;
@@ -494,6 +515,9 @@ public sealed class ResultsFile
     public DateTime? LastSearchUtc { get; set; }
     public List<Listing> Listings { get; set; } = new();
     public Dictionary<string, SiteStatus> SiteStatus { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>When each website/stamp search last succeeded (key: <see cref="ResultMerger.PairKey"/>).</summary>
+    public Dictionary<string, DateTime> Searched { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>The filter boxes above the results as last set; remembered between runs.</summary>
@@ -526,6 +550,9 @@ public sealed class ViewState
             if (!Types.Contains(type)) Types.Add(type);
         }
     }
+
+    /// <summary>Whether Search Now leaves alone the searches done within <see cref="AppSettings.SearchFreshHours"/>.</summary>
+    public bool SkipFreshSearches { get; set; } = true;
 
     /// <summary>Websites unticked in the Website boxes. Stored as the hidden ones so a newly added website shows.</summary>
     public List<string> HiddenSites { get; set; } = new();

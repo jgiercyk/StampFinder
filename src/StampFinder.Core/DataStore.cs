@@ -130,6 +130,7 @@ public sealed class DataStore
             throw new InvalidDataException(
                 $"{ResultsPath} was written by a newer StampFinder (schema {results.SchemaVersion}).");
         results.SiteStatus = new Dictionary<string, SiteStatus>(results.SiteStatus, StringComparer.OrdinalIgnoreCase);
+        results.Searched = new Dictionary<string, DateTime>(results.Searched ?? new(), StringComparer.OrdinalIgnoreCase);
         ResultMerger.AssignIds(results);   // results saved before listings had Ids
         results.SchemaVersion = ResultsFile.CurrentSchemaVersion;
         return results;

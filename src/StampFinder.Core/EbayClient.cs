@@ -28,12 +28,16 @@ public sealed class EbaySearchResult
     public bool Ok { get; init; }
     public string Error { get; init; } = "";
     public IReadOnlyList<FoundItem> Items { get; init; } = Array.Empty<FoundItem>();
+
+    /// <summary>eBay answered HTTP 429: the allowance of calls is used up for now.</summary>
+    public bool RateLimited { get; init; }
 }
 
 /// <summary>
 /// Searches eBay through its official Browse API (item_summary/search) with an application
 /// access token (OAuth client-credentials grant). Addresses and scope come from settings.
-/// Calls are serialised by a gate, so the cached token needs no further locking.
+/// Safe to call from several tasks at once: HttpClient is thread-safe, and the one piece of
+/// shared state, the cached token, is read and renewed behind a gate.
 /// </summary>
 public sealed class EbayClient : IDisposable
 {
@@ -109,10 +113,9 @@ public sealed class EbayClient : IDisposable
         string query, string marketplaceId, string categoryId, int maxPages, string aspectName, string aspectValue, CancellationToken ct) =>
         RunAsync(() => SearchCoreAsync(query, marketplaceId, categoryId, maxPages, aspectName, aspectValue, ct), Fail, ct);
 
-    /// <summary>Runs one eBay call behind the gate and turns transport failures into a described failure.</summary>
+    /// <summary>Runs one eBay call and turns transport failures into a described failure.</summary>
     private async Task<T> RunAsync<T>(Func<Task<T>> call, Func<string, T> fail, CancellationToken ct)
     {
-        await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             return await call().ConfigureAwait(false);
@@ -128,10 +131,6 @@ public sealed class EbayClient : IDisposable
         catch (JsonException ex)
         {
             return fail("eBay sent an answer that could not be read: " + ex.Message);
-        }
-        finally
-        {
-            _gate.Release();
         }
     }
 
@@ -160,6 +159,8 @@ public sealed class EbayClient : IDisposable
 
             var (status, body) = await GetWithTokenAsync(url, marketplaceId, credentials, ct).ConfigureAwait(false);
             if (status is null) return Fail(body);
+            if (status == HttpStatusCode.TooManyRequests)
+                return new EbaySearchResult { Ok = false, RateLimited = true, Error = $"eBay answered HTTP 429 (its allowance of searches is used up for now): {DescribeError(body)}" };
             if (status != HttpStatusCode.OK) return Fail($"eBay answered HTTP {(int)status}: {DescribeError(body)}");
 
             using var json = JsonDocument.Parse(body);
@@ -184,11 +185,11 @@ public sealed class EbayClient : IDisposable
     {
         for (var attempt = 0; ; attempt++)
         {
-            var tokenError = await EnsureTokenAsync(credentials, ct).ConfigureAwait(false);
-            if (tokenError is not null) return (null, tokenError);
+            var (token, tokenError) = await TokenAsync(credentials, ct).ConfigureAwait(false);
+            if (token is null) return (null, tokenError);
 
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             request.Headers.TryAddWithoutValidation(MarketplaceHeader, marketplaceId);
             using var response = await _client.SendAsync(request, ct).ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
@@ -196,13 +197,30 @@ public sealed class EbayClient : IDisposable
             // A token can be revoked before its stated expiry; fetch a fresh one once.
             if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0)
             {
-                _token = null;
+                // Only the token this call used is dropped: another call may already have renewed it.
+                Interlocked.CompareExchange(ref _token, null, token);
                 continue;
             }
             return (response.StatusCode, body);
         }
     }
 
+    /// <summary>The token to call with, fetched once however many calls are waiting for it; null plus the reason when there is none.</summary>
+    private async Task<(string? Token, string Error)> TokenAsync(EbayCredentials credentials, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var error = await EnsureTokenAsync(credentials, ct).ConfigureAwait(false);
+            return error is null ? (_token, "") : (null, error);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Call only behind the gate.</summary>
     private async Task<string?> EnsureTokenAsync(EbayCredentials credentials, CancellationToken ct)
     {
         if (_token is not null && _tokenClientId == credentials.ClientId && DateTime.UtcNow < _tokenExpiresUtc) return null;

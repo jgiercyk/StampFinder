@@ -15,7 +15,7 @@ internal sealed class FakeFetcher : IPageFetcher
 
     public Task<FetchResult> GetAsync(Uri uri, CancellationToken ct)
     {
-        Requested.Add(uri.AbsoluteUri);
+        lock (Requested) Requested.Add(uri.AbsoluteUri);
         return Task.FromResult(_pages.TryGetValue(uri.AbsoluteUri, out var page)
             ? new FetchResult { FinalUri = uri, Status = page.Status, Html = page.Body }
             : new FetchResult { FinalUri = uri, Status = 404 });
@@ -475,7 +475,7 @@ internal sealed class FakeEbay : HttpMessageHandler, IEbayCredentialSource
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
-        Requests.Add(request);
+        lock (Requests) Requests.Add(request);
         if (request.Method == HttpMethod.Post)
         {
             var body = TokenStatus == System.Net.HttpStatusCode.OK
@@ -483,7 +483,9 @@ internal sealed class FakeEbay : HttpMessageHandler, IEbayCredentialSource
                 : "{\"error\":\"invalid_client\",\"error_description\":\"client authentication failed\"}";
             return Task.FromResult(new HttpResponseMessage(TokenStatus) { Content = new StringContent(body) });
         }
-        var (status, json) = SearchAnswers.Dequeue();
+        (System.Net.HttpStatusCode status, string json) answer;
+        lock (SearchAnswers) answer = SearchAnswers.Dequeue();
+        var (status, json) = answer;
         return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(json) });
     }
 
@@ -1894,5 +1896,286 @@ public class ChecklistTests
         {
             Directory.Delete(home, recursive: true);
         }
+    }
+}
+
+/// <summary>A website that answers each search with one listing, or with what a test tells it to.</summary>
+internal sealed class ScriptedFetcher : IPageFetcher
+{
+    private readonly Func<Uri, int, Task<FetchResult>> _answer;
+    private int _calls;
+
+    public ScriptedFetcher(Func<Uri, int, Task<FetchResult>> answer) => _answer = answer;
+
+    public int Calls => Volatile.Read(ref _calls);
+
+    public Task<FetchResult> GetAsync(Uri uri, CancellationToken ct) => _answer(uri, Interlocked.Increment(ref _calls));
+
+    public static FetchResult Listing(Uri uri, int id) =>
+        new() { FinalUri = uri, Status = 200, Html = Make.ResultsPage((id, "US Scott 1 2 3 4 5 6 stamp")) };
+
+    public static FetchResult Status(Uri uri, int status) => new() { FinalUri = uri, Status = status };
+}
+
+public class FasterSearchTests
+{
+    private static readonly WantedStamp[] Six = Enumerable.Range(1, 6).Select(n => Make.Stamp(n.ToString())).ToArray();
+
+    private static AppSettings Settings(int pauses = 3) => new()
+    {
+        DelayBetweenRequestsMs = 0, RateLimitPauseSeconds = 0, RateLimitMaxPauses = pauses,
+    };
+
+    private static SiteConfig Loose(string name = "Shop")
+    {
+        var site = Make.Site(name);
+        site.RequireNumberInTitle = false;
+        return site;
+    }
+
+    [Fact]
+    public async Task Websites_are_searched_side_by_side()
+    {
+        // Each website's first request waits until the other website's has arrived:
+        // searched one after the other, neither would ever finish.
+        var arrived = new[] { new TaskCompletionSource(), new TaskCompletionSource() };
+        var a = new ScriptedFetcher(async (uri, n) => { arrived[0].TrySetResult(); await arrived[1].Task; return ScriptedFetcher.Listing(uri, n); });
+        var b = new ScriptedFetcher(async (uri, n) => { arrived[1].TrySetResult(); await arrived[0].Task; return ScriptedFetcher.Listing(uri, n); });
+        var first = Loose("First");
+        var second = Loose("Second");
+        second.Access = AccessMode.Browser;
+
+        var run = new SearchRunner(new SiteAccess(a, b), Settings()).RunAsync(new[] { first, second }, Six, null, default);
+        var outcomes = await run.WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Equal(12, outcomes.Count);
+        Assert.All(outcomes, o => Assert.True(o.Success, o.Error));
+        // Reported in website order, then list order, however the answers arrived.
+        Assert.Equal(Enumerable.Repeat("First", 6).Concat(Enumerable.Repeat("Second", 6)), outcomes.Select(o => o.Site));
+        Assert.Equal(Six.Select(s => s.Key), outcomes.Take(6).Select(o => o.WantedKey));
+    }
+
+    [Fact]
+    public async Task A_search_service_takes_several_searches_at_once_but_no_more_than_the_setting()
+    {
+        var settings = Settings();
+        settings.ApiParallelRequests = 3;
+        var handler = new CountingEbay();
+        using var client = new EbayClient(settings, handler, handler);
+        var site = new SiteConfig { Name = "ebay.com", Access = AccessMode.EbayApi, EbayMarketplaceId = "EBAY_US", QueryFormat = "{country} Scott {number}", Enabled = true };
+        var wanted = Enumerable.Range(1, 12).Select(n => Make.Stamp(n.ToString())).ToArray();
+
+        var outcomes = await new SearchRunner(new SiteAccess(new FakeFetcher(), null, client), settings).RunAsync(new[] { site }, wanted, null, default);
+
+        Assert.Equal(12, outcomes.Count);
+        Assert.All(outcomes, o => Assert.True(o.Success, o.Error));
+        Assert.Equal(3, handler.MostAtOnce);
+        Assert.Equal(1, handler.TokenRequests);   // one token however many searches wanted it at the same moment
+    }
+
+    private sealed class CountingEbay : HttpMessageHandler, IEbayCredentialSource
+    {
+        private int _now, _most, _tokens;
+        public int MostAtOnce => _most;
+        public int TokenRequests => _tokens;
+        public EbayCredentials? Get() => new("id", "secret");
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (request.Method == HttpMethod.Post)
+            {
+                Interlocked.Increment(ref _tokens);
+                await Task.Delay(30, ct);
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{\"access_token\":\"t\",\"expires_in\":7200}") };
+            }
+            var now = Interlocked.Increment(ref _now);
+            int seen;
+            while (now > (seen = Volatile.Read(ref _most))) Interlocked.CompareExchange(ref _most, now, seen);
+            await Task.Delay(40, ct);
+            Interlocked.Decrement(ref _now);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(FakeEbay.Page(false)) };
+        }
+    }
+
+    [Fact]
+    public async Task Recently_searched_pairs_are_not_asked_again_and_each_finished_search_is_handed_on()
+    {
+        var fetcher = new ScriptedFetcher((uri, n) => Task.FromResult(ScriptedFetcher.Listing(uri, n)));
+        var handed = new List<PairOutcome>();
+        var options = new SearchRunOptions
+        {
+            IsFresh = (site, key) => key is "US 1" or "US 2",
+            OnOutcome = o => { lock (handed) handed.Add(o); },
+        };
+
+        var outcomes = await new SearchRunner(fetcher, Settings()).RunAsync(new[] { Loose() }, Six, null, default, options);
+
+        Assert.Equal(new[] { "US 3", "US 4", "US 5", "US 6" }, outcomes.Select(o => o.WantedKey));
+        Assert.Equal(4, fetcher.Calls);
+        Assert.Equal(4, handed.Count);
+        Assert.All(outcomes, o => Assert.NotNull(o.SearchedUtc));
+    }
+
+    [Fact]
+    public async Task Too_many_requests_is_waited_out_and_the_same_stamp_asked_again()
+    {
+        // The third and fourth requests are refused; the site then answers again.
+        var fetcher = new ScriptedFetcher((uri, n) => Task.FromResult(n is 3 or 4 ? ScriptedFetcher.Status(uri, 429) : ScriptedFetcher.Listing(uri, n)));
+        var messages = new List<string>();
+
+        var outcomes = await new SearchRunner(fetcher, Settings())
+            .RunAsync(new[] { Loose() }, Six, new Inline(p => messages.Add(p.Message)), default);
+
+        Assert.All(outcomes, o => Assert.True(o.Success, o.Error));
+        Assert.Equal(8, fetcher.Calls);
+        Assert.Equal(2, messages.Count(m => m.Contains("too many requests")));
+    }
+
+    [Fact]
+    public async Task A_site_that_keeps_refusing_is_left_alone_and_says_why()
+    {
+        var fetcher = new ScriptedFetcher((uri, n) => Task.FromResult(n <= 2 ? ScriptedFetcher.Listing(uri, n) : ScriptedFetcher.Status(uri, 429)));
+
+        var outcomes = await new SearchRunner(fetcher, Settings(pauses: 2)).RunAsync(new[] { Loose() }, Six, null, default);
+
+        Assert.Equal(new[] { true, true, false, false, false, false }, outcomes.Select(o => o.Success));
+        Assert.Equal(5, fetcher.Calls);   // two answered, one refused, asked again after each of the two waits
+        Assert.True(outcomes[2].RateLimited);
+        Assert.All(outcomes.Skip(3), o => Assert.Contains("too many requests", o.Error));
+    }
+
+    [Fact]
+    public async Task Scattered_failures_do_not_stop_a_site_only_failures_in_a_row_do()
+    {
+        var odd = new ScriptedFetcher((uri, n) => Task.FromResult(n % 2 == 1 ? ScriptedFetcher.Status(uri, 500) : ScriptedFetcher.Listing(uri, n)));
+        var outcomes = await new SearchRunner(odd, Settings()).RunAsync(new[] { Loose() }, Six, null, default);
+        Assert.Equal(6, odd.Calls);
+        Assert.Equal(3, outcomes.Count(o => o.Success));
+
+        var dead = new ScriptedFetcher((uri, n) => Task.FromResult(ScriptedFetcher.Status(uri, 500)));
+        outcomes = await new SearchRunner(dead, Settings()).RunAsync(new[] { Loose() }, Six, null, default);
+        Assert.Equal(Settings().MaxFailuresPerSite, dead.Calls);
+        Assert.All(outcomes, o => Assert.False(o.Success));
+    }
+
+    [Fact]
+    public async Task A_cancelled_run_has_already_handed_on_what_it_finished()
+    {
+        using var cancel = new CancellationTokenSource();
+        var fetcher = new ScriptedFetcher((uri, n) =>
+        {
+            if (n == 4) cancel.Cancel();
+            return Task.FromResult(ScriptedFetcher.Listing(uri, n));
+        });
+        var handed = new List<PairOutcome>();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new SearchRunner(fetcher, Settings())
+            .RunAsync(new[] { Loose() }, Six, null, cancel.Token, new SearchRunOptions { OnOutcome = handed.Add }));
+
+        Assert.Equal(new[] { "US 1", "US 2", "US 3", "US 4" }, handed.Select(o => o.WantedKey));
+    }
+
+    private sealed class Inline : IProgress<SearchProgress>
+    {
+        private readonly Action<SearchProgress> _report;
+        public Inline(Action<SearchProgress> report) => _report = report;
+        public void Report(SearchProgress value) { lock (this) _report(value); }
+    }
+
+    [Fact]
+    public void A_stopped_search_keeps_what_it_found_and_leaves_the_rest_exactly_as_it_was()
+    {
+        var config = Make.Config("65", "73", "99");
+        var first = ResultMerger.Merge(new ResultsFile(),
+            new[] { Make.Ok("US 65", "1"), Make.Ok("US 73", "7"), Make.Ok("US 99", "9") }, config, Make.T1).Results;
+
+        // The second search reached 65 only (new listing 2), failed on 73, and never got to 99.
+        var second = ResultMerger.Merge(first, new[] { Make.Ok("US 65", "1", "2"), Make.Fail("US 73") }, config, Make.T2).Results;
+
+        Assert.Equal(new[] { "1", "2", "7", "9" }, second.Listings.Select(l => l.ItemKey).OrderBy(k => k));
+        bool IsNew(string item) => second.Listings.Single(l => l.ItemKey == item).IsNew;
+        Assert.False(IsNew("1"));
+        Assert.True(IsNew("2"));
+        Assert.False(IsNew("7"));   // asked again and failed: kept, no longer new
+        Assert.True(IsNew("9"));    // not asked: untouched
+
+        Assert.Equal(Make.T2, second.Searched[ResultMerger.PairKey("Shop", "US 65")]);
+        Assert.Equal(Make.T1, second.Searched[ResultMerger.PairKey("Shop", "US 73")]);   // a failure is not a search done
+        Assert.Equal(Make.T1, second.Searched[ResultMerger.PairKey("Shop", "US 99")]);
+    }
+
+    [Fact]
+    public void Fresh_means_searched_successfully_within_the_hours_given()
+    {
+        var results = ResultMerger.Merge(new ResultsFile(), new[] { Make.Ok("US 65", "1"), Make.Fail("US 73") }, Make.Config("65", "73"), Make.T1).Results;
+        var twelveHours = TimeSpan.FromHours(12);
+
+        Assert.True(ResultMerger.IsFresh(results, "Shop", "US 65", Make.T1.AddHours(11), twelveHours));
+        Assert.True(ResultMerger.IsFresh(results, "shop", "US 65", Make.T1.AddHours(11), twelveHours));
+        Assert.False(ResultMerger.IsFresh(results, "Shop", "US 65", Make.T1.AddHours(12), twelveHours));
+        Assert.False(ResultMerger.IsFresh(results, "Shop", "US 73", Make.T1.AddHours(1), twelveHours));    // it failed
+        Assert.False(ResultMerger.IsFresh(results, "Shop", "US 99", Make.T1.AddHours(1), twelveHours));    // never searched
+        Assert.False(ResultMerger.IsFresh(results, "Shop", "US 65", Make.T1.AddHours(1), TimeSpan.Zero));  // skipping switched off
+    }
+
+    [Fact]
+    public void An_unticked_or_removed_stamp_is_no_longer_counted_as_searched()
+    {
+        var both = Make.Config("65", "73");
+        var results = ResultMerger.Merge(new ResultsFile(), new[] { Make.Ok("US 65", "1"), Make.Ok("US 73", "7") }, both, Make.T1).Results;
+
+        both.Wanted[1].Include = false;
+        var merged = ResultMerger.Merge(results, Array.Empty<PairOutcome>(), both, Make.T2).Results;
+        Assert.Equal(ResultMerger.PairKey("Shop", "US 65"), Assert.Single(merged.Searched).Key);
+
+        ResultMerger.Prune(results, Make.Config("73"));
+        Assert.Equal(ResultMerger.PairKey("Shop", "US 73"), Assert.Single(results.Searched).Key);
+    }
+
+    [Fact]
+    public void The_time_of_each_search_survives_saving_and_results_saved_before_it_existed_still_load()
+    {
+        var home = Path.Combine(Path.GetTempPath(), "sf-fast-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new DataStore(home);
+            var outcome = new PairOutcome { Site = "Shop", WantedKey = "US 65", Success = true, SearchedUtc = Make.T1.AddMinutes(5),
+                Items = new[] { new FoundItem("1", "https://shop.test/item/1", "Stamp 1", "$1.00") } };
+            store.SaveResults(ResultMerger.Merge(new ResultsFile(), new[] { outcome }, Make.Config("65"), Make.T2).Results);
+
+            var loaded = store.LoadResults();
+            Assert.Equal(Make.T1.AddMinutes(5), loaded.Searched[ResultMerger.PairKey("shop", "US 65")]);
+            Assert.Equal(Make.T1.AddMinutes(5), Assert.Single(loaded.Listings).FirstSeenUtc);
+
+            File.WriteAllText(store.ResultsPath, "{\"SchemaVersion\":2,\"Listings\":[],\"Searched\":null}");
+            Assert.Empty(store.LoadResults().Searched);
+            File.WriteAllText(store.ResultsPath, "{\"SchemaVersion\":2,\"Listings\":[]}");
+            Assert.Empty(store.LoadResults().Searched);
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 0, 12, 60, 300, 3, false)]
+    [InlineData(4, 0, 12, 60, 300, 3, true)]
+    [InlineData(4, -1, 12, 60, 300, 3, false)]
+    [InlineData(4, 0, -1, 60, 300, 3, false)]
+    [InlineData(4, 0, 0, 60, 300, 0, true)]
+    [InlineData(4, 0, 12, 1, 300, 3, false)]
+    [InlineData(4, 0, 12, 60, 0, 3, false)]
+    [InlineData(4, 0, 12, 60, 300, -1, false)]
+    public void Search_pacing_settings_are_checked(int parallel, int apiDelay, int freshHours, int saveEvery, int pause, int pauses, bool valid)
+    {
+        var config = Make.Config("65");
+        config.Settings.ApiParallelRequests = parallel;
+        config.Settings.ApiDelayBetweenRequestsMs = apiDelay;
+        config.Settings.SearchFreshHours = freshHours;
+        config.Settings.SearchSaveEverySeconds = saveEvery;
+        config.Settings.RateLimitPauseSeconds = pause;
+        config.Settings.RateLimitMaxPauses = pauses;
+        Assert.Equal(valid, ConfigValidator.Validate(config).Count == 0);
     }
 }

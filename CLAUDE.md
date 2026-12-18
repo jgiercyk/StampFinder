@@ -38,7 +38,7 @@ Core files, each the single owner of its concern:
 | `ListingExtractor.cs` | Results page -> listings (key, title, price); bot-check page detection. |
 | `SiteAccess.cs` | The available ways to read a site: plain HTTP, built-in browser, eBay API (`AccessMode` on each site picks one). |
 | `EbayClient.cs` | eBay Browse API (`item_summary/search`) with client-credentials token; verified against eBay's OpenAPI spec and live eBay (2026-12-16). Also returns seller and category names. |
-| `SearchRunner.cs` | Runs sites x wanted stamps sequentially with a delay; routes by `AccessMode`; produces `PairOutcome`s. |
+| `SearchRunner.cs` | Runs sites x wanted stamps: sites side by side, a page site one request at a time with a delay, the eBay API `ApiParallelRequests` at once; skips fresh pairs (`SearchRunOptions.IsFresh`), hands each finished `PairOutcome` to `OnOutcome`, waits out HTTP 429; routes by `AccessMode`. |
 | `ResultMerger.cs` | Previous results + outcomes -> new results (removed / new / carried over). |
 | `SiteResearcher.cs` | "Research" for a website name: eBay -> API instructions; otherwise plain pass, then browser pass if refused/empty; robots.txt, search address discovery, listing link pattern, instructions. |
 | `LinkShape.cs`, `RobotsRules.cs` | Helpers for research. |
@@ -103,8 +103,23 @@ use that for any manual testing so real data is untouched):
   successful search does not return is removed.
 - A search that fails (HTTP error, timeout, bot-check page) is never treated as "nothing for sale":
   the earlier listings for that website/stamp are kept and the website shows FAILED.
-- A cancelled search changes nothing on disk. Starting a search blanks the results window and log
-  on screen only; saved listings are still needed to work out what is new or removed.
+- Starting a search blanks the results window and log; the listings come back when it ends.
+- **Search speed and deltas** (owner's request 2026-12-17: a full ATA list took over an hour and
+  HipStamp cut it off with HTTP 429 after 166 stamps). Do not regress any of these:
+  - A site/stamp pair with **no outcome** in a merge was not asked this time; its listings stay
+    exactly as they were, NEW mark included. Only a pair that was asked and failed loses NEW.
+  - `ResultsFile.Searched` holds when each pair last succeeded. Search Now skips pairs younger
+    than `SearchFreshHours` while the Skip box (`ViewState.SkipFreshSearches`) is ticked. A
+    failure is never recorded as searched. Unticking a stamp, switching lists, Prune and Clear
+    Results drop its entry together with its listings.
+  - A running search saves every `SearchSaveEverySeconds` by merging everything finished so far
+    into the results as they were when it started (never merge a batch into a batch: that would
+    strip NEW from the earlier batch). Cancel and close-while-searching save the same way.
+  - Never speed up a website read as pages (Http/Browser): one request at a time with
+    `DelayBetweenRequestsMs`. HTTP 429 means wait (`RateLimitPauseSeconds`, `RateLimitMaxPauses`),
+    then leave the site alone. Only the eBay API runs in parallel; its measured allowance is
+    5,000 Browse calls a day (Analytics API, 2026-12-17), and 4 at once answered without refusal.
+  - `EbayClient` is called from several tasks at once; only the token is behind its gate.
 - Clear Results is the only thing that deletes all saved listings, and it asks first.
 - A wanted stamp with `Include` false is not searched and its listings are never shown or counted.
   A finished search removes them from `results.json` (results are only ever for the ticked stamps).
