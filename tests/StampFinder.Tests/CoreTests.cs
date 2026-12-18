@@ -2389,29 +2389,29 @@ public class CatalogTopicTests
     }
 
     [Fact]
-    public void An_update_keeps_ticks_adds_new_stamps_and_drops_only_unticked_ones_that_are_gone()
+    public void An_update_only_adds_what_the_list_lacks_and_leaves_everything_on_it_alone()
     {
         var existing = new[]
         {
-            new WantedStamp { Country = "US", Number = "1T1", Include = true },
+            new WantedStamp { Country = "US", Number = "1T1", Include = true, Notes = "my note" },
             new WantedStamp { Country = "US", Number = "1T2", Include = false },
-            new WantedStamp { Country = "US", Number = "1T8", Include = true },    // gone from the catalogue, ticked
-            new WantedStamp { Country = "US", Number = "1T9", Include = false },   // gone, unticked
+            new WantedStamp { Country = "US", Number = "1T8", Include = true },    // added by hand from another website, ticked
+            new WantedStamp { Country = "US", Number = "1T9", Include = false },   // added by hand, not ticked
         };
         var fresh = new[]
         {
-            new WantedStamp { Country = "US", Number = "1T1", Include = false, Notes = "new words" },
+            new WantedStamp { Country = "US", Number = "1T1", Include = false, Notes = "catalogue words" },
             new WantedStamp { Country = "US", Number = "1T2", Include = false },
             new WantedStamp { Country = "US", Number = "1T3", Include = false },
         };
 
         var change = CatalogTopics.Apply(existing, fresh);
 
-        Assert.Equal(new[] { "1T1", "1T2", "1T3", "1T8" }, change.Stamps.Select(s => s.Number));
-        Assert.Equal(new[] { true, false, false, true }, change.Stamps.Select(s => s.Include));
-        Assert.Equal("new words", change.Stamps[0].Notes);
-        Assert.Equal((1, 1, 1), (change.Added, change.Removed, change.KeptTicked));
-        Assert.False(fresh[0].Include);   // the read itself is not altered
+        Assert.Equal(new[] { "1T1", "1T2", "1T8", "1T9", "1T3" }, change.Stamps.Select(s => s.Number));
+        Assert.Equal(new[] { true, false, true, false, false }, change.Stamps.Select(s => s.Include));
+        Assert.Equal("my note", change.Stamps[0].Notes);
+        Assert.Equal(1, change.Added);
+        Assert.NotSame(fresh[2], change.Stamps[4]);   // the read itself is not shared with the list
     }
 
     [Fact]
@@ -2423,8 +2423,11 @@ public class CatalogTopicTests
     }
 
     [Fact]
-    public void List_name_is_the_prefix_and_the_last_part_of_the_path() =>
-        Assert.Equal("Mystic: Telegraph", CatalogTopics.ListName(new AppSettings(), Telegraph));
+    public void The_list_name_offered_is_the_topic_marked_as_combined()
+    {
+        var settings = new AppSettings();
+        Assert.Equal("Telegraph - combined", CatalogTopics.ListName(settings, CatalogTopics.NameOf(settings, Telegraph)));
+    }
 
     [Fact]
     public void Default_settings_pass_validation_and_broken_topic_settings_do_not()
@@ -2448,7 +2451,7 @@ public class CatalogTopicTests
         {
             var store = new DataStore(home);
             var config = store.LoadConfig();
-            config.Checklists.Add(new WantedList { Name = "Mystic: Telegraph", CatalogTopic = Telegraph, Stamps = { new WantedStamp { Country = "US", Number = "1T1", Include = false } } });
+            config.Checklists.Add(new WantedList { Name = "Telegraph - combined", CatalogTopic = Telegraph, Editable = true, Stamps = { new WantedStamp { Country = "US", Number = "1T1", Include = false } } });
             store.SaveConfig(config);
             Assert.Equal(Telegraph, new DataStore(home).LoadConfig().Checklists.Single().CatalogTopic);
         }

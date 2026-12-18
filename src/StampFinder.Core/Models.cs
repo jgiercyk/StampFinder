@@ -356,9 +356,9 @@ public sealed class AppSettings
     /// <summary>The top categories offered when picking a catalogue topic; the ones below are read from the catalogue.</summary>
     public List<string> CatalogTopicRoots { get; set; } = new() { "US Stamps", "Worldwide" };
 
-    /// <summary>The catalogue's own address (its item and picture links are relative to it) and what its lists are called here.</summary>
+    /// <summary>The catalogue's own address (its item and picture links are relative to it), and the name offered for a list started from a topic.</summary>
     public string CatalogTopicSiteUrl { get; set; } = "https://www.mysticstamp.com/";
-    public string CatalogTopicListPrefix { get; set; } = "Mystic: ";
+    public string CatalogTopicListNameFormat { get; set; } = "{topic} - combined";
 
     /// <summary>Items asked for at a time (the catalogue's own page offers 96), the most pages read for one topic, and the pause between pages.</summary>
     public int CatalogTopicPageSize { get; set; } = 96;
@@ -496,7 +496,7 @@ public sealed class WantedList
     /// <summary>True for a list the user made (from topic suggestions): stamps can be added, changed and removed. A checklist is not edited.</summary>
     public bool Editable { get; set; }
 
-    /// <summary>The catalogue category this list was read from ("US Stamps>Stamp Types>Telegraph"); empty for any other list. Such a list can be brought up to date.</summary>
+    /// <summary>The catalogue category this list was started from ("US Stamps>Stamp Types>Telegraph"); empty for any other list. The category can be read into such a list again.</summary>
     public string CatalogTopic { get; set; } = "";
 
     public List<WantedStamp> Stamps { get; set; } = new();

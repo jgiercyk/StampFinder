@@ -18,7 +18,7 @@ public sealed record CatalogTopicImport(string Path, IReadOnlyList<WantedStamp> 
 }
 
 /// <summary>What bringing a list up to date changed.</summary>
-public sealed record CatalogTopicUpdate(List<WantedStamp> Stamps, int Added, int Removed, int KeptTicked);
+public sealed record CatalogTopicUpdate(List<WantedStamp> Stamps, int Added);
 
 /// <summary>
 /// Reads the categories of the dealer catalogue (Mystic Stamp Company) and the stamps filed under
@@ -44,8 +44,8 @@ public static class CatalogTopics
         return (cut < 0 ? path : path[(cut + settings.CatalogTopicSeparator.Length)..]).Trim();
     }
 
-    /// <summary>The name a category's list goes by, e.g. "Mystic: Telegraph".</summary>
-    public static string ListName(AppSettings settings, string path) => settings.CatalogTopicListPrefix + NameOf(settings, path);
+    /// <summary>The name offered for a list started from a category, e.g. "Telegraph - combined": it is the owner's own list, to which numbers found elsewhere are added.</summary>
+    public static string ListName(AppSettings settings, string topic) => settings.CatalogTopicListNameFormat.Replace("{topic}", topic.Trim());
 
     /// <summary>Throws InvalidDataException when the text is not the search service's answer.</summary>
     public static CatalogTopicPage ParsePage(string json, string path, AppSettings settings)
@@ -137,27 +137,17 @@ public static class CatalogTopics
     }
 
     /// <summary>
-    /// The stamps a list should hold after an update: everything the catalogue files under the
-    /// topic now, ticks kept. A stamp the catalogue no longer lists stays if it is ticked (the
-    /// owner is searching for it); an unticked one goes.
+    /// The stamps a list should hold after the catalogue topic is read into it: everything already
+    /// on it, untouched (the owner's ticks, notes and the numbers added from other websites), then
+    /// the catalogue's stamps it does not have yet. Nothing is ever removed.
     /// </summary>
     public static CatalogTopicUpdate Apply(IReadOnlyList<WantedStamp> existing, IReadOnlyList<WantedStamp> fresh)
     {
-        var before = existing.ToDictionary(s => s.Key);
-        var result = new List<WantedStamp>();
-        var added = 0;
-        foreach (var stamp in fresh)
-        {
-            var copy = stamp.Clone();
-            if (before.TryGetValue(copy.Key, out var old)) copy.Include = old.Include;
-            else added++;
-            result.Add(copy);
-        }
-        var now = result.Select(s => s.Key).ToHashSet();
-        var gone = existing.Where(s => !now.Contains(s.Key)).ToList();
-        var kept = gone.Where(s => s.Include).Select(s => s.Clone()).ToList();
-        result.AddRange(kept);
-        return new CatalogTopicUpdate(result, added, gone.Count - kept.Count, kept.Count);
+        var result = existing.ToList();
+        var keys = existing.Select(s => s.Key).ToHashSet();
+        var added = fresh.Where(s => keys.Add(s.Key)).Select(s => s.Clone()).ToList();
+        result.AddRange(added);
+        return new CatalogTopicUpdate(result, added.Count);
     }
 
     private static IReadOnlyList<CatalogTopic> ChildrenOf(JsonElement root, string path, AppSettings settings)

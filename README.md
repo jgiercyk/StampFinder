@@ -33,17 +33,21 @@ dotnet test
      stamps of that list. A checklist arrives with nothing ticked and is not edited here; you
      only tick what to search for. Importing the same checklist again replaces it and keeps your
      ticks. **Remove list** takes a checklist out of StampFinder (the spreadsheet is untouched).
-   - **Mystic topic...** (also File > List from a Mystic Topic...) makes a wanted list from a
-     topic of the Mystic Stamp Company catalogue. Open **US Stamps** or **Worldwide**, open the
-     categories below (for example US Stamps > Stamp Types, or Worldwide > Topical Stamps), pick
-     a topic and click **Make List**. The list is called "Mystic: " and the topic's name, holds
-     every stamp the catalogue files under the topic, and arrives with nothing ticked. A set the
-     catalogue sells as one item ("54-55") is listed as its stamps (54 and 55). Packets, coins
-     and partial runs ("431//1258") are left out and counted in the Activity line. Reading takes
-     about 3 seconds per 96 catalogue items.
-   - **Update from Mystic** (shown while a Mystic list is in use) reads the topic again: stamps
-     new to the catalogue are added, your ticks are kept, and a stamp the catalogue no longer
-     lists is removed unless it is ticked. If the catalogue cannot be read in full, the list is
+   - **Mystic topic...** (also File > List from a Mystic Topic...) starts a list of your own
+     from a topic of the Mystic Stamp Company catalogue, as the base for a combined list. Open
+     **US Stamps** or **Worldwide**, open the categories below (for example US Stamps > Stamp
+     Types, or Worldwide > Topical Stamps), pick a topic and click **Make List**. The list is
+     called after the topic ("Telegraph - combined"), holds every Scott number the catalogue
+     files under the topic, and arrives with nothing ticked. It is yours to edit: add numbers
+     you find on eBay or HipStamp that Mystic does not carry with the boxes under the list, or
+     from **Suggest by Topic** by typing this list's name in its list-name box (numbers already
+     on the list are skipped). A set the catalogue sells as one item ("54-55") is listed as its
+     stamps (54 and 55). Packets, coins and partial runs ("431//1258") are left out and counted
+     in the Activity line. Reading takes about 3 seconds per 96 catalogue items.
+   - **Update from Mystic** (shown while such a list is in use) reads the topic again and adds
+     the numbers the list does not have yet. Nothing on the list is changed or removed, so the
+     numbers you added from other websites and your ticks stay; a number you removed by hand
+     that Mystic still lists comes back. If the catalogue cannot be read in full, the list is
      left exactly as it was and the window says so.
    - **The tick box in the Search heading** ticks every stamp on the list in use, or unticks
      them all when every one is already ticked. It shows a filled box when only some are ticked.

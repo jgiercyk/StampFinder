@@ -644,7 +644,7 @@ partial class MainForm
         this.catalogTopicLink.TabIndex = 8;
         this.catalogTopicLink.TabStop = true;
         this.catalogTopicLink.Text = "Mystic topic...";
-        this.toolTip.SetToolTip(this.catalogTopicLink, "Make a wanted list from a topic of the Mystic catalogue (Telegraph, Space, Birds...)");
+        this.toolTip.SetToolTip(this.catalogTopicLink, "Start a list of your own from a topic of the Mystic catalogue (Telegraph, Space, Birds...); add numbers from other websites to it afterwards");
         this.catalogTopicLink.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.catalogTopic_Click);
         //
         // updateListLink
@@ -656,7 +656,7 @@ partial class MainForm
         this.updateListLink.TabStop = true;
         this.updateListLink.Text = "Update from Mystic";
         this.updateListLink.Visible = false;
-        this.toolTip.SetToolTip(this.updateListLink, "Read this topic from the Mystic catalogue again: new stamps are added, your ticks are kept");
+        this.toolTip.SetToolTip(this.updateListLink, "Read this topic from the Mystic catalogue again: numbers the list does not have yet are added; nothing is changed or removed");
         this.updateListLink.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.updateListLink_LinkClicked);
         //
         // copyToCustomButton

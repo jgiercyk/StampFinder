@@ -722,8 +722,10 @@ public partial class MainForm : Form
     }
 
     /// <summary>
-    /// Makes a list from a catalogue topic the user picks, or (given a list) reads that list's topic
-    /// again. Nothing changes unless the whole topic was read. Ticks are the user's and are kept.
+    /// Starts a list of the user's own from a catalogue topic they pick, or (given a list) reads that
+    /// list's topic into it again. The list is editable: numbers found on other websites are added
+    /// to it by hand or from Suggest by Topic. Nothing changes unless the whole topic was read, and
+    /// nothing already on a list is changed or removed.
     /// </summary>
     private void ReadCatalogTopic(WantedList? update)
     {
@@ -739,9 +741,9 @@ public partial class MainForm : Form
         }
         // A topic picked a second time brings its list up to date instead of making another.
         var existing = update ?? _config.Checklists.FirstOrDefault(l => string.Equals(l.CatalogTopic, import.Path, StringComparison.OrdinalIgnoreCase));
-        var name = existing?.Name ?? CatalogTopics.ListName(_config.Settings, import.Path);
+        var name = existing?.Name ?? CatalogTopics.ListName(_config.Settings, topic);
         if (existing is null && NameTaken(name))
-            name = _config.Settings.CatalogTopicListPrefix + import.Path.Replace(_config.Settings.CatalogTopicSeparator, " " + _config.Settings.CatalogTopicSeparator + " ");
+            name = CatalogTopics.ListName(_config.Settings, import.Path.Replace(_config.Settings.CatalogTopicSeparator, " " + _config.Settings.CatalogTopicSeparator + " "));
         if (existing is null && NameTaken(name))
         {
             ShowProblem($"No list was made: another list is already called \"{name}\". Remove or rename that one first.");
@@ -752,17 +754,15 @@ public partial class MainForm : Form
         var saved = ChangeLists(c =>
         {
             if (existing is null)
-                c.Checklists.Add(new WantedList { Name = name, Source = _config.Settings.CatalogTopicSiteUrl, CatalogTopic = import.Path, Stamps = change.Stamps });
+                c.Checklists.Add(new WantedList { Name = name, Source = _config.Settings.CatalogTopicSiteUrl, CatalogTopic = import.Path, Editable = true, Stamps = change.Stamps });
             else existing.Stamps = change.Stamps;
             c.ActiveList = name;
         });
         if (!saved) return;
         var leftOut = import.Skipped > 0 ? $" {import.Skipped} catalogue item(s) that are not single stamps or plain sets were left out." : "";
         Log(existing is null
-            ? $"Made \"{name}\" from the catalogue: {change.Stamps.Count} stamp(s) from {import.Items} item(s), none ticked yet.{leftOut}"
-            : $"Updated \"{name}\" from the catalogue: {change.Added} new stamp(s), {change.Removed} no longer listed and removed" +
-              (change.KeptTicked > 0 ? $", {change.KeptTicked} ticked stamp(s) kept although the catalogue no longer lists them" : "") +
-              $"; {change.Stamps.Count} stamp(s) now, ticks kept.{leftOut}");
+            ? $"Started the list \"{name}\" from the catalogue: {change.Stamps.Count} stamp(s) from {import.Items} item(s), none ticked yet. Add numbers found elsewhere below, or from Suggest by Topic using this list name.{leftOut}"
+            : $"Updated \"{name}\" from the catalogue: {change.Added} stamp(s) added that it did not have; {change.Stamps.Count} stamp(s) now. Nothing was changed or removed.{leftOut}");
 
         bool NameTaken(string candidate) =>
             string.Equals(candidate, CustomListName, StringComparison.OrdinalIgnoreCase)
@@ -775,7 +775,6 @@ public partial class MainForm : Form
         var answer = MessageBox.Show(this,
             $"Remove the list \"{list.Name}\" from StampFinder?\n\n" + (list.Editable
                 ? "It is a list you made here, so its stamps and ticks are gone for good."
-                : list.CatalogTopic.Length > 0 ? "Its ticks are gone for good; the stamps can be read from the catalogue again."
                 : "Your spreadsheet is not touched; you can import it again."),
             Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
         if (answer != DialogResult.OK) return;

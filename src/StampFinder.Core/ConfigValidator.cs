@@ -118,8 +118,8 @@ public static class ConfigValidator
             || !SearchUrlBuilder.IsHttpUrl(s.CatalogTopicApiUrlTemplate!.Replace("{topic}", "x").Replace("{page}", "1").Replace("{size}", "1"), out _))
             errors.Add("Settings.CatalogTopicApiUrlTemplate must be an http(s) address containing {topic}, {page} and {size}.");
         if (!SearchUrlBuilder.IsHttpUrl(s.CatalogTopicSiteUrl, out _)) errors.Add("Settings.CatalogTopicSiteUrl must be an http(s) address.");
-        if (string.IsNullOrWhiteSpace(s.CatalogTopicFacetField) || string.IsNullOrEmpty(s.CatalogTopicSeparator) || string.IsNullOrWhiteSpace(s.CatalogTopicListPrefix))
-            errors.Add("Settings.CatalogTopicFacetField, CatalogTopicSeparator and CatalogTopicListPrefix must not be empty.");
+        if (string.IsNullOrWhiteSpace(s.CatalogTopicFacetField) || string.IsNullOrEmpty(s.CatalogTopicSeparator) || !(s.CatalogTopicListNameFormat ?? "").Contains("{topic}", StringComparison.Ordinal))
+            errors.Add("Settings.CatalogTopicFacetField and CatalogTopicSeparator must not be empty and CatalogTopicListNameFormat must contain {topic}.");
         if (s.CatalogTopicRoots is null || s.CatalogTopicRoots.Count == 0 || s.CatalogTopicRoots.Any(string.IsNullOrWhiteSpace)) errors.Add("Settings.CatalogTopicRoots must list at least one category.");
         if (s.CatalogTopicPageSize is < 1 or > 500) errors.Add("Settings.CatalogTopicPageSize must be 1-500.");
         if (s.CatalogTopicMaxPages is < 1 or > 1000) errors.Add("Settings.CatalogTopicMaxPages must be 1-1000.");

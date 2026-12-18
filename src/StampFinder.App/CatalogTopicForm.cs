@@ -33,8 +33,8 @@ public partial class CatalogTopicForm : Form
 
         if (_updatePath.Length > 0)
         {
-            Text = "Update " + CatalogTopics.ListName(settings, _updatePath);
-            hintLabel.Text = "Reading this topic from the catalogue again. Your ticks are kept.";
+            Text = "Update from Mystic: " + CatalogTopics.NameOf(settings, _updatePath);
+            hintLabel.Text = "Reading this topic from the catalogue again. Numbers the list does not have yet are added; nothing on it is changed or removed.";
             tree.Visible = makeButton.Visible = false;
         }
         else

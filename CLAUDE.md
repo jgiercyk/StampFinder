@@ -196,16 +196,19 @@ use that for any manual testing so real data is untouched):
 - All network work is awaited off the UI thread; all control updates happen on the UI thread.
   Config editing is disabled while a search runs.
 
-- **Mystic topic lists** (`WantedList.CatalogTopic` holds the category path; `CatalogTopicForm`
-  picks or re-reads; `MainForm.ReadCatalogTopic` applies). A topic is all or nothing: a page that
-  fails, comes back empty mid-way, or a topic over `CatalogTopicMaxPages` changes no list. Such a
-  list is read-only like a checklist (ticks only), arrives unticked, and an update keeps ticks,
-  adds new stamps, and removes a stamp the catalogue dropped only if it is unticked. One request
-  at a time with `CatalogTopicDelayMs` between pages; do not parallelise it. Stock code
-  "<country> <number>" must end with the number in the name's "<number> - " caption, or the item
-  is not a stamp. Plain sets ("54-55", "C19-20") expand to their stamps; "//", "/" and letter
-  runs are partial sets and are skipped. Mystic's catalogue is a shop's public listing, not ATA
-  material: the two must not be mixed up, and ATA checklists are never used to fill these lists.
+- **Mystic topic lists** (owner's intent, 2026-12-18: Mystic is only the base of a combined
+  number list; numbers found on eBay and HipStamp that Mystic lacks are added to the same list).
+  `WantedList.CatalogTopic` holds the category path; the list is `Editable` and named by
+  `CatalogTopicListNameFormat` ("Telegraph - combined"). `CatalogTopicForm` picks or re-reads;
+  `MainForm.ReadCatalogTopic` applies. A topic is all or nothing: a page that fails, comes back
+  empty mid-way, or a topic over `CatalogTopicMaxPages` changes no list. **An update only adds**
+  (`CatalogTopics.Apply`): it must never remove or alter a stamp, since the list also holds
+  numbers from other sources. Stamps arrive unticked. One request at a time with
+  `CatalogTopicDelayMs` between pages; do not parallelise it. Stock code "<country> <number>"
+  must end with the number in the name's "<number> - " caption, or the item is not a stamp.
+  Plain sets ("54-55", "C19-20") expand to their stamps; "//", "/" and letter runs are partial
+  sets and are skipped. Mystic's catalogue is a shop's public listing, not ATA material: ATA
+  checklists are never used to fill these lists.
 
 ## Ticking a range
 
