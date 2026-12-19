@@ -696,7 +696,12 @@ public partial class MainForm : Form
     private void ShowTickCount()
     {
         var all = _config.ActiveWanted;
-        wantedHintLabel.Text = $"{(_config.ActiveIsEditable ? CustomListHint : ChecklistHint)} {all.Count(s => s.Include)} of {all.Count} ticked.";
+        // Ticked stamps the country choice or Find box hides are still searched, so they are counted out loud.
+        var hidden = all.Count(s => s.Include) - ShownWanted().Count(s => s.Include);
+        // The warning takes the hint's place: the line has room for one of them.
+        wantedHintLabel.Text = hidden > 0
+            ? $"{all.Count(s => s.Include)} of {all.Count} ticked. {hidden} ticked are hidden here but still searched."
+            : $"{(_config.ActiveIsEditable ? CustomListHint : ChecklistHint)} {all.Count(s => s.Include)} of {all.Count} ticked.";
     }
 
     /// <summary>Choosing a country only changes which rows are shown; nothing is saved or searched differently.</summary>
