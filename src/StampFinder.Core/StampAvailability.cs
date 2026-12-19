@@ -33,6 +33,15 @@ public static class StampAvailability
     }
 
     /// <summary>Order for sorting by scarcity: none found, then fewest listings first; unknown last.</summary>
+    /// <summary>
+    /// How many different listings each stamp has, by stamp key. A lot found for several stamps
+    /// counts for each of them; the same item found twice for one stamp counts once.
+    /// </summary>
+    public static Dictionary<string, int> Counts(IEnumerable<Listing> listings, Func<string, bool> isExcluded) =>
+        listings.Where(l => !isExcluded(l.Title))
+            .GroupBy(l => l.WantedKey, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Select(l => l.Site + "|" + l.ItemKey).Distinct(StringComparer.OrdinalIgnoreCase).Count(), StringComparer.OrdinalIgnoreCase);
+
     public static long SortKey(Availability availability) => availability.State switch
     {
         AvailabilityState.NoneFound => 0,

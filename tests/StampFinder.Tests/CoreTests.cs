@@ -2471,6 +2471,45 @@ public class CatalogTopicTests
 
 public class StampAvailabilityTests
 {
+    [Fact]
+    public void Counts_are_per_stamp_and_leave_out_duplicates_and_excluded_listings()
+    {
+        var listings = new[]
+        {
+            new Listing { Site = "a", ItemKey = "1", WantedKey = "US 1T1", Title = "one" },
+            new Listing { Site = "a", ItemKey = "1", WantedKey = "US 1T1", Title = "one again" },
+            new Listing { Site = "b", ItemKey = "1", WantedKey = "US 1T1", Title = "other site" },
+            new Listing { Site = "a", ItemKey = "1", WantedKey = "US 1T2", Title = "lot for both" },
+            new Listing { Site = "a", ItemKey = "7", WantedKey = "US 1T2", Title = "reprint" },
+        };
+
+        var counts = StampAvailability.Counts(listings, title => title == "reprint");
+
+        Assert.Equal(2, counts["US 1T1"]);
+        Assert.Equal(1, counts["us 1t2"]);
+        Assert.False(counts.ContainsKey("US 1T7"));
+    }
+
+    [Fact]
+    public void A_listing_keeps_its_picture_address_and_does_not_lose_it_to_a_search_without_one()
+    {
+        var config = Make.Config("65");
+        PairOutcome Found(string image) => new()
+        {
+            Site = "Shop", WantedKey = "US 65", Success = true,
+            Items = new[] { new FoundItem("1", "https://shop.test/item/1", "Stamp 1", "$1.00", ImageUrl: image) },
+        };
+
+        var first = ResultMerger.Merge(new ResultsFile(), new[] { Found("https://shop.test/p/1.jpg") }, config, Make.T1);
+        Assert.Equal("https://shop.test/p/1.jpg", Assert.Single(first.Results.Listings).ImageUrl);
+
+        var second = ResultMerger.Merge(first.Results, new[] { Found("") }, config, Make.T2);
+        Assert.Equal("https://shop.test/p/1.jpg", Assert.Single(second.Results.Listings).ImageUrl);
+
+        var third = ResultMerger.Merge(second.Results, new[] { Found("https://shop.test/p/2.jpg") }, config, Make.T2);
+        Assert.Equal("https://shop.test/p/2.jpg", Assert.Single(third.Results.Listings).ImageUrl);
+    }
+
     private static readonly string[] Sites = { "ebay.com", "hipstamp.com" };
     private static WantedStamp Stamp(bool include = true) => new() { Country = "US", Number = "1T7", Include = include };
 

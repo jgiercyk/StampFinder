@@ -542,6 +542,9 @@ public sealed class Listing
     /// <summary>What the website itself says about condition and format (eBay category, HipStamp item details); may be empty.</summary>
     public string SourceCondition { get; set; } = "";
     public string SourceFormat { get; set; } = "";
+
+    /// <summary>Address of the listing's own picture, when the website gave one; empty for listings saved before this was kept.</summary>
+    public string ImageUrl { get; set; } = "";
 }
 
 public sealed class SiteStatus

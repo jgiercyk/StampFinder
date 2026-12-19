@@ -28,6 +28,8 @@ public partial class MainForm : Form
     private const string ExportDateFormat = "yyyy-MM-dd";
     private const string ExportNewHeading = "New";
     private const string ExportLinkHeading = "Link";
+    private const string ExportListingsHeading = "Listings for stamp";
+    private const string ExportPictureHeading = "Picture";
     private const string SuggestedListSource = "Topic suggestions";
     private const string NoneFoundTip = "Not available: every enabled website was searched for this stamp and none has it listed.";
     private const string ListedTip = "Listings the last searches found for this stamp, counting lots that also hold other stamps on your list.";
@@ -515,9 +517,7 @@ public partial class MainForm : Form
     /// </summary>
     private bool ShowAvailability()
     {
-        var counts = _results.Listings.Where(l => !_classifier.IsExcluded(l.Title))
-            .GroupBy(l => l.WantedKey, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Select(l => l.Site + "|" + l.ItemKey).Distinct(StringComparer.OrdinalIgnoreCase).Count(), StringComparer.OrdinalIgnoreCase);
+        var counts = StampAvailability.Counts(_results.Listings, _classifier.IsExcluded);
         var sites = _config.Sites.Where(s => s.Enabled).Select(s => s.Name).ToList();
         var changed = false;
         foreach (DataGridViewRow row in wantedGrid.Rows)
@@ -1469,16 +1469,25 @@ public partial class MainForm : Form
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
         var columns = resultsGrid.Columns.Cast<DataGridViewColumn>().Where(c => c.Visible).OrderBy(c => c.DisplayIndex).ToList();
-        var headers = columns.Select(c => c == newColumn ? ExportNewHeading : c == urlColumn ? ExportLinkHeading : c.HeaderText).ToList();
+        var headers = columns.Select(c => c == newColumn ? ExportNewHeading : c == urlColumn ? ExportLinkHeading : c.HeaderText)
+            .Append(ExportListingsHeading).Append(ExportPictureHeading).ToList();
+        // Two columns only the spreadsheet has: how many listings the row's stamp has (the wanted
+        // list's Listings figure, so the filters do not change it) and the listing's own picture.
+        var counts = StampAvailability.Counts(_results.Listings, _classifier.IsExcluded);
         var table = rows.Select(row =>
         {
             var listing = (Listing)row.Tag!;
+            var stampListings = counts.GetValueOrDefault(listing.WantedKey);
+            var hasPicture = SearchUrlBuilder.IsHttpUrl(listing.ImageUrl, out _);
             return (IReadOnlyList<SheetCell>)columns.Select(c =>
                 c == urlColumn ? new SheetCell(listing.Url, listing.Url)
                 : c == idColumn ? new SheetCell(listing.Id.ToString(), Number: listing.Id)
                 : c == quantityColumn && row.Cells[c.Index].Tag is int copies ? new SheetCell(copies.ToString(), Number: copies)
                 : c == titleColumn ? new SheetCell(listing.Title, listing.Url)
-                : new SheetCell(Convert.ToString(row.Cells[c.Index].Value) ?? "")).ToList();
+                : new SheetCell(Convert.ToString(row.Cells[c.Index].Value) ?? ""))
+                .Append(new SheetCell(stampListings.ToString(), Number: stampListings))
+                .Append(hasPicture ? new SheetCell(listing.ImageUrl, listing.ImageUrl) : new SheetCell(""))
+                .ToList();
         }).ToList();
 
         try

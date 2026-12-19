@@ -116,6 +116,8 @@ public static class ResultMerger
                     Title = item.Title,
                     Price = item.Price,
                     Url = item.Url,
+                    // A search that returns the listing without its picture does not lose the one already known.
+                    ImageUrl = item.ImageUrl.Length > 0 ? item.ImageUrl : existing?.ImageUrl ?? "",
                     FirstSeenUtc = isNew ? searchedUtc : existing!.FirstSeenUtc,
                     IsNew = isNew,
                 });

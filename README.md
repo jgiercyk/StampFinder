@@ -130,7 +130,11 @@ dotnet test
    - **Export Results...** (top bar, or File > Export Results to Excel...) saves the listings
      on show as an Excel spreadsheet: the same rows, columns and order as the list, so the
      filters and sort apply (it tells you if filters left any out). The listing title and the
-     Link column open the listing's page. Use it to keep a search: results are replaced by the
+     Link column open the listing's page. The spreadsheet has two columns the list does not:
+     **Listings for stamp** (how many listings that row's stamp has in all, the same figure as
+     the wanted list's Listings column, whatever the filters hide) and **Picture** (a link to
+     the listing's own picture; empty for listings found before pictures were kept, until
+     the stamp is searched again). Use it to keep a search: results are replaced by the
      next search, the spreadsheet is yours.
    - **Click a column heading** to sort by it; click again to reverse. Prices, dates, IDs and
      Scott numbers sort by value. The order is remembered. Right-click a listing and choose
