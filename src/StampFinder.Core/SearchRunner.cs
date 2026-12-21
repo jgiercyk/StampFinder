@@ -56,9 +56,11 @@ public sealed class SearchRunner
 
     private async Task<PairOutcome[]> RunSiteAsync(SiteConfig site, IReadOnlyList<WantedStamp> stamps, RunState run, CancellationToken ct)
     {
-        var isService = site.Access == AccessMode.EbayApi;
-        var workers = isService ? Math.Max(1, _settings.ApiParallelRequests) : 1;
-        var delay = isService ? _settings.ApiDelayBetweenRequestsMs : _settings.DelayBetweenRequestsMs;
+        var isService = site.IsService;
+        var workers = site.Access == AccessMode.HipStampApi ? Math.Max(1, _settings.HipStampParallelRequests)
+            : isService ? Math.Max(1, _settings.ApiParallelRequests) : 1;
+        var delay = site.Access == AccessMode.HipStampApi ? _settings.HipStampDelayBetweenRequestsMs
+            : isService ? _settings.ApiDelayBetweenRequestsMs : _settings.DelayBetweenRequestsMs;
         var outcomes = new PairOutcome[stamps.Count];
         var next = -1;
         var failuresInARow = 0;
@@ -146,6 +148,7 @@ public sealed class SearchRunner
     public async Task<PairOutcome> SearchPairAsync(SiteConfig site, WantedStamp stamp, CancellationToken ct)
     {
         if (site.Access == AccessMode.EbayApi) return await SearchEbayAsync(site, stamp, ct).ConfigureAwait(false);
+        if (site.Access == AccessMode.HipStampApi) return await SearchHipStampAsync(site, stamp, ct).ConfigureAwait(false);
 
         var fetcher = _access.FetcherFor(site.Access);
         if (fetcher is null) return Failed(site, stamp, "the built-in browser is not available");
@@ -197,6 +200,16 @@ public sealed class SearchRunner
         var items = result.Items
             .Where(i => Fits(site, stamp, i))
             .ToList();
+        return new PairOutcome { Site = site.Name, WantedKey = stamp.Key, Success = true, Items = items, SearchedUtc = DateTime.UtcNow };
+    }
+
+    private async Task<PairOutcome> SearchHipStampAsync(SiteConfig site, WantedStamp stamp, CancellationToken ct)
+    {
+        if (_access.HipStamp is null) return Failed(site, stamp, "the HipStamp API is not available");
+        var result = await _access.HipStamp.SearchAsync(SearchUrlBuilder.BuildQuery(site.QueryFormat, stamp), site.MaxPages, ct).ConfigureAwait(false);
+        if (!result.Ok) return Failed(site, stamp, result.Error, result.RateLimited);
+
+        var items = result.Items.Where(i => Fits(site, stamp, i)).ToList();
         return new PairOutcome { Site = site.Name, WantedKey = stamp.Key, Success = true, Items = items, SearchedUtc = DateTime.UtcNow };
     }
 

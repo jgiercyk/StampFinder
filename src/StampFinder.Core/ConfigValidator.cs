@@ -12,6 +12,8 @@ public static class ConfigValidator
     public const int EbayMaxPageSize = 200;
 
     private static readonly Regex HtmlColor = new("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
+    private const int HipStampMaxPageSize = 100;   // the service's own limit
+    private static readonly Regex HeaderName = new("^[A-Za-z0-9-]{1,60}$", RegexOptions.CultureInvariant);
     private static readonly Regex EbayMarketplace = new("^EBAY_[A-Z]{2,10}$", RegexOptions.CultureInvariant);
     private static readonly Regex EbayCategory = new(@"^\d{0,12}$", RegexOptions.CultureInvariant);
 
@@ -158,6 +160,17 @@ public static class ConfigValidator
         if (!(s.StampPictureQueryFormat ?? "").Contains(SearchUrlBuilder.NumberToken, StringComparison.OrdinalIgnoreCase))
             errors.Add("Settings.StampPictureQueryFormat must contain {number}.");
         if (s.EbayPageSize is < 1 or > EbayMaxPageSize) errors.Add($"Settings.EbayPageSize must be 1-{EbayMaxPageSize}.");
+        if (!Uri.TryCreate(s.HipStampSearchUrl, UriKind.Absolute, out var hipStamp) || hipStamp.Scheme != Uri.UriSchemeHttps || hipStamp.Query.Length > 0)
+            errors.Add("Settings.HipStampSearchUrl must be an https:// address without a query.");   // the key must never travel unencrypted
+        if (!HeaderName.IsMatch(s.HipStampKeyHeader ?? "")) errors.Add("Settings.HipStampKeyHeader must be a header name (letters, digits and '-').");
+        if (s.HipStampHosts is null || s.HipStampHosts.Any(string.IsNullOrWhiteSpace)) errors.Add("Settings.HipStampHosts must be a list of host names (it may be empty).");
+        if (s.HipStampPageSize is < 1 or > HipStampMaxPageSize) errors.Add($"Settings.HipStampPageSize must be 1-{HipStampMaxPageSize}.");
+        if (s.HipStampParallelRequests is < 1 or > 8) errors.Add("Settings.HipStampParallelRequests must be 1-8.");
+        if (s.HipStampDelayBetweenRequestsMs is < 0 or > 60000) errors.Add("Settings.HipStampDelayBetweenRequestsMs must be 0-60000.");
+        try { TimeZoneInfo.FindSystemTimeZoneById(s.HipStampTimeZoneId ?? ""); }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
+        { errors.Add("Settings.HipStampTimeZoneId must be a time zone this PC knows, e.g. Eastern Standard Time."); }
+        if (string.IsNullOrWhiteSpace(s.HipStampDollarCurrency)) errors.Add("Settings.HipStampDollarCurrency must not be empty.");
         return errors;
     }
 

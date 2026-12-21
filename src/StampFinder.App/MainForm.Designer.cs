@@ -22,6 +22,7 @@ partial class MainForm
         this.fileMenu = new System.Windows.Forms.ToolStripMenuItem();
         this.openDataFolderItem = new System.Windows.Forms.ToolStripMenuItem();
         this.ebayKeysItem = new System.Windows.Forms.ToolStripMenuItem();
+        this.hipStampKeyItem = new System.Windows.Forms.ToolStripMenuItem();
         this.exitItem = new System.Windows.Forms.ToolStripMenuItem();
         this.viewMenu = new System.Windows.Forms.ToolStripMenuItem();
         this.browserWindowItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -172,6 +173,7 @@ partial class MainForm
             this.catalogTopicItem,
             this.exportItem,
             this.ebayKeysItem,
+            this.hipStampKeyItem,
             this.exitItem});
         this.importChecklistItem.Name = "importChecklistItem";
         this.importChecklistItem.Size = new System.Drawing.Size(180, 22);
@@ -202,6 +204,10 @@ partial class MainForm
         this.ebayKeysItem.Size = new System.Drawing.Size(180, 22);
         this.ebayKeysItem.Text = "eBay API &Keys...";
         this.ebayKeysItem.Click += new System.EventHandler(this.ebayKeysItem_Click);
+        this.hipStampKeyItem.Name = "hipStampKeyItem";
+        this.hipStampKeyItem.Size = new System.Drawing.Size(180, 22);
+        this.hipStampKeyItem.Text = "&HipStamp API Key...";
+        this.hipStampKeyItem.Click += new System.EventHandler(this.hipStampKeyItem_Click);
         this.viewMenu.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.browserWindowItem});
         this.viewMenu.Name = "viewMenu";
@@ -1449,6 +1455,7 @@ partial class MainForm
     private System.Windows.Forms.DataGridViewTextBoxColumn firstSeenColumn;
     private System.Windows.Forms.DataGridViewLinkColumn urlColumn;
     private System.Windows.Forms.ToolStripMenuItem ebayKeysItem;
+    private System.Windows.Forms.ToolStripMenuItem hipStampKeyItem;
     private System.Windows.Forms.ToolStripMenuItem viewMenu;
     private System.Windows.Forms.ToolStripMenuItem browserWindowItem;
     private System.Windows.Forms.ContextMenuStrip resultsMenu;

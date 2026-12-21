@@ -179,6 +179,32 @@ public sealed class AppSettings
     public string EbayDefaultMarketplaceId { get; set; } = "EBAY_US";
     public int EbayPageSize { get; set; } = 200;
 
+    /// <summary>HipStamp's official API: the active listings of every seller, searched by words.</summary>
+    public string HipStampSearchUrl { get; set; } = "https://www.hipstamp.com/api/listings";
+    public string HipStampKeyHeader { get; set; } = "X-ApiKey";
+
+    /// <summary>Hosts searched through the HipStamp API once a key is stored (HipStamp's sister sites need their own keys).</summary>
+    public List<string> HipStampHosts { get; set; } = new() { "hipstamp.com", "www.hipstamp.com" };
+
+    /// <summary>Listings per request; HipStamp allows at most 100.</summary>
+    public int HipStampPageSize { get; set; } = 100;
+
+    /// <summary>
+    /// HipStamp allows 10 requests a second and 10,000 a day. Two searches at a time, each
+    /// pausing this long between its requests, stays well under the first.
+    /// </summary>
+    public int HipStampParallelRequests { get; set; } = 2;
+    public int HipStampDelayBetweenRequestsMs { get; set; } = 250;
+
+    /// <summary>HipStamp gives listing times as clock time in this Windows time zone (US Eastern), with no offset.</summary>
+    public string HipStampTimeZoneId { get; set; } = "Eastern Standard Time";
+
+    /// <summary>Prices in this currency are shown with a $ sign, as on HipStamp's own pages; others as "amount CODE".</summary>
+    public string HipStampDollarCurrency { get; set; } = "USD";
+
+    /// <summary>Where the owner is told to ask for a HipStamp API key.</summary>
+    public string HipStampApiDocsUrl { get; set; } = "https://hip-ecommerce.readme.io/reference/api-basics";
+
     /// <summary>Dealer catalogue searched for a stamp's picture; its results show "number - description" pictures.</summary>
     public string CatalogPictureSiteName { get; set; } = "mysticstamp.com";
     public string CatalogPictureSearchUrlTemplate { get; set; } = "https://www.mysticstamp.com/shop/?search_query={query}";
@@ -406,6 +432,9 @@ public enum AccessMode
 
     /// <summary>eBay's official Browse API, using the owner's developer keys.</summary>
     EbayApi,
+
+    /// <summary>HipStamp's official API, using the owner's API key.</summary>
+    HipStampApi,
 }
 
 public sealed class WantedStamp
@@ -453,9 +482,13 @@ public sealed class SiteConfig
     public bool Enabled { get; set; }
     public string Notes { get; set; } = "";
 
+    /// <summary>True when the site is searched through its official search service, not by reading its pages.</summary>
+    public bool IsService => Access is AccessMode.EbayApi or AccessMode.HipStampApi;
+
     public bool IsSearchable => Access == AccessMode.EbayApi
         ? !string.IsNullOrWhiteSpace(EbayMarketplaceId)
-        : !string.IsNullOrWhiteSpace(SearchUrlTemplate) && !string.IsNullOrWhiteSpace(ItemLinkPattern);
+        : Access == AccessMode.HipStampApi   // the address and key are settings; the site needs only its search words
+        || !string.IsNullOrWhiteSpace(SearchUrlTemplate) && !string.IsNullOrWhiteSpace(ItemLinkPattern);
 
     public SiteConfig Clone() => (SiteConfig)MemberwiseClone();
 }

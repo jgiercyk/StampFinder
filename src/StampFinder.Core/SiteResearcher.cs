@@ -81,6 +81,13 @@ public sealed class SiteResearcher
         var ebay = EbayHost.Match(homeUri.Host);
         if (ebay.Success) return await ResearchEbayAsync(homeUri, ebay.Groups[2].Value, sample, intro, ct).ConfigureAwait(false);
 
+        if (_settings.HipStampHosts.Contains(homeUri.Host, StringComparer.OrdinalIgnoreCase))
+        {
+            if (_access.HipStamp is { HasKey: true })
+                return await ResearchHipStampAsync(homeUri, sample, intro, ct).ConfigureAwait(false);
+            intro.Add($"{homeUri.Host} offers an official search service (an API), which is faster and steadier than reading its pages. Ask HipStamp for a key ({_settings.HipStampApiDocsUrl}), store it under File > HipStamp API Key..., and research again. Until then I read its pages:");
+        }
+
         var plain = await RunPassAsync(_access.Http, AccessMode.Http, homeUri, sample, ct).ConfigureAwait(false);
         var worthBrowser = plain.Kind is PassKind.Refused or PassKind.NoListings;
         if (!worthBrowser || _access.Browser is null)
@@ -163,6 +170,38 @@ public sealed class SiteResearcher
         steps.Add("If the sample listings look right: tick Enabled, click OK, then use Search Now on the main window.");
         steps.Add($"Each search reads up to {_settings.EbayPageSize} listings per stamp; raise Max pages to read more.");
         steps.Add("Optional: put an eBay category number in 'eBay category' to search only that category.");
+        return Report(proposal, true, found, steps);
+    }
+
+    // ---- HipStamp ---------------------------------------------------------------------
+
+    private async Task<ResearchReport> ResearchHipStampAsync(Uri homeUri, WantedStamp sample, List<string> found, CancellationToken ct)
+    {
+        var proposal = new SiteConfig
+        {
+            Name = DisplayName(homeUri),
+            HomeUrl = homeUri.GetLeftPart(UriPartial.Authority) + "/",
+            Access = AccessMode.HipStampApi,
+            QueryFormat = _settings.DefaultQueryFormat,
+        };
+        var steps = new List<string>();
+        found.Add($"{homeUri.Host} is HipStamp, and a HipStamp API key is stored. StampFinder uses HipStamp's official search service for it.");
+
+        var query = SearchUrlBuilder.BuildQuery(proposal.QueryFormat, sample);
+        var result = await _access.HipStamp!.SearchAsync(query, 1, ct).ConfigureAwait(false);
+        if (!result.Ok)
+        {
+            found.Add($"A test search for \"{query}\" FAILED: {result.Error}");
+            steps.Add("Check the key under File > HipStamp API Key..., then click Test Search.");
+            return Report(proposal, false, found, steps);
+        }
+
+        var matching = result.Items.Where(i => ScottNumber.IsMentionedIn(i.Title, sample.Number)).ToList();
+        found.Add($"A test search for \"{query}\" returned {result.Items.Count} listing(s); {matching.Count} mention {sample.Number} in the title.");
+        foreach (var item in (matching.Count > 0 ? matching : result.Items).Take(MaxSampleTitles))
+            found.Add($"  - {Shorten(item.Title)} {item.Price}".TrimEnd());
+        steps.Add("If the sample listings look right: tick Enabled, click OK, then use Search Now on the main window.");
+        steps.Add($"Each search reads up to {_settings.HipStampPageSize} listings per stamp; raise Max pages to read more.");
         return Report(proposal, true, found, steps);
     }
 

@@ -38,6 +38,7 @@ Core files, each the single owner of its concern:
 | `ListingExtractor.cs` | Results page -> listings (key, title, price); bot-check page detection. |
 | `SiteAccess.cs` | The available ways to read a site: plain HTTP, built-in browser, eBay API (`AccessMode` on each site picks one). |
 | `EbayClient.cs` | eBay Browse API (`item_summary/search`) with client-credentials token; verified against eBay's OpenAPI spec and live eBay (2026-12-16). Also returns seller and category names. |
+| `HipStampClient.cs` | HipStamp API (`GET /api/listings?keywords=&limit=&page=`, key in the `X-ApiKey` header only). Verified live 2026-12-21: `/listings/active` in the docs' sample is wrong (404); the search covers all sellers; **a wrong key still gets 200 with results**, so a search cannot prove a key is valid; `start_time` is US Eastern clock time (DST included); values arrive as strings; sponsored results come first with `?sponsored=1` on the url. ItemKey is host + path, identical to browser mode, so switching modes keeps listing identity. A 200 without a `results` array is a failure, never "nothing for sale". |
 | `SearchRunner.cs` | Runs sites x wanted stamps: sites side by side, a page site one request at a time with a delay, the eBay API `ApiParallelRequests` at once; skips fresh pairs (`SearchRunOptions.IsFresh`), hands each finished `PairOutcome` to `OnOutcome`, waits out HTTP 429; routes by `AccessMode`. |
 | `ResultMerger.cs` | Previous results + outcomes -> new results (removed / new / carried over). |
 | `SiteResearcher.cs` | "Research" for a website name: eBay -> API instructions; otherwise plain pass, then browser pass if refused/empty; robots.txt, search address discovery, listing link pattern, instructions. |
@@ -55,8 +56,9 @@ App files beyond the forms:
 | File | Owns |
 |---|---|
 | `BrowserFetcher.cs` / `BrowserForm.cs` | `IPageFetcher` over WebView2. All WebView2 calls on the UI thread; `GetAsync` posts to it; one page at a time. Profile in `<data>/browser`. |
-| `CredentialStore.cs` | eBay keys in `credentials.json`; secret DPAPI-encrypted (CurrentUser). **Never log, print or commit the secret.** |
+| `CredentialStore.cs` | eBay keys and the HipStamp API key in `credentials.json`; secrets DPAPI-encrypted (CurrentUser); both entries are written together so saving one never drops the other. **Never log, print or commit a secret.** |
 | `EbayKeysForm.cs` | Enter/replace/remove the keys. |
+| `HipStampKeyForm.cs` | Enter/replace/remove the HipStamp key; after a save `MainForm.OfferHipStampApi` asks before switching a HipStamp website from pages to the API. |
 | `StampPictureForm.cs` | Pop-up for one stamp, drawn in WebView2 (sharing the browser profile): the catalogue picture found by `CatalogPictureFinder` (Core), or the configured image search when the catalogue has none. WebView2, not a PictureBox, because the picture host serves some files as WebP. |
 
 ## Commands
@@ -82,7 +84,7 @@ use that for any manual testing so real data is untouched):
 - `results.json` - current listings and each website's last search status.
 - `stampfinder.log` - activity log, one rotated backup.
 - `view.json` - filter choices above the results.
-- `credentials.json` - eBay keys (secret encrypted). `browser/` - WebView2 profile.
+- `credentials.json` - eBay keys and HipStamp API key (secrets encrypted). `browser/` - WebView2 profile.
 
 ## Behaviour that must not regress
 

@@ -45,14 +45,15 @@ public partial class SiteForm : Form
     public SiteConfig Result { get; private set; }
 
     // Index in this list == (int)AccessMode.
-    private static readonly object[] AccessLabels = { "Plain web request", "Built-in browser", "eBay API (official)" };
+    private static readonly object[] AccessLabels = { "Plain web request", "Built-in browser", "eBay API (official)", "HipStamp API (official)" };
 
     private AccessMode SelectedAccess => (AccessMode)Math.Max(0, accessBox.SelectedIndex);
 
     private void accessBox_SelectedIndexChanged(object sender, EventArgs e)
     {
         var ebay = SelectedAccess == AccessMode.EbayApi;
-        templateBox.Enabled = patternBox.Enabled = !ebay;
+        // A search service needs no page address or link pattern; what is typed there is kept for switching back.
+        templateBox.Enabled = patternBox.Enabled = SelectedAccess is AccessMode.Http or AccessMode.Browser;
         marketplaceBox.Enabled = categoryBox.Enabled = ebay;
         if (ebay && marketplaceBox.Text.Trim().Length == 0) marketplaceBox.Text = _settings.EbayDefaultMarketplaceId;
     }
@@ -118,7 +119,7 @@ public partial class SiteForm : Form
         var site = ReadFields();
         site.Enabled = false;
         var errors = ConfigValidator.ValidateSite(site);
-        if (!site.IsSearchable && site.Access != AccessMode.EbayApi)
+        if (!site.IsSearchable && !site.IsService)
             errors.Add("Fill in Search URL template and Item link pattern first (Research can do this for you).");
         if (errors.Count > 0)
         {
@@ -129,6 +130,8 @@ public partial class SiteForm : Form
         SetBusy(true);
         var address = site.Access == AccessMode.EbayApi
             ? $"eBay API, marketplace {site.EbayMarketplaceId}, search words \"{SearchUrlBuilder.BuildQuery(site.QueryFormat, _sample)}\""
+            : site.Access == AccessMode.HipStampApi
+            ? $"HipStamp API, search words \"{SearchUrlBuilder.BuildQuery(site.QueryFormat, _sample)}\""
             : SearchUrlBuilder.Build(site, _sample, 1).AbsoluteUri;
         reportBox.Text = $"Testing: {address}";
         try

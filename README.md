@@ -189,6 +189,7 @@ Research picks one of three methods; you can change it under **How to read the s
 | Plain web request | Sites that answer an ordinary program | Fastest. Tried first. |
 | Built-in browser | Sites that refuse a plain request or build their pages with scripts | Pages load in a browser inside StampFinder (hidden while searching). If a site shows a check or wants a sign-in, open **View > Browser Window**, deal with it once, and it is remembered. |
 | eBay API (official) | Any eBay address | eBay's own search service. Needs your developer keys. |
+| HipStamp API (official) | hipstamp.com | HipStamp's own search service. Needs your API key. Much faster than the built-in browser and never meets a bot check. |
 
 Research still reads the site's robots.txt in either web mode and will not test a search the site
 disallows; it tells you and leaves the site disabled.
@@ -210,6 +211,26 @@ eBay does not allow programs to read its web pages, so StampFinder uses eBay's B
 Each eBay search reads up to 200 listings per stamp per page (raise Max pages for more). An
 optional eBay category number narrows the search.
 
+### HipStamp
+
+HipStamp can be read in the built-in browser with no key at all. With a key it is searched
+through HipStamp's official API instead: every seller's active listings, about a quarter of a
+second per stamp instead of five seconds, and no bot checks.
+
+1. Ask HipStamp for an API key (https://hip-ecommerce.readme.io/reference/api-basics, "Get your
+   API key"); they send one by e-mail.
+2. In StampFinder: **File > HipStamp API Key...**, paste the key. It is encrypted with Windows
+   for your account, kept in `credentials.json`, and never shown or logged.
+3. StampFinder offers to switch your hipstamp.com website to the API. To do it by hand:
+   Websites tab, select hipstamp.com, **Edit...**, set "How to read the site" to
+   **HipStamp API (official)**, **Test Search**, OK. Choosing **Built-in browser** there
+   switches back; the page settings are kept.
+
+The API finds the same listings as the web pages, with the same seller, price, condition,
+format, listing date and picture, so switching does not mark your saved listings as new. Each
+search reads up to 100 listings per stamp per page (raise Max pages for more). HipStamp allows
+10,000 requests a day and 10 a second; StampFinder sends two at a time with a pause.
+
 ### What a search does to the saved results
 
 - A listing returned again stays, with its original "first seen" time.
@@ -230,7 +251,7 @@ optional eBay category number narrows the search.
 
 | Field | Meaning |
 |---|---|
-| How to read the site | Plain web request, Built-in browser, or eBay API (see above). |
+| How to read the site | Plain web request, Built-in browser, eBay API or HipStamp API (see above). |
 | eBay marketplace / category | eBay API only: marketplace code such as `EBAY_US`; optional category number. |
 | Search URL template | The address of a results page with `{query}` where the search words go. Add `{page}` where the page number goes if you want more than the first page. |
 | Search words (format) | What is typed into the site's search. `{country}` and `{number}` are replaced, e.g. `{country} Scott {number}`. |
@@ -249,7 +270,7 @@ Everything is stored as JSON in `%APPDATA%\StampFinder` (**File > Open Data Fold
 - `results.json` - current listings and each website's last search status
 - `view.json` - the filter choices above the results (Condition, Type, Website, Listed)
 - `stampfinder.log` - activity log
-- `credentials.json` - eBay keys (secret encrypted for your Windows account)
+- `credentials.json` - eBay keys and HipStamp API key (secrets encrypted for your Windows account)
 - `browser/` - the built-in browser's profile (cookies, sign-ins)
 
 Each save keeps the previous version as `.bak`. Set the `STAMPFINDER_HOME` environment variable to
@@ -296,6 +317,12 @@ Settings without a screen are edited in `config.json` under `Settings` (close th
 | `EbayTokenUrl`, `EbaySearchUrl`, `EbayScope` | eBay production values | eBay API addresses |
 | `EbayDefaultMarketplaceId` | `EBAY_US` | Marketplace used when an eBay address is not recognised |
 | `EbayPageSize` | `200` | Listings requested per eBay page (eBay's maximum is 200) |
+| `HipStampSearchUrl`, `HipStampKeyHeader` | HipStamp's values | HipStamp API address (must be https) and the header the key travels in |
+| `HipStampHosts` | `hipstamp.com`, `www.hipstamp.com` | Websites offered the HipStamp API once a key is stored |
+| `HipStampPageSize` | `100` | Listings requested per HipStamp page (HipStamp's maximum is 100) |
+| `HipStampParallelRequests`, `HipStampDelayBetweenRequestsMs` | `2`, `250` | How many HipStamp searches run at once and the pause each takes between requests |
+| `HipStampTimeZoneId` | `Eastern Standard Time` | HipStamp gives listing times as US Eastern clock time |
+| `HipStampDollarCurrency` | `USD` | Prices in this currency show as `$5.00`; others as `5.00 EUR` |
 | `CatalogPictureSiteName` | `mysticstamp.com` | Name shown for the dealer catalogue the stamp picture comes from |
 | `CatalogPictureSearchUrlTemplate` | `https://www.mysticstamp.com/shop/?search_query={query}` | Catalogue search page read (through the built-in browser) when a Scott number is clicked |
 | `CatalogPictureQueryFormat` | `{number}` | Search words sent to the catalogue |

@@ -2582,3 +2582,231 @@ public class TextFilterTests
         Assert.False(TextFilter.Matches("x", null, ""));
     }
 }
+
+public class HipStampClientTests
+{
+    private const string Key = "test-key-0123456789";
+
+    private sealed class FakeHipStamp : HttpMessageHandler, IHipStampKeySource
+    {
+        public string? StoredKey = Key;
+        public readonly Queue<(System.Net.HttpStatusCode Status, string Body)> Answers = new();
+        public readonly List<HttpRequestMessage> Requests = new();
+
+        public string? GetHipStampKey() => StoredKey;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Requests.Add(request);
+            var (status, body) = Answers.Dequeue();
+            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
+        }
+    }
+
+    private static AppSettings Settings(int pageSize = 100) =>
+        new() { HipStampPageSize = pageSize, HipStampDelayBetweenRequestsMs = 0, DelayBetweenRequestsMs = 0 };
+
+    private static string Listing(string id, string name, string price = "50.00", string currency = "USD", string type = "product",
+        string started = "2023-12-21 23:09:20", string urlTail = "") =>
+        $"{{\"id\":\"{id}\",\"listing_type\":\"{type}\",\"name\":\"{name}\",\"username\":\"seller{id}\",\"currency\":\"{currency}\"," +
+        $"\"current_price\":\"{price}\",\"start_time\":\"{started}\",\"images\":[\"https://img.hip.test/p/{id}.jpg\",\"https://img.hip.test/p/{id}b.jpg\"]," +
+        $"\"url\":\"https://www.hipstamp.com/listing/slug-{id}/{id}{urlTail}\",\"sponsored_result\":true," +
+        "\"item_specifics_04_condition\":\"mint-nh-\",\"item_specifics_05_stamp_format\":\"single\"}";
+
+    private static string Page(int count, params string[] listings) =>
+        $"{{\"count\":{count},\"type\":\"listing\",\"results\":[{string.Join(",", listings)}],\"params\":{{}}}}";
+
+    private static readonly System.Net.HttpStatusCode Ok = System.Net.HttpStatusCode.OK;
+
+    [Fact]
+    public async Task Search_sends_the_key_in_a_header_only_and_maps_a_listing()
+    {
+        var fake = new FakeHipStamp();
+        fake.Answers.Enqueue((Ok, Page(1, Listing("45614067", "US #2T1-2T4 MNH &amp; fine", urlTail: "/?sponsored=1"))));
+        using var client = new HipStampClient(Settings(), fake, fake);
+
+        var result = await client.SearchAsync("US Scott 2T1", 1, default);
+
+        Assert.True(result.Ok, result.Error);
+        var request = Assert.Single(fake.Requests);
+        Assert.Equal("https://www.hipstamp.com/api/listings?keywords=US%20Scott%202T1&limit=100&page=1", request.RequestUri!.AbsoluteUri);
+        Assert.Equal(Key, Assert.Single(request.Headers.GetValues("X-ApiKey")));
+        Assert.DoesNotContain(Key, request.RequestUri.AbsoluteUri);
+
+        var item = Assert.Single(result.Items);
+        Assert.Equal("www.hipstamp.com/listing/slug-45614067/45614067", item.ItemKey);   // as read from the web pages
+        Assert.Equal("https://www.hipstamp.com/listing/slug-45614067/45614067", item.Url);
+        Assert.Equal("US #2T1-2T4 MNH & fine", item.Title);
+        Assert.Equal("$50.00", item.Price);
+        Assert.Equal("seller45614067", item.Seller);
+        Assert.Equal("mint-nh-", item.Condition);
+        Assert.Equal("single", item.Format);
+        Assert.Equal(new DateTime(2023, 12, 22, 4, 9, 20, DateTimeKind.Utc), item.ListedUtc);
+        Assert.Equal("https://img.hip.test/p/45614067.jpg", item.ImageUrl);
+    }
+
+    [Fact]
+    public void Listing_times_are_US_Eastern_clock_time_summer_and_winter()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(new AppSettings().HipStampTimeZoneId);
+        Assert.Equal(new DateTime(2021, 7, 14, 14, 41, 35, DateTimeKind.Utc), HipStampClient.ParseListed("2021-07-14 10:41:35", zone));
+        Assert.Equal(new DateTime(2024, 1, 14, 19, 27, 27, DateTimeKind.Utc), HipStampClient.ParseListed("2024-01-14 14:27:27", zone));
+        Assert.Null(HipStampClient.ParseListed("", zone));
+        Assert.Null(HipStampClient.ParseListed("soon", zone));
+    }
+
+    [Fact]
+    public async Task Other_currencies_and_auctions_say_so_in_the_price()
+    {
+        var fake = new FakeHipStamp();
+        fake.Answers.Enqueue((Ok, Page(2, Listing("1", "a", "5.00", "EUR"), Listing("2", "b", "0.99", "USD", "auction"))));
+        using var client = new HipStampClient(Settings(), fake, fake);
+
+        var result = await client.SearchAsync("x", 1, default);
+
+        Assert.Equal(new[] { "5.00 EUR", "$0.99 (bid)" }, result.Items.Select(i => i.Price));
+    }
+
+    [Fact]
+    public async Task Reads_further_pages_only_while_there_are_more_and_pages_are_allowed()
+    {
+        var fake = new FakeHipStamp();
+        fake.Answers.Enqueue((Ok, Page(3, Listing("1", "a"), Listing("2", "b"))));
+        fake.Answers.Enqueue((Ok, Page(3, Listing("3", "c"), Listing("1", "a"))));
+        using var client = new HipStampClient(Settings(pageSize: 2), fake, fake);
+
+        var result = await client.SearchAsync("x", 5, default);
+
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal(2, fake.Requests.Count);
+        Assert.EndsWith("&limit=2&page=2", fake.Requests[1].RequestUri!.AbsoluteUri);
+        Assert.Equal(3, result.Items.Count);   // the listing sent twice is kept once
+
+        var onePage = new FakeHipStamp();
+        onePage.Answers.Enqueue((Ok, Page(3, Listing("1", "a"), Listing("2", "b"))));
+        using var limited = new HipStampClient(Settings(pageSize: 2), onePage, onePage);
+        Assert.Equal(2, (await limited.SearchAsync("x", 1, default)).Items.Count);
+        Assert.Single(onePage.Requests);
+    }
+
+    [Fact]
+    public async Task Without_a_key_nothing_is_sent()
+    {
+        var fake = new FakeHipStamp { StoredKey = null };
+        using var client = new HipStampClient(Settings(), fake, fake);
+
+        var result = await client.SearchAsync("x", 1, default);
+
+        Assert.False(result.Ok);
+        Assert.Equal(HipStampClient.NoKeyMessage, result.Error);
+        Assert.Empty(fake.Requests);
+        Assert.False(client.HasKey);
+    }
+
+    [Theory]
+    [InlineData(429, true)]
+    [InlineData(403, false)]
+    [InlineData(500, false)]
+    public async Task A_refusal_is_a_failure_that_quotes_the_service_and_never_the_key(int status, bool rateLimited)
+    {
+        var fake = new FakeHipStamp();
+        fake.Answers.Enqueue(((System.Net.HttpStatusCode)status, "{\"errors\":[\"Not today.\"]}"));
+        using var client = new HipStampClient(Settings(), fake, fake);
+
+        var result = await client.SearchAsync("x", 1, default);
+
+        Assert.False(result.Ok);
+        Assert.Equal(rateLimited, result.RateLimited);
+        Assert.Contains(status.ToString(), result.Error);
+        Assert.Contains("Not today.", result.Error);
+        Assert.DoesNotContain(Key, result.Error);
+    }
+
+    [Theory]
+    [InlineData("{\"errors\":[\"Broken.\"]}")]
+    [InlineData("{\"count\":0}")]
+    [InlineData("[]")]
+    [InlineData("<html>maintenance</html>")]
+    public async Task An_answer_without_a_results_list_is_a_failure_not_an_empty_result(string body)
+    {
+        var fake = new FakeHipStamp();
+        fake.Answers.Enqueue((Ok, body));
+        using var client = new HipStampClient(Settings(), fake, fake);
+
+        var result = await client.SearchAsync("x", 1, default);
+
+        Assert.False(result.Ok);   // "nothing for sale" would delete the stamp's saved listings
+        Assert.Empty(result.Items);
+    }
+
+    [Fact]
+    public async Task An_empty_results_list_is_a_genuine_nothing_for_sale()
+    {
+        var fake = new FakeHipStamp();
+        fake.Answers.Enqueue((Ok, Page(0)));
+        using var client = new HipStampClient(Settings(), fake, fake);
+
+        var result = await client.SearchAsync("x", 1, default);
+
+        Assert.True(result.Ok, result.Error);
+        Assert.Empty(result.Items);
+    }
+
+    [Fact]
+    public async Task The_runner_searches_a_HipStamp_site_and_drops_listings_that_do_not_name_the_stamp()
+    {
+        var fake = new FakeHipStamp();
+        fake.Answers.Enqueue((Ok, Page(2, Listing("1", "US Officials #O113 Mint"), Listing("2", "US Scott 65 used"))));
+        using var client = new HipStampClient(Settings(), fake, fake);
+        var site = new SiteConfig { Name = "hipstamp.com", Access = AccessMode.HipStampApi, QueryFormat = "{country} Scott {number}", Enabled = true };
+
+        Assert.True(site.IsSearchable);
+        Assert.True(site.IsService);
+        Assert.Empty(ConfigValidator.ValidateSite(site));
+        var outcome = await new SearchRunner(new SiteAccess(new FakeFetcher(), null, null, client), Settings())
+            .SearchPairAsync(site, Make.Stamp("65"), default);
+
+        Assert.True(outcome.Success, outcome.Error);
+        Assert.Equal("US Scott 65 used", Assert.Single(outcome.Items).Title);
+        Assert.Contains("keywords=US%20Scott%2065", fake.Requests[0].RequestUri!.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task Without_the_client_a_HipStamp_site_fails_plainly()
+    {
+        var site = new SiteConfig { Name = "hipstamp.com", Access = AccessMode.HipStampApi, QueryFormat = "{number}", Enabled = true };
+        var outcome = await new SearchRunner(new SiteAccess(new FakeFetcher()), Settings()).SearchPairAsync(site, Make.Stamp("65"), default);
+        Assert.False(outcome.Success);
+    }
+
+    [Theory]
+    [InlineData("http://www.hipstamp.com/api/listings")]
+    [InlineData("https://www.hipstamp.com/api/listings?api_key=x")]
+    [InlineData("not an address")]
+    public void The_search_address_must_be_https_without_a_query(string url)
+    {
+        var errors = ConfigValidator.ValidateSettings(new AppSettings { HipStampSearchUrl = url });
+        Assert.Contains(errors, e => e.Contains("HipStampSearchUrl"));
+    }
+
+    [Fact]
+    public void Default_HipStamp_settings_are_valid()
+    {
+        Assert.DoesNotContain(ConfigValidator.ValidateSettings(new AppSettings()), e => e.Contains("HipStamp"));
+    }
+
+    [Fact]
+    public async Task Research_proposes_the_API_for_HipStamp_when_a_key_is_stored()
+    {
+        var fake = new FakeHipStamp();
+        fake.Answers.Enqueue((Ok, Page(1, Listing("2", "US Scott 65 used"))));
+        using var client = new HipStampClient(Settings(), fake, fake);
+
+        var report = await new SiteResearcher(new SiteAccess(new FakeFetcher(), null, null, client), Settings())
+            .ResearchAsync("www.hipstamp.com", Make.Stamp("65"), default);
+
+        Assert.True(report.ReadyToUse, report.Text);
+        Assert.Equal(AccessMode.HipStampApi, report.Proposal.Access);
+        Assert.DoesNotContain(Key, report.Text);
+    }
+}

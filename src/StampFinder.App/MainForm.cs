@@ -60,6 +60,7 @@ public partial class MainForm : Form
     private readonly BrowserFetcher _browser;
     private readonly CredentialStore _credentials;
     private readonly EbayClient _ebay;
+    private readonly HipStampClient _hipStamp;
     private readonly SiteAccess _access;
     private readonly FileLog _fileLog;
     private readonly Color _newColor;
@@ -96,7 +97,8 @@ public partial class MainForm : Form
         _browser = new BrowserFetcher(config.Settings, store.BrowserDataPath);
         _credentials = new CredentialStore(store);
         _ebay = new EbayClient(config.Settings, _credentials);
-        _access = new SiteAccess(_fetcher, _browser, _ebay);
+        _hipStamp = new HipStampClient(config.Settings, _credentials);
+        _access = new SiteAccess(_fetcher, _browser, _ebay, _hipStamp);
         _fileLog = new FileLog(store.LogPath, config.Settings.MaxLogFileBytes);
         _newColor = ColorTranslator.FromHtml(config.Settings.NewResultColor);
         _groupColor = ColorTranslator.FromHtml(config.Settings.GroupResultColor);
@@ -124,6 +126,7 @@ public partial class MainForm : Form
         SetSearching(false);
         Log($"Data folder: {store.Home}");
         if (_credentials.LoadProblem is { } problem) Log(problem);
+        if (_credentials.HipStampLoadProblem is { } hipStampProblem) Log(hipStampProblem);
     }
 
     private void ApplyTheme()
@@ -965,6 +968,7 @@ public partial class MainForm : Form
     {
         AccessMode.Browser => "Browser",
         AccessMode.EbayApi => "eBay API",
+        AccessMode.HipStampApi => "HipStamp API",
         _ => "Plain",
     };
 
@@ -1163,7 +1167,7 @@ public partial class MainForm : Form
     {
         searchButton.Enabled = searchNowItem.Enabled = !searching;
         cancelButton.Enabled = cancelItem.Enabled = searching;
-        ebayKeysItem.Enabled = !searching;
+        ebayKeysItem.Enabled = hipStampKeyItem.Enabled = !searching;
         clearResultsButton.Enabled = !searching;
         skipFreshBox.Enabled = !searching;
         topicButton.Enabled = topicItem.Enabled = !searching;
@@ -1597,6 +1601,42 @@ public partial class MainForm : Form
         Log(_credentials.Get() is null ? "eBay API keys removed." : "eBay API keys saved (secret stored encrypted).");
     }
 
+    private void hipStampKeyItem_Click(object sender, EventArgs e)
+    {
+        if (_searchCancel is not null) return;
+        using var dialog = new HipStampKeyForm(_credentials, _config.Settings.HipStampApiDocsUrl);
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        if (_credentials.GetHipStampKey() is null)
+        {
+            Log("HipStamp API key removed.");
+            return;
+        }
+        Log("HipStamp API key saved (stored encrypted).");
+        OfferHipStampApi();
+    }
+
+    /// <summary>
+    /// With a key stored, a HipStamp website still read as pages can use the API instead. The
+    /// owner decides: nothing about a website changes without a yes.
+    /// </summary>
+    private void OfferHipStampApi()
+    {
+        var hosts = _config.Settings.HipStampHosts;
+        var sites = _config.Sites
+            .Where(s => !s.IsService && Uri.TryCreate(s.HomeUrl, UriKind.Absolute, out var home) && hosts.Contains(home.Host, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+        if (sites.Count == 0) return;
+        var names = string.Join(", ", sites.Select(s => s.Name));
+        var answer = MessageBox.Show(this,
+            $"Search {names} through the HipStamp API from now on?\n\n" +
+            "It is faster than reading the pages in the built-in browser and needs no bot checks. " +
+            "The website's other settings are kept, so it can be switched back under Websites > Edit...",
+            Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (answer != DialogResult.Yes) return;
+        if (ChangeConfig(_ => sites.ForEach(s => s.Access = AccessMode.HipStampApi)))
+            Log($"{names} is now searched through the HipStamp API.");
+    }
+
     private async void browserWindowItem_Click(object sender, EventArgs e)
     {
         try
@@ -1669,6 +1709,7 @@ public partial class MainForm : Form
         _fetcher.Dispose();
         _browser.Dispose();
         _ebay.Dispose();
+        _hipStamp.Dispose();
         _newFont.Dispose();
     }
 
