@@ -404,6 +404,7 @@ partial class MainForm
         this.resultsFindBox.Location = new System.Drawing.Point(40, 7);
         this.resultsFindBox.MaxLength = 100;
         this.resultsFindBox.Name = "resultsFindBox";
+        this.resultsFindBox.PlaceholderText = "Search these results";
         this.resultsFindBox.Size = new System.Drawing.Size(226, 23);
         this.resultsFindBox.TabIndex = 1;
         this.toolTip.SetToolTip(this.resultsFindBox, "Show only the rows that contain what you type, in any column. Several words: every one must appear (for example 1881 rapid). Clear the box to see everything.");
@@ -681,6 +682,7 @@ partial class MainForm
         this.wantedFindBox.Location = new System.Drawing.Point(62, 65);
         this.wantedFindBox.MaxLength = 100;
         this.wantedFindBox.Name = "wantedFindBox";
+        this.wantedFindBox.PlaceholderText = "Search this list";
         this.wantedFindBox.Size = new System.Drawing.Size(250, 23);
         this.wantedFindBox.TabIndex = 11;
         this.toolTip.SetToolTip(this.wantedFindBox, "Show only the rows that contain what you type, in any column. Several words: every one must appear (for example 1881 rapid). Clear the box to see everything. The tick box in the Search heading then ticks only the rows on show.");

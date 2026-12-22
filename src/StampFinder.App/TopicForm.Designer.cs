@@ -301,6 +301,7 @@ partial class TopicForm
         this.findBox.Location = new System.Drawing.Point(50, 58);
         this.findBox.MaxLength = 100;
         this.findBox.Name = "findBox";
+        this.findBox.PlaceholderText = "Search these suggestions";
         this.findBox.Size = new System.Drawing.Size(180, 23);
         this.findBox.TabIndex = 8;
         this.toolTip.SetToolTip(this.findBox, "Show only the rows that contain what you type, in any column. Several words: every one must appear (for example 1881 rapid). Clear the box to see everything. Tick / Untick All then works on the rows on show; stamps already ticked stay ticked while hidden.");
